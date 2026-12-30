@@ -56,16 +56,16 @@ const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string }> = 
 };
 
 function getDeadlineColor(deadline: Date | null): string {
-  if (!deadline) return "text-gray-500";
+  if (!deadline) return "text-muted-foreground";
   
   const now = new Date();
   const daysUntilDeadline = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   
   if (daysUntilDeadline < 0) return "text-red-600 font-bold";
   if (daysUntilDeadline <= 2) return "text-red-500";
-  if (daysUntilDeadline <= 7) return "text-orange-500";
-  if (daysUntilDeadline <= 15) return "text-yellow-600";
-  return "text-green-600";
+  if (daysUntilDeadline <= 7) return "text-orange-700";
+  if (daysUntilDeadline <= 15) return "text-yellow-700";
+  return "text-green-700";
 }
 
 export default function TaskList() {

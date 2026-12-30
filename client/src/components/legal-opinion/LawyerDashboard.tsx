@@ -56,7 +56,7 @@ export default function LawyerDashboard({ onOpenWorkspace }: LawyerDashboardProp
                     <p className="text-sm font-medium text-foreground">{REQUEST_TYPE_LABELS[w.requestType] ?? w.requestType}</p>
                     <p className="text-xs text-muted-foreground">{domainLabel(w.sourceDomain)} · {PRIORITY_LABELS[w.priority] ?? w.priority} · {formatDate(w.updatedAt)}</p>
                   </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${STAGE_CLASSES[w.currentStage] ?? STAGE_CLASSES.INBOX}`}>
+                  <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${STAGE_CLASSES[w.currentStage] ?? STAGE_CLASSES.INBOX}`}>
                     {stageLabel(w.currentStage)}
                   </span>
                 </button>

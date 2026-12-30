@@ -36,13 +36,13 @@ const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string }> = 
 };
 
 function getDeadlineColor(deadline: Date | null): string {
-  if (!deadline) return "text-gray-500";
+  if (!deadline) return "text-muted-foreground";
   const days = Math.ceil((deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
   if (days < 0) return "text-red-600 font-bold";
   if (days <= 2) return "text-red-500";
-  if (days <= 7) return "text-orange-500";
-  if (days <= 15) return "text-yellow-600";
-  return "text-green-600";
+  if (days <= 7) return "text-orange-700";
+  if (days <= 15) return "text-yellow-700";
+  return "text-green-700";
 }
 
 interface Props {

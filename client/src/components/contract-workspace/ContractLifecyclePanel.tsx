@@ -13,19 +13,19 @@ import {
  *  - contrato formalizado: divulgação no PNCP (ou urgência) e "Registrar extinção" por hipótese.
  * Cada botão é a única confirmação e diz exatamente o que registra. Registrar ≠ assinar, publicar ou declarar eficácia (o sistema não o faz).
  */
-const INPUT = "w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:border-indigo-400 focus:outline-none";
-const BTN = "w-full rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
+const INPUT = "w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+const BTN = "w-full rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 /** Data civil de Brasília de um instante (nunca o recorte UTC do ISO). */
 const brDate = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 const newKey = () => crypto.randomUUID();
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block text-[11px] font-medium text-foreground">{label}{children}</label>;
+  return <label className="block text-xs font-medium text-foreground">{label}{children}</label>;
 }
 function Result({ error, ok }: { error?: { message: string } | null; ok?: string | null }) {
-  if (error) return <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">{error.message}</p>;
-  if (ok) return <p role="status" className="text-[11px] text-emerald-700 dark:text-emerald-300">{ok}</p>;
+  if (error) return <p role="alert" className="text-2xs text-red-700 dark:text-red-300">{error.message}</p>;
+  if (ok) return <p role="status" className="text-2xs text-emerald-700 dark:text-emerald-300">{ok}</p>;
   return null;
 }
 
@@ -86,20 +86,20 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
     <section className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="contract-lifecycle-panel">
       <h3 className="text-sm font-semibold text-foreground">Formalização, eficácia e encerramento</h3>
       <p className="text-xs text-foreground" data-testid="contract-effectiveness">{EFFECTIVENESS_LABEL[s.effectiveness as Effectiveness]}</p>
-      {s.effectiveness === "PENDENTE_DIVULGACAO_PNCP" && <p className="text-[11px] text-muted-foreground">Prazo legal da divulgação: {s.publicationDeadline}.</p>}
-      {s.activation && <p className="text-[11px] text-muted-foreground">Registrado: assinatura em {s.activation.signedOn} ({s.activation.reference}) — {s.activation.authority}.</p>}
-      {s.extinction && <p className="text-[11px] text-muted-foreground" data-testid="contract-extinction">Extinção registrada ({s.extinction.hypothesis}) com efeito em {s.extinction.effectiveOn} — {s.extinction.authority}.</p>}
-      {s.status === "minuta" && s.missingFields.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-300">Complete no contrato antes de formalizar: {s.missingFields.join(", ")}.</p>}
+      {s.effectiveness === "PENDENTE_DIVULGACAO_PNCP" && <p className="text-2xs text-muted-foreground">Prazo legal da divulgação: {s.publicationDeadline}.</p>}
+      {s.activation && <p className="text-2xs text-muted-foreground">Registrado: assinatura em {s.activation.signedOn} ({s.activation.reference}) — {s.activation.authority}.</p>}
+      {s.extinction && <p className="text-2xs text-muted-foreground" data-testid="contract-extinction">Extinção registrada ({s.extinction.hypothesis}) com efeito em {s.extinction.effectiveOn} — {s.extinction.authority}.</p>}
+      {s.status === "minuta" && s.missingFields.length > 0 && <p className="text-2xs text-amber-700 dark:text-amber-300">Complete no contrato antes de formalizar: {s.missingFields.join(", ")}.</p>}
 
       {s.status === "minuta" && s.mode === "interno" && (
         <div className="space-y-2" data-testid="contract-formalization-internal">
-          <p className="text-[11px] text-muted-foreground">{s.term ? `Minuta vigente: versão ${s.term.version} (hash ${shortHash(s.term.contentHash)}). A formalização recai sobre ESTA versão.` : "Gere a minuta do contrato (aba Documentos): a formalização recai sobre uma versão exata dela."}</p>
+          <p className="text-2xs text-muted-foreground">{s.term ? `Minuta vigente: versão ${s.term.version} (hash ${shortHash(s.term.contentHash)}). A formalização recai sobre ESTA versão.` : "Gere a minuta do contrato (aba Documentos): a formalização recai sobre uma versão exata dela."}</p>
           <div className="space-y-1 rounded-md border border-border p-2">
-            <p className="text-[11px] font-medium text-foreground">Controle jurídico da minuta (versão exata)</p>
-            <p className="text-[11px] text-muted-foreground">{s.legalControl.current ? `Registrado: ${s.legalControl.current.reference} — ${s.legalControl.current.correspondence === "corresponde" ? "vinculado à versão vigente" : "refere-se a OUTRA versão (registre sobre a vigente)"}.` : "Nenhum parecer ou dispensa registrado para a minuta."}</p>
+            <p className="text-2xs font-medium text-foreground">Controle jurídico da minuta (versão exata)</p>
+            <p className="text-2xs text-muted-foreground">{s.legalControl.current ? `Registrado: ${s.legalControl.current.reference} — ${s.legalControl.current.correspondence === "corresponde" ? "vinculado à versão vigente" : "refere-se a OUTRA versão (registre sobre a vigente)"}.` : "Nenhum parecer ou dispensa registrado para a minuta."}</p>
             {canRecordOpinion && s.term && (
               <div className="flex items-center gap-2">
-                <button type="button" className="rounded-md border border-indigo-300 px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground dark:text-indigo-300 dark:hover:bg-indigo-950"
+                <button type="button" className="rounded-md border border-indigo-300 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground dark:text-indigo-300 dark:hover:bg-indigo-950"
                   disabled={requestOpinion.isPending} onClick={() => requestOpinion.mutate({ contractId })}>Solicitar parecer jurídico interno sobre a versão {s.term.version}</button>
                 <Result error={requestOpinion.error} ok={requestOpinion.data ? `Solicitação enviada ao Parecer Jurídico, vinculada à versão ${s.term.version}.` : null} />
               </div>
@@ -141,7 +141,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
                 </select></Field>
                 <Field label="Ressalvas atendidas (se o parecer tiver ressalvas)"><input className={INPUT} value={internalOpinion.reservations} onChange={(e) => setInternalOpinion({ ...internalOpinion, reservations: e.target.value })} /></Field>
               </div>
-              {gaps.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-300">Falta: {gaps.join("; ")}.</p>}
+              {gaps.length > 0 && <p className="text-2xs text-amber-700 dark:text-amber-300">Falta: {gaps.join("; ")}.</p>}
               <button type="button" className={BTN} disabled={activate.isPending || gaps.length > 0} onClick={() => activate.mutate({
                 contractId, mode: "interno", expectedUpdatedAt: s.updatedAt, authorityName: sig.authorityName, authorityRole: sig.authorityRole, signature: signaturePayload({ ...sig }),
                 termPin: { documentId: s.term!.documentId, version: s.term!.version, contentHash: s.term!.contentHash },
@@ -151,13 +151,13 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
               })}>Registrar formalização do contrato (versão {s.term.version})</button>
               <Result error={activate.error} ok={activate.data ? "Formalização registrada. A eficácia depende da divulgação no PNCP." : null} />
             </div>
-          ) : !canAct ? <p className="text-[11px] text-muted-foreground">A formalização é registrada por gestor(a) do órgão.</p> : null}
+          ) : !canAct ? <p className="text-2xs text-muted-foreground">A formalização é registrada por gestor(a) do órgão.</p> : null}
         </div>
       )}
 
       {s.status === "minuta" && s.mode === "externo" && (canAct ? (
         <div className="space-y-2 rounded-md border border-border p-2" data-testid="contract-formalization-external">
-          <p className="text-[11px] text-muted-foreground">Contrato assinado fora do sistema: tudo o que ocorreu antes do ingresso fica registrado como DECLARADO (não verificado). Nenhum ato retroativo é produzido.</p>
+          <p className="text-2xs text-muted-foreground">Contrato assinado fora do sistema: tudo o que ocorreu antes do ingresso fica registrado como DECLARADO (não verificado). Nenhum ato retroativo é produzido.</p>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Instrumento externo (identificação)"><input className={INPUT} value={ext.documentReference} onChange={(e) => setExt({ ...ext, documentReference: e.target.value })} /></Field>
             <Field label="Origem (onde está o documento)"><input className={INPUT} value={ext.source} onChange={(e) => setExt({ ...ext, source: e.target.value })} /></Field>
@@ -181,11 +181,11 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
           })}>Registrar ingresso do contrato externo</button>
           <Result error={activate.error} ok={activate.data ? "Ingresso registrado (informações declaradas, não verificadas)." : null} />
         </div>
-      ) : <p className="text-[11px] text-muted-foreground">O ingresso é registrado por gestor(a) do órgão.</p>)}
+      ) : <p className="text-2xs text-muted-foreground">O ingresso é registrado por gestor(a) do órgão.</p>)}
 
       {inForce && canAct && (
         <div className="space-y-2 rounded-md border border-border p-2" data-testid="contract-publication">
-          <p className="text-[11px] font-medium text-foreground">Divulgação (art. 94) — o sistema não publica: registre a divulgação feita no PNCP</p>
+          <p className="text-2xs font-medium text-foreground">Divulgação (art. 94) — o sistema não publica: registre a divulgação feita no PNCP</p>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Registro"><select className={INPUT} value={pub.kind} onChange={(e) => setPub({ ...pub, kind: e.target.value })}><option value="pncp">Divulgação no PNCP</option><option value="urgencia">Urgência (art. 94, § 1º)</option></select></Field>
             {pub.kind === "pncp" ? <>
@@ -205,7 +205,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
 
       {inForce && canAct && (
         <div className="space-y-2 rounded-md border border-border p-2" data-testid="contract-extinction-form">
-          <p className="text-[11px] font-medium text-foreground">Extinção (arts. 137 a 139) — o sistema registra o ato da autoridade; não decide, não indeniza, não paga</p>
+          <p className="text-2xs font-medium text-foreground">Extinção (arts. 137 a 139) — o sistema registra o ato da autoridade; não decide, não indeniza, não paga</p>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Hipótese"><select className={INPUT} value={extinction.hypothesis} onChange={(e) => setExtinction({ ...extinction, hypothesis: e.target.value as ExtinctionHypothesis, refs: {} })}>
               {EXTINCTION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -220,7 +220,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
           <Field label="Motivação"><textarea rows={2} className={INPUT} value={extinction.reason} onChange={(e) => setExtinction({ ...extinction, reason: e.target.value })} /></Field>
           {/* INTEGRATION-FINAL-02 — o ato pode registrar a versão EXATA do termo de extinção conferido (opcional; sem termo o ato segue). */}
           {s.extinctionTerm && (
-            <label className="flex items-start gap-2 text-[11px] text-muted-foreground" data-testid="extinction-term-pin">
+            <label className="flex items-start gap-2 text-xs text-muted-foreground" data-testid="extinction-term-pin">
               <input type="checkbox" checked={pinExtinctionTerm} onChange={(e) => setPinExtinctionTerm(e.target.checked)} />
               <span>Registrar o ato sobre o termo de extinção vigente (versão {s.extinctionTerm.version}, hash {s.extinctionTerm.contentHash.slice(0, 12)}).</span>
             </label>
@@ -233,7 +233,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
           <Result error={extinguish.error} ok={extinguish.data ? "Extinção registrada; histórico preservado." : null} />
         </div>
       )}
-      {!canAct && inForce && <p className="text-[11px] text-muted-foreground">Divulgação e extinção são registradas por gestor(a) do órgão.</p>}
+      {!canAct && inForce && <p className="text-2xs text-muted-foreground">Divulgação e extinção são registradas por gestor(a) do órgão.</p>}
     </section>
   );
 }

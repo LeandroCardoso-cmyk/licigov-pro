@@ -138,17 +138,17 @@ export default function WorkspaceTaskBoard({
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${PRIORITY_STYLES[task.priority]}`}
+                        className={`rounded px-1.5 py-0.5 text-2xs font-medium ${PRIORITY_STYLES[task.priority]}`}
                       >
                         {PRIORITY_LABELS[task.priority]}
                       </span>
                       {task.assignedCopilot && (
-                        <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-600">
+                        <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-2xs font-medium text-indigo-600">
                           {task.assignedCopilot}
                         </span>
                       )}
                       {task.approvalRequired && (
-                        <span className="rounded bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-600">
+                        <span className="rounded bg-orange-50 px-1.5 py-0.5 text-2xs font-medium text-orange-600">
                           Requer aprovação
                         </span>
                       )}

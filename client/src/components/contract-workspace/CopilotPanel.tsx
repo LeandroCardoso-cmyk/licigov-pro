@@ -48,11 +48,11 @@ export default function CopilotPanel({ recommendation = null, onAccept, onReject
           <CopilotAnalysisNote analysis={recommendation.analysis} />
           {(onAccept || onReject) && (
             <div className="flex gap-2 pt-1">
-              {onAccept && <button type="button" onClick={onAccept} className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700">Aceitar (revisar)</button>}
+              {onAccept && <button type="button" onClick={onAccept} className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">Aceitar (revisar)</button>}
               {onReject && <button type="button" onClick={onReject} className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted">Rejeitar</button>}
             </div>
           )}
-          <p className="pt-1 text-[11px] italic text-indigo-700 dark:text-indigo-300">
+          <p className="pt-1 text-2xs italic text-indigo-700 dark:text-indigo-300">
             {onAccept || onReject ? "Sugestão revisável — nunca automática." : "Recomendação apenas informativa — esta tela não registra aceite nem rejeição; nunca é aplicada automaticamente."}
           </p>
         </div>

@@ -38,11 +38,11 @@ export default function ProposalCollectionWorkspace({ workspaceId, proposals = [
 
       {!readOnly && <form onSubmit={(e) => { e.preventDefault(); if (supplierName.trim()) register.mutate({ workspaceId, supplierName, supplierDocument: supplierDocument || undefined, proposalValue: proposalValue ? Number(proposalValue) : undefined, protocol: protocol || undefined, index: proposals.length }); }}
         className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Fornecedor" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-        <input value={supplierDocument} onChange={(e) => setSupplierDocument(e.target.value)} placeholder="CNPJ/CPF" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-        <input type="number" step="0.01" value={proposalValue} onChange={(e) => setProposalValue(e.target.value)} placeholder="Valor (R$)" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-        <input value={protocol} onChange={(e) => setProtocol(e.target.value)} placeholder="Nº do protocolo de recebimento (opcional)" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-        <button type="submit" disabled={register.isPending || !supplierName.trim()} className="sm:col-span-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        <input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Fornecedor" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        <input value={supplierDocument} onChange={(e) => setSupplierDocument(e.target.value)} placeholder="CNPJ/CPF" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        <input type="number" step="0.01" value={proposalValue} onChange={(e) => setProposalValue(e.target.value)} placeholder="Valor (R$)" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        <input value={protocol} onChange={(e) => setProtocol(e.target.value)} placeholder="Nº do protocolo de recebimento (opcional)" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        <button type="submit" disabled={register.isPending || !supplierName.trim()} className="sm:col-span-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {register.isPending ? "Registrando…" : "Registrar proposta"}
         </button>
       </form>}

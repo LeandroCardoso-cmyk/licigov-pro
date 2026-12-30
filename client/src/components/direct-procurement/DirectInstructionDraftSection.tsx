@@ -129,7 +129,7 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
       {canAuthor && model.status === "BOUND" && writable && (
         <div className="space-y-1">
           <button type="button" disabled={!canCompose} onClick={() => void doCompose(false)}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             {compose.isPending ? "Elaborando…" : draft ? "Recompor minuta com os dados atuais" : "Elaborar minuta pelo modelo"}
           </button>
           {needsReplaceConfirm && (
@@ -138,7 +138,7 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
               <button type="button" onClick={() => void doCompose(true)} className="ml-2 font-medium underline">Substituir e recompor</button>
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground">O que falta sai como [REVISAR]; nada é presumido. Elaborar a minuta não ratifica, não emite, não publica, não altera a etapa do processo e não usa IA.</p>
+          <p className="text-2xs text-muted-foreground">O que falta sai como [REVISAR]; nada é presumido. Elaborar a minuta não ratifica, não emite, não publica, não altera a etapa do processo e não usa IA.</p>
         </div>
       )}
 
@@ -171,17 +171,17 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
                 <p role="alert" data-testid="direct-instruction-stale" className="text-xs text-amber-700 dark:text-amber-300">A minuta foi atualizada depois que você começou a editar. Seu texto continua abaixo e não será gravado sobre a nova versão: copie o que precisar, cancele e refaça sobre a versão atual.</p>
               )}
               <textarea aria-label="Texto da minuta" value={editing.text} onChange={(e) => { const text = e.target.value; setEditing((c) => (c ? { ...c, text } : c)); }} rows={18}
-                className="w-full rounded-md border border-input bg-background p-2 font-mono text-xs" />
+                className="w-full rounded-md border border-input bg-background p-2 font-mono text-sm" />
               <div className="flex gap-2">
                 <button type="button" disabled={save.isPending || editing.baseHash !== draft.contentHash || editing.text === editing.baseText || !editing.text.trim()} onClick={() => void doSave()}
-                  className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">{save.isPending ? "Salvando…" : "Salvar alterações"}</button>
+                  className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">{save.isPending ? "Salvando…" : "Salvar alterações"}</button>
                 <button type="button" onClick={() => { setEditing(null); editKey.current = null; }} className="rounded-md border border-border px-3 py-1.5 text-xs">Cancelar</button>
               </div>
             </div>
           ) : (
             <div className="max-h-[32rem] overflow-auto rounded-md border border-border p-3"><DocumentMarkdownView content={draft.content} ariaLabel="Minuta da instrução" /></div>
           )}
-          <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>
+          <p className="text-2xs text-muted-foreground">{view.reviewNotice}</p>
         </div>
       )}
       {model.status === "BOUND" && references.length > 0 && (
@@ -192,7 +192,7 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
               <span className="font-medium">{REF_LABEL[r.kind]}{r.required ? "" : " (somente se elaborado)"}</span>
               {r.current ? (
                 <select
-                  className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" disabled={!canAuthor}
+                  className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm" disabled={!canAuthor}
                   value={pins[r.kind] ? r.current.documentId : ""}
                   onChange={(e) => setChosen((c) => ({ ...c, [r.kind]: e.target.value && r.current ? { documentId: r.current.documentId, version: r.current.version, contentHash: r.current.contentHash } : undefined }))}
                 >

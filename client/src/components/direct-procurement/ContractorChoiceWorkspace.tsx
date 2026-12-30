@@ -76,7 +76,7 @@ export default function ContractorChoiceWorkspace({ workspaceId, procurementType
             <label className="block text-xs font-medium text-foreground">
               Proposta escolhida
               <select value={proposalId} onChange={(e) => setProposalId(e.target.value)}
-                className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none">
+                className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
                 <option value="">Informar o contratado manualmente</option>
                 {proposals.map((p) => <option key={p.id} value={p.id}>{p.supplierName}{p.proposalValue ? ` — ${formatCurrency(p.proposalValue)}` : ""}</option>)}
               </select>
@@ -85,17 +85,17 @@ export default function ContractorChoiceWorkspace({ workspaceId, procurementType
           {!fromProposal && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome / razão social" aria-label="Nome do futuro contratado"
-                className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+                className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
               <input value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="CNPJ ou CPF" aria-label="CNPJ ou CPF do futuro contratado"
-                className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+                className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
             </div>
           )}
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={4} placeholder={hint} aria-label="Razão da escolha"
-            className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+            className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           {save.isError && <p className="text-xs text-red-600 dark:text-red-400">{save.error.message}</p>}
           {save.isSuccess && <p className="text-xs text-green-700 dark:text-green-300">Razão da escolha registrada (versão {save.data.choice.version}).</p>}
           <button type="submit" disabled={save.isPending || !canSave}
-            className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             {save.isPending ? "Registrando…" : choice ? "Registrar nova versão" : "Registrar razão da escolha"}
           </button>
         </form>

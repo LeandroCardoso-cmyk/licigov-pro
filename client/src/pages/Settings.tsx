@@ -110,7 +110,7 @@ export default function Settings() {
 
   if (!canManageUsers) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+      <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
         <Card className="w-full max-w-md text-center">
           <CardHeader>
             <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
@@ -128,7 +128,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-screen">
       <div className="container mx-auto py-8">
         <div className="mb-8 flex items-center justify-between">
           <div>

@@ -163,11 +163,11 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
                   ) : field?.type === "date" ? (
                     <input type="date" aria-label={shortFieldLabel(p.label)} value={values[p.name] ?? p.value} disabled={!canRecord(p.name) || busy}
                       onChange={(e) => { const v = e.target.value; change(() => setValues((s) => ({ ...s, [p.name]: v }))); }}
-                      className="mt-1 rounded-md border border-input bg-background px-2 py-1" />
+                      className="mt-1 rounded-md border border-input bg-background px-2 py-1.5" />
                   ) : (
                     <textarea aria-label={shortFieldLabel(p.label)} rows={p.kind === "fato_extraido" ? 1 : 3} value={values[p.name] ?? p.value} disabled={!canRecord(p.name) || busy}
                       onChange={(e) => { const v = e.target.value; change(() => setValues((s) => ({ ...s, [p.name]: v }))); }}
-                      className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1" />
+                      className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5" />
                   )}
                   <p className="mt-1 text-muted-foreground">{EVIDENCE_LABEL[p.evidence.origin]}{p.evidence.origin === "nenhuma" ? ": confirme se se aplica a esta contratação." : <>: “{p.evidence.excerpt}”</>}</p>
                 </div>
@@ -175,7 +175,7 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
               {items.some((p) => canRecord(p.name)) ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" disabled={busy || count === 0 || (accepted.fields.length > 0 && governed.processRecordRevision === null)} onClick={() => void doRecord()}
-                    className="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+                    className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
                     {busy ? "Registrando…" : `Registrar ${count === 1 ? "1 selecionada" : `${count} selecionadas`} e elaborar minuta`}
                   </button>
                   <button type="button" className={BTN} disabled={busy} onClick={() => change(() => setSelected(Object.fromEntries(items.filter((p) => canRecord(p.name)).map((p) => [p.name, true]))))}>Selecionar todas</button>

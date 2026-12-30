@@ -81,7 +81,7 @@ export function AuditTimeline({ contractId }: AuditTimelineProps) {
       case "document_generated":
         return <FileText className="w-5 h-5 text-indigo-600" />;
       case "document_downloaded":
-        return <Download className="w-5 h-5 text-gray-600" />;
+        return <Download className="w-5 h-5 text-muted-foreground" />;
       case "quotation_added":
         return <Plus className="w-5 h-5 text-emerald-600" />;
       case "quotation_deleted":
@@ -99,7 +99,7 @@ export function AuditTimeline({ contractId }: AuditTimelineProps) {
       case "completed":
         return <CheckCircle2 className="w-5 h-5 text-green-600" />;
       default:
-        return <Clock className="w-5 h-5 text-gray-400" />;
+        return <Clock className="w-5 h-5 text-muted-foreground" />;
     }
   };
 

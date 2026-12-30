@@ -21,16 +21,16 @@ const statusLabels: Record<string, string> = {
 };
 
 const statusColors: Record<string, string> = {
-  NEW_PROCESS: "bg-gray-500/10 text-gray-500",
-  DFD: "bg-orange-500/10 text-orange-500",
+  NEW_PROCESS: "bg-gray-500/10 text-muted-foreground",
+  DFD: "bg-orange-500/10 text-orange-700",
   ETP: "bg-blue-500/10 text-blue-500",
   PRICE_RESEARCH: "bg-cyan-500/10 text-cyan-500",
   ITEM_WORKSPACE: "bg-teal-500/10 text-teal-500",
   TR: "bg-purple-500/10 text-purple-500",
-  NOTICE: "bg-green-500/10 text-green-500",
-  REVIEW: "bg-amber-500/10 text-amber-500",
-  ISSUED: "bg-emerald-500/10 text-emerald-600",
-  ARCHIVED: "bg-gray-500/10 text-gray-500",
+  NOTICE: "bg-green-500/10 text-green-700",
+  REVIEW: "bg-amber-500/10 text-amber-700",
+  ISSUED: "bg-emerald-500/10 text-emerald-700",
+  ARCHIVED: "bg-gray-500/10 text-muted-foreground",
 };
 
 export default function Analytics() {
@@ -49,7 +49,7 @@ export default function Analytics() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-screen">
       <div className="container mx-auto py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold mb-2">Analytics</h1>
@@ -108,7 +108,7 @@ export default function Analytics() {
                 {analytics.processesByStatus.map((item) => (
                   <div key={item.status} className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <Badge className={statusColors[item.status] || "bg-gray-500/10 text-gray-500"}>
+                      <Badge className={statusColors[item.status] || "bg-gray-500/10 text-muted-foreground"}>
                         {statusLabels[item.status] || item.status}
                       </Badge>
                     </div>

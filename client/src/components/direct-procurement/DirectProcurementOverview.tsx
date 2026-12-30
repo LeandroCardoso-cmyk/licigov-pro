@@ -64,8 +64,8 @@ export default function DirectProcurementOverview({ onOpen }: DirectProcurementO
                     <td className="px-4 py-3"><p className="font-medium text-foreground">{w.processNumber}</p><p className="line-clamp-1 text-xs text-muted-foreground">{w.object}</p></td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{PROCUREMENT_TYPE_LABELS[w.procurementType] ?? w.procurementType}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{PROCEDURE_LABELS[w.procedureType] ?? w.procedureType}</td>
-                    <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${STAGE_CLASSES[w.currentStage] ?? STAGE_CLASSES.NEW}`}>{stageLabel(w.currentStage)}</span></td>
-                    <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${STATUS_CLASSES[w.status] ?? STATUS_CLASSES.rascunho}`}>{STATUS_LABELS[w.status] ?? w.status}</span></td>
+                    <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${STAGE_CLASSES[w.currentStage] ?? STAGE_CLASSES.NEW}`}>{stageLabel(w.currentStage)}</span></td>
+                    <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${STATUS_CLASSES[w.status] ?? STATUS_CLASSES.rascunho}`}>{STATUS_LABELS[w.status] ?? w.status}</span></td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(w.updatedAt)}</td>
                   </tr>
                 ))}

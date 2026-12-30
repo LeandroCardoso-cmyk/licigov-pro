@@ -155,7 +155,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
             value={object}
             onChange={(e) => setObject(e.target.value)}
             placeholder="Aquisição de mobiliário corporativo"
-            className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
+            className="rounded-lg border border-input px-3 py-2 focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
         </label>
         {readOnly && !modelBound && <ReadOnlyNotice className="mt-3" />}
@@ -168,7 +168,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
           {generateTR.isPending || followUp.following ? "Gerando..." : "Gerar TR com base no processo"}
         </button>}
         {!processId && (
-          <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+          <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
             Selecione um processo para gerar o TR.
           </p>
         )}
@@ -192,7 +192,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   );
 
   return (
-    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <h1 className="text-xl font-semibold text-foreground">
         TR — Termo de Referência
       </h1>

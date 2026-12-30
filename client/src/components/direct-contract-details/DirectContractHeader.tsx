@@ -63,7 +63,7 @@ export function DirectContractHeader({ contract, onBack, onRequestOpinion, onCre
         </div>
 
         <div className="text-right space-y-3">
-          <div className="text-3xl font-bold text-green-600">
+          <div className="text-3xl font-bold text-green-700">
             R$ {(contract.value / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
           </div>
           <p className="text-sm text-gray-600 dark:text-gray-400">

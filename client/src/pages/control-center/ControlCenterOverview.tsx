@@ -46,7 +46,7 @@ export default function ControlCenterOverview() {
     >
       {authority?.mode === "transition" && (
         <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
           <div>
             <p className="font-medium text-foreground">Owner da plataforma ainda não designado (modo de transição)</p>
             <p className="text-muted-foreground">

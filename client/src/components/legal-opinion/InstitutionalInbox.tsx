@@ -54,7 +54,7 @@ export default function InstitutionalInbox({ onOpenWorkspace }: InstitutionalInb
                 <div key={r.id} className="rounded-lg border border-border bg-card p-3">
                   <div className="mb-1 flex items-start justify-between gap-2">
                     <p className="line-clamp-2 text-sm font-medium text-foreground">{r.title}</p>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${PRIORITY_CLASSES[r.priority] ?? PRIORITY_CLASSES.media}`}>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${PRIORITY_CLASSES[r.priority] ?? PRIORITY_CLASSES.media}`}>
                       {PRIORITY_LABELS[r.priority] ?? r.priority}
                     </span>
                   </div>
@@ -62,7 +62,7 @@ export default function InstitutionalInbox({ onOpenWorkspace }: InstitutionalInb
                     {domainLabel(r.sourceDomain)} · {REQUEST_TYPE_LABELS[r.requestType] ?? r.requestType} · {formatDate(r.createdAt)}
                   </p>
                   <button type="button" onClick={() => receive.mutate({ requestId: r.id })} disabled={receive.isPending}
-                    className="w-full rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+                    className="w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
                     {receive.isPending ? "Abrindo…" : "Receber e abrir trabalho"}
                   </button>
                 </div>
@@ -83,10 +83,10 @@ export default function InstitutionalInbox({ onOpenWorkspace }: InstitutionalInb
             ) : (
               workspaces.map((w) => (
                 <button key={w.id} type="button" onClick={() => onOpenWorkspace?.(w.id)}
-                  className="w-full rounded-lg border border-border bg-card p-3 text-left transition hover:border-indigo-300">
+                  className="w-full rounded-lg border border-border bg-card p-3 text-left transition hover:border-primary/40">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="text-xs text-muted-foreground">{domainLabel(w.sourceDomain)}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${STAGE_CLASSES[w.currentStage] ?? STAGE_CLASSES.INBOX}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${STAGE_CLASSES[w.currentStage] ?? STAGE_CLASSES.INBOX}`}>
                       {stageLabel(w.currentStage)}
                     </span>
                   </div>

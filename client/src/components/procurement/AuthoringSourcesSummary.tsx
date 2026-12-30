@@ -21,7 +21,7 @@ export type AuthoringSourcesSummaryProps = {
 function Row({ ok, label, detail }: { ok: boolean; label: string; detail?: string }) {
   return (
     <li className="flex items-start gap-2 text-sm">
-      {ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-green-600 dark:text-green-400" aria-hidden="true" />
+      {ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-green-700 dark:text-green-400" aria-hidden="true" />
         : <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       <span className="text-foreground">{label}{detail ? <span className="text-muted-foreground"> — {detail}</span> : null}</span>
     </li>

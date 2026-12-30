@@ -90,7 +90,7 @@ export default function LegalOpinionDetails() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-screen">
       <LegalOpinionHeader
         opinion={opinion}
         signatureHistoryData={signatureHistoryData}

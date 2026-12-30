@@ -33,17 +33,17 @@ export function AdminUsersTable({ users, currentUserId, promotePending, demotePe
       <CardContent className="pt-6">
         <div className="space-y-4">
           {users.map((u) => (
-            <div key={u.id} className="flex items-center justify-between border-b pb-4 last:border-b-0 hover:bg-gray-50 p-3 rounded-lg transition-colors">
+            <div key={u.id} className="flex items-center justify-between border-b pb-4 last:border-b-0 hover:bg-muted/50 p-3 rounded-lg transition-colors">
               <div className="flex items-center gap-4">
                 <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                  u.role === "admin" ? "bg-gradient-to-br from-blue-500 to-indigo-600" : "bg-gray-200"
+                  u.role === "admin" ? "bg-gradient-to-br from-blue-500 to-indigo-600" : "bg-muted"
                 }`}>
-                  {u.role === "admin" ? <Shield className="h-6 w-6 text-white" /> : <User className="h-6 w-6 text-gray-600" />}
+                  {u.role === "admin" ? <Shield className="h-6 w-6 text-white" /> : <User className="h-6 w-6 text-muted-foreground" />}
                 </div>
                 <div>
-                  <div className="font-semibold text-gray-900">{u.name || "Sem nome"}</div>
-                  <div className="text-sm text-gray-600">{u.email || "Sem email"}</div>
-                  <div className="text-xs text-gray-500 mt-1">
+                  <div className="font-semibold text-foreground">{u.name || "Sem nome"}</div>
+                  <div className="text-sm text-muted-foreground">{u.email || "Sem email"}</div>
+                  <div className="text-xs text-muted-foreground mt-1">
                     ID: {u.id} • Cadastrado em {new Date(u.createdAt).toLocaleDateString("pt-BR")}
                   </div>
                 </div>
@@ -72,8 +72,8 @@ export function AdminUsersTable({ users, currentUserId, promotePending, demotePe
             </div>
           ))}
           {users.length === 0 && (
-            <div className="text-center py-12 text-gray-500">
-              <Users className="h-12 w-12 mx-auto mb-3 text-gray-400" />
+            <div className="text-center py-12 text-muted-foreground">
+              <Users className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
               <p>Nenhum usuário cadastrado</p>
             </div>
           )}

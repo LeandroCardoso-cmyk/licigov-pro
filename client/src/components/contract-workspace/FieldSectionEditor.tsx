@@ -20,17 +20,17 @@ export default function FieldSectionEditor({ testKey, title, note, section, edit
   const edited = (f: InstrumentField) => Object.prototype.hasOwnProperty.call(edits, f.path);
   return (
     <fieldset className="space-y-2 rounded-md border border-border p-2" data-testid={`instrument-section-${testKey}`}>
-      <legend className="px-1 text-[11px] font-semibold text-foreground">{title}</legend>
-      <p className="text-[11px] text-muted-foreground">{note}</p>
-      {missing.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-300" data-testid={`instrument-missing-${testKey}`}>Falta(m) {missing.length}: {missing.slice(0, 4).map((f) => f.label).join("; ")}{missing.length > 4 ? "…" : ""}</p>}
+      <legend className="px-1 text-2xs font-semibold text-foreground">{title}</legend>
+      <p className="text-2xs text-muted-foreground">{note}</p>
+      {missing.length > 0 && <p className="text-2xs text-amber-700 dark:text-amber-300" data-testid={`instrument-missing-${testKey}`}>Falta(m) {missing.length}: {missing.slice(0, 4).map((f) => f.label).join("; ")}{missing.length > 4 ? "…" : ""}</p>}
       {usable.length > 0 && (
         <button type="button" disabled={busy} data-testid={`use-registered-${testKey}`} onClick={() => usable.forEach((f) => onEdit(f, suggestionFormValue(f)))}
-          className="w-full rounded-md border border-indigo-400 px-3 py-1.5 text-[11px] font-medium text-indigo-800 hover:bg-indigo-50 disabled:pointer-events-none dark:text-indigo-200 dark:hover:bg-indigo-950">
+          className="w-full rounded-md border border-indigo-400 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-50 disabled:pointer-events-none dark:text-indigo-200 dark:hover:bg-indigo-950">
           Preencher {usable.length === 1 ? "1 campo" : `${usable.length} campos`} com o que já está registrado
         </button>
       )}
       {shown.map((f) => (
-        <div key={f.path} className="text-[11px] text-foreground">
+        <div key={f.path} className="text-2xs text-foreground">
           <PrepFieldControl field={f} value={edited(f) ? edits[f.path] : toFormValue(f, f.currentValue)} disabled={!canRecord || busy} onChange={(v) => onEdit(f, v)} />
           {f.hint && <p className="mt-0.5 text-muted-foreground">Exigido quando: {f.hint}</p>}
           {f.suggestion && (
@@ -38,7 +38,7 @@ export default function FieldSectionEditor({ testKey, title, note, section, edit
               {f.suggestion.status === "DIVERGENTE" ? "Diverge do já registrado: " : f.suggestion.nature === "CALCULADO" ? "Calculado: " : "Já registrado: "}
               <span className="font-medium text-foreground">{f.suggestion.display}</span> — {f.suggestion.origin}{f.suggestion.note ? `. ${f.suggestion.note}` : ""}
               {canRecord && (
-                <button type="button" disabled={busy} aria-label={`Usar em ${f.label}`} onClick={() => onEdit(f, suggestionFormValue(f))} className="ml-1 font-medium text-indigo-700 underline dark:text-indigo-300">Usar</button>
+                <button type="button" disabled={busy} aria-label={`Usar em ${f.label}`} onClick={() => onEdit(f, suggestionFormValue(f))} className="ml-1 font-medium text-primary underline">Usar</button>
               )}
             </p>
           )}
@@ -46,10 +46,10 @@ export default function FieldSectionEditor({ testKey, title, note, section, edit
       ))}
       {canRecord ? (
         <button type="button" disabled={busy || !hasChanges(section, edits)} onClick={onSave}
-          className="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+          className="w-full rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {busy ? "Registrando…" : saveLabel}
         </button>
-      ) : <p className="text-[11px] text-muted-foreground">O registro destes dados é feito por gestor(a) do órgão.</p>}
+      ) : <p className="text-2xs text-muted-foreground">O registro destes dados é feito por gestor(a) do órgão.</p>}
     </fieldset>
   );
 }

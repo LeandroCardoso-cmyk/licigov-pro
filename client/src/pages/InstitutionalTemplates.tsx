@@ -214,7 +214,7 @@ export default function InstitutionalTemplates() {
               </CardHeader>
               <div className="flex flex-wrap gap-2 p-6 pt-0">
                 {platformPresets.map((p) => (
-                  <Button key={p.presetId} size="sm" variant="outline" onClick={() => openDerive({ sourceLabel: `Modelo da plataforma: ${p.displayName}`, source: { kind: "PLATFORM_PACKAGE", modelKey: p.templateKey } }, p.displayName)}>Derivar: {p.displayName}</Button>
+                  <Button key={p.presetId} size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left" onClick={() => openDerive({ sourceLabel: `Modelo da plataforma: ${p.displayName}`, source: { kind: "PLATFORM_PACKAGE", modelKey: p.templateKey } }, p.displayName)}>Derivar: {p.displayName}</Button>
                 ))}
               </div>
             </Card>

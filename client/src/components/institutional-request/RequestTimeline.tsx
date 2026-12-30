@@ -97,7 +97,7 @@ export default function RequestTimeline({ timeline = MOCK_TIMELINE }: RequestTim
               <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white bg-indigo-500" />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-indigo-700">{eventLabel(ev.eventType)}</span>
-                <span className="text-[11px] text-gray-400">{formatDateTime(ev.createdAt)}</span>
+                <span className="text-2xs text-gray-400">{formatDateTime(ev.createdAt)}</span>
               </div>
               <p className="text-sm text-gray-800">{ev.summary}</p>
               <p className="text-xs text-gray-500">
@@ -108,7 +108,7 @@ export default function RequestTimeline({ timeline = MOCK_TIMELINE }: RequestTim
           ))}
         </ol>
       )}
-      <p className="mt-3 text-[11px] text-gray-300">
+      <p className="mt-3 text-2xs text-gray-300">
         Atualizado em {formatDate(new Date().toISOString())}
       </p>
     </div>

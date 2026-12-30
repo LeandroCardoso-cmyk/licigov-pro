@@ -115,7 +115,7 @@ export default function WorkspaceCopilotPanel({
                     >
                       <div className="flex items-center gap-2">
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${SEVERITY_STYLES[r.severity] ?? "bg-gray-100 text-gray-600"}`}
+                          className={`rounded px-1.5 py-0.5 text-2xs font-medium ${SEVERITY_STYLES[r.severity] ?? "bg-gray-100 text-gray-600"}`}
                         >
                           {r.severity}
                         </span>
@@ -134,7 +134,7 @@ export default function WorkspaceCopilotPanel({
               {consolidated.participatingCopilots.map((c) => (
                 <span
                   key={c}
-                  className="rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-600"
+                  className="rounded bg-indigo-50 px-2 py-0.5 text-2xs font-medium text-indigo-600"
                 >
                   {c}
                 </span>

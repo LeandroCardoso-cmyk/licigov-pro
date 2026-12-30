@@ -58,14 +58,14 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
   };
 
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="text-[11px] font-medium text-indigo-700 underline dark:text-indigo-300">Minuta do {KIND_LABEL[kind]}</button>;
+    return <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-primary underline">Minuta do {KIND_LABEL[kind]}</button>;
   }
-  if (query.isLoading) return <p className="text-[11px] text-muted-foreground">Carregando dados do {KIND_LABEL[kind]}…</p>;
-  if (query.error) return <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">{query.error.message}</p>;
+  if (query.isLoading) return <p className="text-2xs text-muted-foreground">Carregando dados do {KIND_LABEL[kind]}…</p>;
+  if (query.error) return <p role="alert" className="text-2xs text-red-700 dark:text-red-300">{query.error.message}</p>;
   const state = query.data;
   if (!state) return null;
   if (state.status === "UNAVAILABLE") {
-    return <p className="max-w-2xl text-left text-[11px] text-amber-700 dark:text-amber-300" data-testid="instrument-fields-unavailable">Modelo do {KIND_LABEL[kind]} indisponível: {plainMessage(state.reason)}</p>;
+    return <p className="max-w-2xl text-left text-2xs text-amber-700 dark:text-amber-300" data-testid="instrument-fields-unavailable">Modelo do {KIND_LABEL[kind]} indisponível: {plainMessage(state.reason)}</p>;
   }
 
   // Rótulo operacional também como nome acessível do controle (o descritor técnico pode vir vazio nos catálogos dos termos).
@@ -137,7 +137,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
   // Lacuna ou dado reaproveitado na primeira minuta já aparece no texto e na contagem; aqui só o que impede usar a versão atual (dados mudaram, versão divergente…).
   const staleIssues = state.draft && state.review?.status === "BLOCKED" ? state.review.issues.filter((i) => !/^DRAFT_GAP_|^DRAFT_FACT_NOT_REGISTERED$|^UNRESOLVED_MARKERS$/.test(i.code)) : [];
   return (
-    <div className="mt-1 w-full max-w-2xl space-y-2 rounded-md border border-border p-2 text-left text-[11px]" data-testid="instrument-fields-panel">
+    <div className="mt-1 w-full max-w-2xl space-y-2 rounded-md border border-border p-2 text-left text-2xs" data-testid="instrument-fields-panel">
       {state.canonical.length > 0 && (
         <dl className="grid grid-cols-2 gap-x-2 text-muted-foreground" data-testid="instrument-canonical">
           {state.canonical.map((c) => <React.Fragment key={c.label}><dt>{c.label}</dt><dd className="text-foreground">{c.value}</dd></React.Fragment>)}
@@ -155,7 +155,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
       )}
       {canCompose && (
         <button type="button" disabled={compose.isPending} onClick={() => void doCompose(false)}
-          className="w-full rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+          className="w-full rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {compose.isPending ? "Elaborando…" : state.draft ? "Recompor a minuta com os dados atuais" : "Elaborar a minuta pelo modelo"}
         </button>
       )}

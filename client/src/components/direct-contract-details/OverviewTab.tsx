@@ -38,7 +38,7 @@ export function OverviewTab({ contract }: { contract: DirectContractData }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-gray-600 dark:text-gray-400">Valor</Label>
-              <p className="font-medium text-green-600">{brl(contract.value)}</p>
+              <p className="font-medium text-green-700">{brl(contract.value)}</p>
             </div>
             {contract.executionDeadline && (
               <Field label="Prazo" value={`${contract.executionDeadline} dias`} />

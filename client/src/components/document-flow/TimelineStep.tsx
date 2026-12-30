@@ -51,7 +51,7 @@ export function TimelineStep({ docType, index, status, doc, activeTab, onTabChan
           {DOC_LABELS[docType].short}
         </p>
         {isDone && doc && (
-          <p className="text-[10px] text-muted-foreground mt-0.5">
+          <p className="text-2xs text-muted-foreground mt-0.5">
             v{doc.version}
             {doc.sourceType === "upload" ? " · Upload" : " · IA"}
           </p>

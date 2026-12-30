@@ -110,7 +110,7 @@ export default function PriceJustificationWorkspace({ workspaceId, readOnly = fa
         <div className="space-y-2 rounded-md border border-cyan-100 dark:border-cyan-900 bg-cyan-50/40 dark:bg-cyan-950/40 p-3">
           <p className="text-xs text-cyan-800 dark:text-cyan-200">Cole as cotações (descrição;qtd;un;valor), uma por linha. O sistema calcula o valor pelo método escolhido.</p>
           <textarea value={researchText} onChange={(e) => { importKeyRef.current = ""; setResearchText(e.target.value); }} rows={3} placeholder="Caneta;100;un;1,50"
-            className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+            className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           <button type="button" onClick={() => importResearch.mutate({ workspaceId, source: "colar", text: researchText, idempotencyKey: ensureImportKey() })} disabled={importResearch.isPending || !researchText.trim()}
             className="rounded-md bg-cyan-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             {importResearch.isPending ? "Importando…" : "Importar pesquisa"}
@@ -125,7 +125,7 @@ export default function PriceJustificationWorkspace({ workspaceId, readOnly = fa
             <div className="space-y-2">
               {researches.length > 1 && (
                 <label className="block text-xs font-medium text-foreground">Pesquisa que fundamenta o preço
-                  <select value={selected?.researchId ?? ""} onChange={(e) => setResearchId(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm">
+                  <select value={selected?.researchId ?? ""} onChange={(e) => setResearchId(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm">
                     <option value="">Selecione…</option>
                     {researches.map((r) => <option key={r.researchId} value={r.researchId}>{r.researchId} — {r.quoteCount} cotação(ões), importada em {r.importedAt.slice(0, 10)}</option>)}
                   </select>
@@ -136,7 +136,7 @@ export default function PriceJustificationWorkspace({ workspaceId, readOnly = fa
                 <>
                   <p className="text-xs text-muted-foreground">Pesquisa {selected.researchId} · {selected.quoteCount} cotação(ões) em {selected.itemCount} item(ns) · conteúdo sha256 {selected.contentHash.slice(0, 12)}…{selected.minQuotesPerItem < 3 ? ` · menor nº de cotações por item: ${selected.minQuotesPerItem}` : ""}{(selected.excludedFictitiousQuoteCount ?? 0) > 0 ? ` · ${selected.excludedFictitiousQuoteCount} cotação(ões) identificada(s) como fictícia(s) excluída(s) do cálculo — não constituem pesquisa de preços oficial` : ""}</p>
                   <label className="block text-xs font-medium text-foreground">Método de cálculo (escolha da pessoa — sem padrão)
-                    <select value={method} onChange={(e) => setMethod(e.target.value as Method | "")} className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm">
+                    <select value={method} onChange={(e) => setMethod(e.target.value as Method | "")} className="mt-1 w-full rounded-md border border-input bg-card px-2 py-1.5 text-sm">
                       <option value="">Selecione…</option>
                       {(Object.keys(METHOD_LABELS) as Method[]).map((m) => <option key={m} value={m}>{METHOD_LABELS[m]} — {selected.values ? brl(selected.values[m]) : ""}</option>)}
                     </select>
@@ -152,24 +152,24 @@ export default function PriceJustificationWorkspace({ workspaceId, readOnly = fa
         <p className="whitespace-pre-wrap text-sm text-foreground">{current ? `${current.justification}\n\nValor de referência: ${brl(current.referenceValue)}` : "Ainda não registrada."}</p>
       ) : <>
       <textarea value={justification} onChange={(e) => form.setField("justification", e.target.value)} rows={3} placeholder="Justificativa do preço de referência…"
-        className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+        className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
       {source === "pesquisa" ? (
         <p className="text-xs font-medium text-foreground">Valor de referência calculado pelo sistema: {serverValue !== null ? brl(serverValue) : "— (selecione a pesquisa e o método)"}</p>
       ) : (
         <label className="block text-xs font-medium text-foreground">Valor de referência declarado (R$) — não verificado pelo sistema
           <input type="number" step="0.01" min="0" value={form.values.referenceValue ?? ""} onChange={(e) => form.setField("referenceValue", e.target.value)}
-            className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+            className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
         </label>
       )}
       </>}
       {current?.lineage && (
-        <p className="rounded-md border border-border bg-muted px-2 py-1.5 text-[11px] text-muted-foreground">
+        <p className="rounded-md border border-border bg-muted px-2 py-1.5 text-2xs text-muted-foreground">
           Origem do valor registrado: {current.lineage.kind === "pesquisa"
             ? `pesquisa ${current.lineage.researchId} (sha256 ${current.lineage.contentHash.slice(0, 12)}…), ${current.lineage.quoteCount} cotação(ões), método ${METHOD_LABELS[current.lineage.method]}, valor calculado pelo sistema ${brl(current.lineage.computedValue)}.`
             : `valor declarado pelo servidor (${brl(current.lineage.declaredValue)}), sem pesquisa vinculada.`}
         </p>
       )}
-      {current && !current.lineage && <p className="text-[11px] text-muted-foreground">Registro anterior sem linhagem de origem registrada.</p>}
+      {current && !current.lineage && <p className="text-2xs text-muted-foreground">Registro anterior sem linhagem de origem registrada.</p>}
       {!readOnly && <>
       <label className="flex items-start gap-2 text-xs text-foreground">
         <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-0.5" />
@@ -181,10 +181,10 @@ export default function PriceJustificationWorkspace({ workspaceId, readOnly = fa
       <button type="button" onClick={() => save.mutate(source === "pesquisa" && selected && method
           ? { workspaceId, source, justification: justification.trim(), referenceValue: value, researchId: selected.researchId, method, confirmOfficial: true }
           : { workspaceId, source, justification: justification.trim(), referenceValue: value, confirmOfficial: true, ...(source === "documento" ? { documentReferences: evidenceIds } : {}) })}
-        disabled={!form.ready || !valid || !confirm || save.isPending} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        disabled={!form.ready || !valid || !confirm || save.isPending} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
         {!form.ready ? "Carregando…" : save.isPending ? "Salvando…" : current ? "Registrar nova versão da justificativa do preço" : "Registrar justificativa do preço"}
       </button>
-      {!valid && form.ready && <p className="text-[11px] text-muted-foreground">Informe a justificativa (ao menos {MIN_CHARS} caracteres){source === "pesquisa" ? ", a pesquisa e o método de cálculo." : source === "documento" ? ", um valor de referência maior que zero e o(s) documento(s) anexado(s)." : " e um valor de referência maior que zero."}</p>}
+      {!valid && form.ready && <p className="text-2xs text-muted-foreground">Informe a justificativa (ao menos {MIN_CHARS} caracteres){source === "pesquisa" ? ", a pesquisa e o método de cálculo." : source === "documento" ? ", um valor de referência maior que zero e o(s) documento(s) anexado(s)." : " e um valor de referência maior que zero."}</p>}
       </>}
     </div>
   );

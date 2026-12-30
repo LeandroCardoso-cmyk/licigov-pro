@@ -42,12 +42,12 @@ function EventList({ groups, onOpenReference }: { groups: Array<[string, Calenda
           <ul className="space-y-1">
             {evs.map((e) => (
               <li key={e.id}>
-                <button type="button" onClick={() => e.referenceId && onOpenReference?.(e.referenceType, e.referenceId)} className="flex w-full items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-left hover:border-indigo-200 dark:hover:border-indigo-800">
+                <button type="button" onClick={() => e.referenceId && onOpenReference?.(e.referenceType, e.referenceId)} className="flex w-full items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-left hover:border-primary/40">
                   <span className="min-w-0">
                     <span className="line-clamp-1 text-sm text-foreground">{e.title} · {timeLabelFor(e, date)}</span>
-                    {calendarItemOriginText(e) && <span className="block text-[11px] text-muted-foreground">{calendarItemOriginText(e)}</span>}
+                    {calendarItemOriginText(e) && <span className="block text-2xs text-muted-foreground">{calendarItemOriginText(e)}</span>}
                   </span>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${EVENT_TYPE_CLASSES[e.eventType] ?? "bg-muted text-foreground"}`}>{EVENT_TYPE_LABELS[e.eventType] ?? e.eventType}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium ${EVENT_TYPE_CLASSES[e.eventType] ?? "bg-muted text-foreground"}`}>{EVENT_TYPE_LABELS[e.eventType] ?? e.eventType}</span>
                 </button>
               </li>
             ))}
@@ -111,7 +111,7 @@ export default function OperationalCalendar({ onOpenReference, today: todayProp 
         <button type="button" onClick={() => (isMonth ? dispatch({ type: "previous" }) : setAnchorDate(shiftDate(anchorDate, view, -1)))} className={NAV_BUTTON}>Anterior</button>
         <button type="button" onClick={() => (isMonth ? dispatch({ type: "today", today }) : setAnchorDate(today))} className={NAV_BUTTON}>Hoje</button>
         <button type="button" onClick={() => (isMonth ? dispatch({ type: "next" }) : setAnchorDate(shiftDate(anchorDate, view, 1)))} className={NAV_BUTTON}>Próximo</button>
-        <label className="flex items-center gap-2">Ir para <input aria-label="Ir para data" type="date" value={isMonth ? monthState.selectedDate ?? "" : anchorDate} onChange={(e) => goTo(e.target.value)} className="rounded border border-input bg-background px-2 py-1 text-foreground" /></label>
+        <label className="flex items-center gap-2">Ir para <input aria-label="Ir para data" type="date" value={isMonth ? monthState.selectedDate ?? "" : anchorDate} onChange={(e) => goTo(e.target.value)} className="rounded border border-input bg-background px-2 py-1.5 text-foreground" /></label>
         {isMonth && monthGrid && <span className="text-sm font-semibold text-foreground">{capitalizeFirst(monthGrid.label)}</span>}
       </div>
 
@@ -138,7 +138,7 @@ export default function OperationalCalendar({ onOpenReference, today: todayProp 
           </div>
         </>
       )}
-      <p className="text-[11px] text-muted-foreground">O calendário mostra eventos (sessões, vencimentos, reuniões…), nunca publicações/checklist/documentos (pertencem ao workflow).</p>
+      <p className="text-2xs text-muted-foreground">O calendário mostra eventos (sessões, vencimentos, reuniões…), nunca publicações/checklist/documentos (pertencem ao workflow).</p>
     </section>
   );
 }

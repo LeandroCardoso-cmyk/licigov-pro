@@ -91,18 +91,18 @@ export default function RatificationWorkspace({ workspaceId, canDecide = true, o
 
       <div className="grid gap-2 sm:grid-cols-2">
         <input value={decidedByName} onChange={(e) => setDecidedByName(e.target.value)} placeholder="Autoridade que decidiu (nome)"
-          className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+          className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
         <input value={decidedByRole} onChange={(e) => setDecidedByRole(e.target.value)} placeholder="Cargo / função da autoridade"
-          className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+          className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
         <input type="date" value={decidedAt} onChange={(e) => setDecidedAt(e.target.value)} aria-label="Data do ato"
-          className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+          className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
         <input value={basisReference} onChange={(e) => setBasisReference(e.target.value)} placeholder="Referência do ato (despacho, portaria, documento)"
-          className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+          className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
       </div>
       <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={3} placeholder="Justificativa da decisão (mín. 10 caracteres)…"
-        className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+        className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
       <textarea value={evidence} onChange={(e) => setEvidence(e.target.value)} rows={2} placeholder="Evidências (uma por linha)…"
-        className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+        className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
       <p className="text-xs text-muted-foreground">
         Você está registrando a decisão tomada pela autoridade informada acima; o registro não torna você a autoridade.
         A competência da autoridade não é validada pelo sistema.

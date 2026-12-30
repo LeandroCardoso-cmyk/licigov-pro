@@ -53,7 +53,7 @@ function Files({ files, onDownload }: { files: FileRef[]; onDownload: (id: numbe
 function Amount({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-2xs uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className={`tabular-nums ${strong ? "font-semibold text-foreground" : "text-foreground"}`}>{value}</dd>
     </div>
   );

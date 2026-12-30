@@ -73,7 +73,7 @@ export default function ProcessOverview({
 
   if (isLoading) {
     return (
-      <div className="animate-pulse space-y-4 p-2">
+      <div className="mx-auto max-w-7xl animate-pulse space-y-5 p-4 sm:p-6">
         <div className="h-20 rounded-xl bg-muted" />
         <div className="h-24 rounded-xl bg-muted" />
         <div className="h-40 rounded-xl bg-muted" />
@@ -117,15 +117,15 @@ export default function ProcessOverview({
     .slice(0, 5);
 
   return (
-    <div className="space-y-4 p-2">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       {/* Cabeçalho */}
-      <div className="rounded-xl border border-border bg-card p-5">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-mono text-sm font-semibold text-foreground">
+            <p className="text-xl font-bold tabular-nums tracking-tight text-foreground">
               {process.processNumber}
             </p>
-            <p className="mt-1 text-foreground">{process.object}</p>
+            <p className="mt-1 text-base text-foreground">{process.object}</p>
           </div>
           <span
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
@@ -158,12 +158,12 @@ export default function ProcessOverview({
       </div>
 
       {/* PROMPT 11 / Frente F — situação operacional (não substitui a etapa administrativa registrada) */}
-      <div className="rounded-xl border border-border bg-card p-5" data-testid="operational-summary">
-        <h2 className="mb-1 font-semibold text-foreground">Situação operacional</h2>
-        <p className="mb-3 text-xs text-muted-foreground">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6" data-testid="operational-summary">
+        <h2 className="mb-1 text-lg font-semibold text-foreground">Situação operacional</h2>
+        <p className="mb-4 text-sm text-muted-foreground">
           Progresso da elaboração: {summary.draftedCount} de 4 minutas elaboradas · {summary.emittedCount} emitida(s). A etapa registrada acima é o marco administrativo formal.
         </p>
-        <ol className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+        <ol className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           {summary.docs.map((d, i) => (
             <li key={d.kind} className="flex items-center gap-2">
               <span className={`rounded-md px-2 py-1 ${d.situation === "emitido" ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" : d.situation === "minuta" ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300" : "bg-muted text-muted-foreground"}`}>
@@ -173,7 +173,7 @@ export default function ProcessOverview({
             </li>
           ))}
         </ol>
-        <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-4 text-base sm:grid-cols-3">
           <div>
             <dt className="text-xs text-muted-foreground">Valor estimado</dt>
             <dd className="text-foreground" data-testid="overview-estimate">
@@ -205,9 +205,9 @@ export default function ProcessOverview({
         {ITEM_STATUS_META.map((m) => (
           <div
             key={m.key}
-            className="rounded-xl border border-border bg-card p-4 text-center"
+            className="rounded-xl border border-border bg-card p-5 text-center shadow-xs"
           >
-            <p className="text-2xl font-semibold text-foreground">
+            <p className="text-3xl font-bold tabular-nums text-foreground">
               {counts[m.key] ?? 0}
             </p>
             <span
@@ -220,11 +220,11 @@ export default function ProcessOverview({
       </div>
 
       {/* Documentos */}
-      <div className="rounded-xl border border-border bg-card p-5">
-        <h2 className="mb-1 font-semibold text-foreground">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <h2 className="mb-1 text-lg font-semibold text-foreground">
           Documentos do processo
         </h2>
-        <p className="mb-3 text-xs text-muted-foreground">
+        <p className="mb-4 text-sm text-muted-foreground">
           Rascunho é o texto em elaboração; versão emitida é oficial e imutável. Exportar gera o arquivo e registra o evento.
         </p>
         {documents.length === 0 ? (
@@ -238,7 +238,7 @@ export default function ProcessOverview({
                 exportDoc.variables?.kind === d.kind &&
                 exportDoc.variables?.format === fmt;
               return (
-                <li key={d.id} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <li key={d.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <div className="min-w-0">
                     <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-medium uppercase text-muted-foreground">
                       {DOCUMENT_KIND_LABELS[d.kind] ?? d.kind}
@@ -261,7 +261,7 @@ export default function ProcessOverview({
                             exportDoc.mutate({ processId, kind: d.kind as "dfd" | "etp" | "tr" | "edital", format: fmt })
                           }
                           disabled={exportDoc.isPending}
-                          className="rounded-md border border-input px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
+                          className="rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
                         >
                           {busy(fmt) ? "..." : fmt.toUpperCase()}
                         </button>
@@ -271,7 +271,7 @@ export default function ProcessOverview({
                         type="button"
                         onClick={() => setSnapshotKind(d.kind as "dfd" | "etp" | "tr" | "edital")}
                         title="Exportar uma revisão exata, o documento consolidado com anexos ou o pacote ZIP"
-                        className="rounded-md border border-input px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         Revisões e anexos…
                       </button>
@@ -289,15 +289,15 @@ export default function ProcessOverview({
       )}
 
       {/* Eventos recentes */}
-      <div className="rounded-xl border border-border bg-card p-5">
-        <h2 className="mb-3 font-semibold text-foreground">Eventos recentes</h2>
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <h2 className="mb-3 text-lg font-semibold text-foreground">Eventos recentes</h2>
         {recentTimeline.length === 0 ? (
           <p className="text-sm text-muted-foreground">Sem eventos.</p>
         ) : (
           <ul className="space-y-2">
             {recentTimeline.map((e) => (
               <li key={e.id} className="flex items-start gap-2 text-sm">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                 <div>
                   <p className="text-foreground">{e.summary}</p>
                   <p className="text-xs text-muted-foreground">

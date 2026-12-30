@@ -49,7 +49,7 @@ export default function DirectContractsAnalytics() {
     return (
       <div className="container mx-auto py-8">
         <div className="flex items-center justify-center h-64">
-          <p className="text-gray-600">Carregando estatísticas...</p>
+          <p className="text-muted-foreground">Carregando estatísticas...</p>
         </div>
       </div>
     );
@@ -59,7 +59,7 @@ export default function DirectContractsAnalytics() {
     <div className="container mx-auto py-8 space-y-8">
       <div>
         <h1 className="text-3xl font-bold">Analytics - Contratações Diretas</h1>
-        <p className="text-gray-600 mt-2">Visão geral e estatísticas detalhadas das contratações diretas</p>
+        <p className="text-muted-foreground mt-2">Visão geral e estatísticas detalhadas das contratações diretas</p>
       </div>
 
       <MetricsGrid overview={overview} />

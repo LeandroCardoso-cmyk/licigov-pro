@@ -18,22 +18,22 @@ function ApostilleFormalizeForm({ contractId, apostilleId }: { contractId: strin
   const key = React.useRef<string>(crypto.randomUUID());
   const formalize = trpc.contractWorkspace.formalizeApostille.useMutation({ onSuccess: () => { key.current = crypto.randomUUID(); void state.refetch(); } });
   if (!hasInstitutionalRole("manager")) return null;
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-[11px] font-medium text-indigo-700 underline dark:text-indigo-300">Formalizar apostilamento</button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-primary underline">Formalizar apostilamento</button>;
   const entry = state.data?.apostilleTerms.find((a) => a.apostilleId === apostilleId);
-  if (!entry) return <p className="text-[11px] text-muted-foreground">Carregando…</p>;
-  if (entry.formalized) return <p className="text-[11px] text-emerald-700 dark:text-emerald-300">Apostilamento formalizado.</p>;
-  if (!entry.term) return <p className="text-[11px] text-amber-700 dark:text-amber-300">Gere o termo do apostilamento antes de formalizá-lo.</p>;
+  if (!entry) return <p className="text-2xs text-muted-foreground">Carregando…</p>;
+  if (entry.formalized) return <p className="text-2xs text-emerald-700 dark:text-emerald-300">Apostilamento formalizado.</p>;
+  if (!entry.term) return <p className="text-2xs text-amber-700 dark:text-amber-300">Gere o termo do apostilamento antes de formalizá-lo.</p>;
   const term = entry.term;
-  const INPUT = "w-full rounded-md border border-border bg-background px-2 py-1 text-[11px]";
+  const INPUT = "w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm";
   return (
-    <div className="mt-1 grid grid-cols-2 gap-2 rounded-md border border-border p-2 text-[11px]" data-testid="apostille-formalize">
+    <div className="mt-1 grid grid-cols-2 gap-2 rounded-md border border-border p-2 text-2xs" data-testid="apostille-formalize">
       <p className="col-span-2 text-muted-foreground">Termo versão {term.version} (hash {term.contentHash.slice(0, 12)}).</p>
       <label>Data do registro<input type="date" className={INPUT} value={f.signedOn} onChange={(e) => setF({ ...f, signedOn: e.target.value })} /></label>
       <label>Registro assinado (nº)<input className={INPUT} value={f.actReference} onChange={(e) => setF({ ...f, actReference: e.target.value })} /></label>
       <label>Autoridade<input className={INPUT} value={f.authorityName} onChange={(e) => setF({ ...f, authorityName: e.target.value })} /></label>
       <label>Cargo<input className={INPUT} value={f.authorityRole} onChange={(e) => setF({ ...f, authorityRole: e.target.value })} /></label>
       <button type="button" disabled={formalize.isPending} onClick={() => formalize.mutate({ contractId, apostilleId, ...f, termPin: term, idempotencyKey: key.current })}
-        className="col-span-2 rounded-md bg-indigo-600 px-3 py-1 font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        className="col-span-2 rounded-md bg-primary px-3 py-1 font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
         Registrar formalização do apostilamento (termo v{term.version})
       </button>
       {formalize.error && <p role="alert" className="col-span-2 text-red-700 dark:text-red-300">{formalize.error.message}</p>}
@@ -85,14 +85,14 @@ export default function ApostilleWorkspace({ contractId, apostilles = [], eligib
         <form onSubmit={(e) => { e.preventDefault(); create.mutate({ contractId, kind, description: description || undefined, newValue: newValue ? Number(newValue) : undefined, newManager: newManager || undefined, newInspector: newInspector || undefined, idempotencyKey }); }} className="space-y-2">
         <div className="flex flex-wrap gap-2">
           {KINDS.map((k) => (
-            <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${kind === k ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>{APOSTILLE_KIND_LABELS[k]}</button>
+            <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${kind === k ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-primary/40"}`}>{APOSTILLE_KIND_LABELS[k]}</button>
           ))}
         </div>
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Descrição do apostilamento…" className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-        {kind === "reajuste" && <input type="number" step="0.01" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder="Novo valor (R$)" className="w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
-        {kind === "gestor" && <input value={newManager} onChange={(e) => setNewManager(e.target.value)} placeholder="Novo gestor" className="w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
-        {kind === "fiscal" && <input value={newInspector} onChange={(e) => setNewInspector(e.target.value)} placeholder="Novo fiscal" className="w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
-        <button type="submit" disabled={create.isPending} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Descrição do apostilamento…" className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        {kind === "reajuste" && <input type="number" step="0.01" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder="Novo valor (R$)" className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />}
+        {kind === "gestor" && <input value={newManager} onChange={(e) => setNewManager(e.target.value)} placeholder="Novo gestor" className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />}
+        {kind === "fiscal" && <input value={newInspector} onChange={(e) => setNewInspector(e.target.value)} placeholder="Novo fiscal" className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />}
+        <button type="submit" disabled={create.isPending} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {create.isPending ? "Gerando…" : "Registrar apostilamento + minuta"}
         </button>
         {/* SEM-025 — recusa governada da máquina de estados do contrato (ex.: contrato rescindido) nunca é silenciosa. */}

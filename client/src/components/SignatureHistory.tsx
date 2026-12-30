@@ -80,7 +80,7 @@ export function SignatureHistory({ signatures, requiredSignatures }: SignatureHi
                   <div className="flex flex-col items-end gap-2">
                     <Badge className={roleColors[sig.signerRole]}>{roleNames[sig.signerRole]}</Badge>
                     {sig.isValid && (
-                      <Badge variant="outline" className="gap-1 text-green-600 border-green-600">
+                      <Badge variant="outline" className="gap-1 text-green-700 border-green-600">
                         <CheckCircle2 className="h-3 w-3" />
                         Válida
                       </Badge>

@@ -43,7 +43,7 @@ export function Step2Contractor({
         {cnpjValid && cnpjData && (
           <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-md">
             <p className="text-sm font-medium text-green-800">{cnpjData.razao_social}</p>
-            <p className="text-xs text-green-600">Situação: {cnpjData.situacao}</p>
+            <p className="text-xs text-green-700">Situação: {cnpjData.situacao}</p>
           </div>
         )}
       </div>
