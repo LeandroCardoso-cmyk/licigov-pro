@@ -8,7 +8,7 @@ export function AstOutline({ ast }: { ast: unknown }) {
     <ol className="space-y-0.5 text-sm" aria-label="Estrutura da revisão">
       {items.map((it, i) => (
         <li key={`${i}-${it.kind}`} style={{ paddingLeft: `${it.depth * 16}px` }}>
-          <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{it.kind}</span>{it.label}
+          <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{it.kind}</span>{it.label}
         </li>
       ))}
     </ol>

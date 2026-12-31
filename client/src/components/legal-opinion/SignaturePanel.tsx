@@ -99,7 +99,7 @@ export default function SignaturePanel({ workspaceId = "", signed = false, onSig
             onClick={() => setMethod(m.value)}
             className={`rounded-md border px-3 py-2 text-xs font-medium transition ${
               method === m.value ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground"
-            } ${!m.implemented ? "cursor-not-allowed bg-muted text-muted-foreground" : "hover:border-indigo-300"}`}
+            } ${!m.implemented ? "cursor-not-allowed bg-muted text-muted-foreground" : "hover:border-primary/40"}`}
           >
             {m.label}{!m.implemented ? " (em breve)" : ""}
           </button>
@@ -114,7 +114,7 @@ export default function SignaturePanel({ workspaceId = "", signed = false, onSig
           type="button"
           disabled={sign.isPending || signed}
           onClick={() => setConfirmOpen(true)}
-          className="flex-1 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
+          className="flex-1 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
         >
           {signed ? "Parecer assinado" : sign.isPending ? "Assinando…" : "Assinar parecer"}
         </button>
@@ -127,7 +127,7 @@ export default function SignaturePanel({ workspaceId = "", signed = false, onSig
           {ret.isPending ? "Devolvendo…" : "Devolver à origem"}
         </button>
       </div>
-      <p className="text-[11px] text-muted-foreground">A devolução retorna o parecer automaticamente ao setor que o solicitou.</p>
+      <p className="text-2xs text-muted-foreground">A devolução retorna o parecer automaticamente ao setor que o solicitou.</p>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>

@@ -61,7 +61,7 @@ export default function DemandQuantityNotice({ processId, view, onRecorded }: { 
               {record.isPending ? "Registrando…" : "Usar os Itens da contratação no DFD"}
             </button>
           )}
-          {!canRecord && <p className="text-[11px] text-muted-foreground">A troca cabe a gestor(a) do órgão.</p>}
+          {!canRecord && <p className="text-2xs text-muted-foreground">A troca cabe a gestor(a) do órgão.</p>}
         </>
       )}
       {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}

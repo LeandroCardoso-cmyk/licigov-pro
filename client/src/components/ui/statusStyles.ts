@@ -21,7 +21,7 @@ export type StatusTone =
 
 /** Classes de um badge/chip para o tom — theme-aware (light + dark). */
 export const STATUS_TONE_CLASSES: Record<StatusTone, string> = {
-  neutral: "bg-muted text-muted-foreground",
+  neutral: "bg-secondary text-secondary-foreground",
   info: "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300",
   success: "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300",
   warning: "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200",

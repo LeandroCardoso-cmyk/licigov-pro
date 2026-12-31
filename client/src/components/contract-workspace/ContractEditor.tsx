@@ -75,7 +75,7 @@ export default function ContractEditor({ contract, onSaved }: ContractEditorProp
     });
   };
 
-  const inputCls = "mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+  const inputCls = "mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); submit(); }}
@@ -113,7 +113,7 @@ export default function ContractEditor({ contract, onSaved }: ContractEditorProp
             <input value={form.inspector} onChange={(e) => set("inspector", e.target.value)} className={inputCls} />
           </label>
         </div>
-        <button type="submit" disabled={save.isPending || locked} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        <button type="submit" disabled={save.isPending || locked} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {save.isPending ? "Salvando…" : "Salvar contrato"}
         </button>
       </fieldset>
@@ -124,7 +124,7 @@ export default function ContractEditor({ contract, onSaved }: ContractEditorProp
           <p>{errorMessage}</p>
           {isConflict && (
             <button type="button" onClick={() => { save.reset(); void utils.contractWorkspace.loadContract.invalidate({ contractId: contract.id }); }}
-              className="font-medium text-indigo-600 underline dark:text-indigo-400">Recarregar contrato</button>
+              className="font-medium text-primary underline">Recarregar contrato</button>
           )}
         </div>
       )}

@@ -70,7 +70,7 @@ export default function DirectProcurementHome() {
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={() => setWorkspaceId("")} className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200">← Voltar aos processos</button>
+        <button type="button" onClick={() => setWorkspaceId("")} className="text-xs font-medium text-primary">← Voltar aos processos</button>
         {ws && (
           <span className="flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STAGE_CLASSES[ws.currentStage] ?? STAGE_CLASSES.NEW}`}>{stageLabel(ws.currentStage)}</span>

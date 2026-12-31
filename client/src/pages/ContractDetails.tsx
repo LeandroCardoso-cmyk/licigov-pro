@@ -142,7 +142,7 @@ export default function ContractDetails() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
         <p className="text-muted-foreground">Carregando contrato...</p>
       </div>
     );
@@ -150,7 +150,7 @@ export default function ContractDetails() {
 
   if (!contract) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-2xl font-bold mb-2">Contrato não encontrado</h2>
           <Button onClick={() => setLocation("/contracts")}>
@@ -167,7 +167,7 @@ export default function ContractDetails() {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-screen">
       {/* Header */}
       <div className="border-b bg-card">
         <div className="container py-6">
@@ -214,8 +214,8 @@ export default function ContractDetails() {
                     daysUntilExpiry <= 30
                       ? "text-red-500"
                       : daysUntilExpiry <= 60
-                      ? "text-orange-500"
-                      : "text-yellow-600"
+                      ? "text-orange-700 dark:text-orange-400"
+                      : "text-yellow-700 dark:text-yellow-400"
                   }`}
                 />
                 <p
@@ -223,7 +223,7 @@ export default function ContractDetails() {
                     daysUntilExpiry <= 30
                       ? "text-red-700"
                       : daysUntilExpiry <= 60
-                      ? "text-orange-700"
+                      ? "text-orange-700 dark:text-orange-400"
                       : "text-yellow-800"
                   }`}
                 >

@@ -64,7 +64,7 @@ export default function ContractOverview({ onOpen }: ContractOverviewProps) {
                     <td className="px-4 py-3"><p className="font-medium text-foreground">{c.contractNumber}</p><p className="line-clamp-1 text-xs text-muted-foreground">{c.contractor || c.object}</p></td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{originLabel(c.originType)}</td>
                     <td className="px-4 py-3 text-xs text-foreground">{formatCurrency(c.value)}</td>
-                    <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${STATUS_CLASSES[c.status] ?? STATUS_CLASSES.minuta}`}>{statusLabel(c.status)}</span></td>
+                    <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${STATUS_CLASSES[c.status] ?? STATUS_CLASSES.minuta}`}>{statusLabel(c.status)}</span></td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(c.updatedAt)}</td>
                   </tr>
                 ))}

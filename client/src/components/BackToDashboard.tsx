@@ -42,8 +42,8 @@ export function BackToDashboard({
       onClick={handleBack}
       className={className}
     >
-      <ArrowLeft className="h-4 w-4 mr-2" />
-      Voltar
+      <ArrowLeft className="h-4 w-4 sm:mr-2" aria-hidden="true" />
+      <span className="sr-only sm:not-sr-only">Voltar</span>
     </Button>
   );
 }

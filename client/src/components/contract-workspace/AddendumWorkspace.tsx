@@ -76,7 +76,7 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
   });
   const reductionAsked = /ADDENDUM_TERM_REDUCTION_UNCONFIRMED/.test(formalize.error?.message ?? "");
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="text-[11px] font-medium text-indigo-700 underline dark:text-indigo-300">Registrar formalização</button>;
+    return <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-primary underline">Registrar formalização</button>;
   }
   return (
     <form
@@ -92,14 +92,14 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
         });
       }}
     >
-      <label className="block text-[11px] text-foreground">Data de assinatura do termo
-        <input type="date" required value={signedOn} onChange={(e) => setSignedOn(e.target.value)} className="mt-0.5 w-full rounded border border-border px-1 py-0.5 text-xs" />
+      <label className="block text-xs text-foreground">Data de assinatura do termo
+        <input type="date" required value={signedOn} onChange={(e) => setSignedOn(e.target.value)} className="mt-0.5 w-full rounded border border-input px-1 py-1.5 text-sm" />
       </label>
-      <input required value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Referência do termo assinado (nº/processo)" className="w-full rounded border border-border px-1 py-0.5 text-xs" />
+      <input required value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Referência do termo assinado (nº/processo)" className="w-full rounded border border-input px-1 py-1.5 text-sm" />
       {needsOpinion && (
         <div className="space-y-1" data-testid="addendum-opinion-select">
-          <label className="block text-[11px] text-foreground">Parecer jurídico deste aditivo
-            <select required value={opinionId} onChange={(e) => setOpinionId(e.target.value)} className="mt-0.5 w-full rounded border border-border px-1 py-0.5 text-xs">
+          <label className="block text-xs text-foreground">Parecer jurídico deste aditivo
+            <select required value={opinionId} onChange={(e) => setOpinionId(e.target.value)} className="mt-0.5 w-full rounded border border-input px-1 py-1.5 text-sm">
               <option value="">{opinions.isLoading ? "Carregando…" : "Selecione o parecer"}</option>
               {ext && (
                 <option value={EXTERNAL_OPTION} disabled={!externalEligible}>
@@ -113,27 +113,27 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
               ))}
             </select>
           </label>
-          <button type="button" onClick={() => requestOpinion.mutate({ contractId, addendumId: addendum.id })} disabled={requestOpinion.isPending} className="text-[11px] font-medium text-indigo-700 underline disabled:text-muted-foreground dark:text-indigo-300">
+          <button type="button" onClick={() => requestOpinion.mutate({ contractId, addendumId: addendum.id })} disabled={requestOpinion.isPending} className="text-xs font-medium text-primary underline disabled:text-muted-foreground dark:text-indigo-300">
             {requestOpinion.isPending ? "Solicitando…" : "Solicitar parecer sobre este aditivo"}
           </button>
-          {requestOpinion.error && <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">{requestOpinion.error.message}</p>}
+          {requestOpinion.error && <p role="alert" className="text-2xs text-red-700 dark:text-red-300">{requestOpinion.error.message}</p>}
           <ExternalLegalOpinionCard target={{ kind: "addendum", contractId, addendumId: addendum.id }} />
         </div>
       )}
       {selected?.conclusion === "com_ressalvas" && (
-        <textarea required minLength={10} value={reservations} onChange={(e) => setReservations(e.target.value)} rows={2} placeholder="Como as ressalvas do parecer foram atendidas" className="w-full rounded border border-border px-1 py-0.5 text-xs" />
+        <textarea required minLength={10} value={reservations} onChange={(e) => setReservations(e.target.value)} rows={2} placeholder="Como as ressalvas do parecer foram atendidas" className="w-full rounded border border-input px-1 py-1.5 text-sm" />
       )}
       {reductionAsked && (
-        <label className="flex items-start gap-1 text-[11px] text-foreground">
+        <label className="flex items-start gap-1 text-xs text-foreground">
           <input type="checkbox" checked={confirmReduction} onChange={(e) => setConfirmReduction(e.target.checked)} />
           Confirmar redução de prazo (o novo término é anterior ao vencimento atual)
         </label>
       )}
-      <p className="text-[10px] text-muted-foreground">Ao registrar, o aditivo {addendum.sequence} passa a produzir efeitos no contrato (status e, se de prazo, vigência e alertas). O termo formalizado não é regerado.</p>
-      <button type="submit" disabled={formalize.isPending || !signedOn || reference.trim().length < 3 || (needsOpinion && !opinionId)} className="w-full rounded bg-indigo-600 px-2 py-1 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">Ao registrar, o aditivo {addendum.sequence} passa a produzir efeitos no contrato (status e, se de prazo, vigência e alertas). O termo formalizado não é regerado.</p>
+      <button type="submit" disabled={formalize.isPending || !signedOn || reference.trim().length < 3 || (needsOpinion && !opinionId)} className="w-full rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">
         {formalize.isPending ? "Registrando…" : "Registrar formalização"}
       </button>
-      {formalize.error && <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">{formalize.error.message}</p>}
+      {formalize.error && <p role="alert" className="text-2xs text-red-700 dark:text-red-300">{formalize.error.message}</p>}
     </form>
   );
 }
@@ -167,32 +167,32 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
         <form onSubmit={(e) => { e.preventDefault(); if (justification.trim()) create.mutate({ contractId, addendumType, justification, newValue: addendumType !== "prazo" && newValue ? Number(newValue) : undefined, newTerm: addendumType === "prazo" && newTerm ? newTerm : undefined, ...(addendumType === "prazo" && newEndDate ? { newEndDate } : {}), requestOrigin, idempotencyKey }); }} className="space-y-2">
         <div className="flex flex-wrap gap-2">
           {TYPES.map((t) => (
-            <button key={t} type="button" onClick={() => setAddendumType(t)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${addendumType === t ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>{ADDENDUM_TYPE_LABELS[t]}</button>
+            <button key={t} type="button" onClick={() => setAddendumType(t)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${addendumType === t ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-primary/40"}`}>{ADDENDUM_TYPE_LABELS[t]}</button>
           ))}
         </div>
         <label className="block text-xs font-medium text-foreground">Origem da solicitação
-          <select value={requestOrigin} onChange={(e) => setRequestOrigin(e.target.value as Origin)} className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none">
+          <select value={requestOrigin} onChange={(e) => setRequestOrigin(e.target.value as Origin)} className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
             {ORIGINS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
-        <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={2} placeholder="Justificativa do aditivo…" className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+        <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={2} placeholder="Justificativa do aditivo…" className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
         <div className="grid grid-cols-2 gap-2">
           {/* Quantitativo e qualitativo também podem mudar o valor: informado aqui, não é digitado de novo no termo. */}
-          {addendumType !== "prazo" && <input type="number" step="0.01" min="0" aria-label="Novo valor total do contrato (R$)" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder={addendumType === "valor" ? "Novo valor total do contrato (R$)" : "Novo valor total do contrato, se mudar (R$)"} className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
-          {addendumType === "prazo" && <input value={newTerm} onChange={(e) => setNewTerm(e.target.value)} placeholder="Nova vigência (texto, ex.: 12 meses)" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
+          {addendumType !== "prazo" && <input type="number" step="0.01" min="0" aria-label="Novo valor total do contrato (R$)" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder={addendumType === "valor" ? "Novo valor total do contrato (R$)" : "Novo valor total do contrato, se mudar (R$)"} className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />}
+          {addendumType === "prazo" && <input value={newTerm} onChange={(e) => setNewTerm(e.target.value)} placeholder="Nova vigência (texto, ex.: 12 meses)" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />}
           {addendumType === "prazo" && (
             <label className="block text-xs font-medium text-foreground">Novo término da vigência
-              <input type="date" aria-label="Novo término da vigência" value={newEndDate} onChange={(e) => setNewEndDate(e.target.value)} className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+              <input type="date" aria-label="Novo término da vigência" value={newEndDate} onChange={(e) => setNewEndDate(e.target.value)} className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
             </label>
           )}
         </div>
         {addendumType === "prazo" && (
-          <p className="text-[11px] text-muted-foreground" data-testid="addendum-expiration-hint">
+          <p className="text-2xs text-muted-foreground" data-testid="addendum-expiration-hint">
             {currentEndDate ? `Vigência vigente: término em ${currentEndDate}. ` : "Este contrato ainda não tem término acompanhado. "}
             O novo término informado entra na minuta como PROPOSTA; o vencimento e os alertas (90/60/30/15/7 dias) só são reagendados quando o aditivo for formalizado.
           </p>
         )}
-        <button type="submit" disabled={create.isPending || !justification.trim()} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        <button type="submit" disabled={create.isPending || !justification.trim()} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {create.isPending ? "Gerando…" : "Criar aditivo + minuta"}
         </button>
         {create.data && <p className="text-xs text-muted-foreground" role="status" data-testid="addendum-created-preparatory">Minuta registrada. Nenhum efeito no contrato até a formalização{create.data.proposedEndDate ? ` (término proposto: ${create.data.proposedEndDate})` : ""}.</p>}
@@ -210,13 +210,13 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
                 <div>
                   <p className="font-medium text-foreground">Aditivo {a.sequence} — {ADDENDUM_TYPE_LABELS[a.addendumType] ?? a.addendumType}</p>
                   <p className="line-clamp-1 text-xs text-muted-foreground">{a.justification}</p>
-                  {a.requestOrigin && <p className="text-[11px] text-muted-foreground">Origem: {ORIGIN_LABELS[a.requestOrigin] ?? a.requestOrigin}{a.requestOrigin === "documento_externo" ? " · declarado, não verificado" : ""}</p>}
+                  {a.requestOrigin && <p className="text-2xs text-muted-foreground">Origem: {ORIGIN_LABELS[a.requestOrigin] ?? a.requestOrigin}{a.requestOrigin === "documento_externo" ? " · declarado, não verificado" : ""}</p>}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{ADDENDUM_STATUS_LABELS[a.status] ?? a.status}</span>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground">{ADDENDUM_STATUS_LABELS[a.status] ?? a.status}</span>
                   {(a.status === "minuta" || a.status === "aguardando_parecer") && <ComposedTermAdoption contractId={contractId} addendumId={a.id} />}
                   {(a.status === "minuta" || a.status === "aguardando_parecer") && <FormalizeAddendumForm contractId={contractId} addendum={a} />}
-                  {a.status === "finalizado" && a.documentReference && <p className="max-w-xs text-right text-[11px] text-muted-foreground">{a.documentReference}</p>}
+                  {a.status === "finalizado" && a.documentReference && <p className="max-w-xs text-right text-2xs text-muted-foreground">{a.documentReference}</p>}
                 </div>
               </div>
               {(a.status === "minuta" || a.status === "aguardando_parecer") && <InstrumentFieldsPanel contractId={contractId} kind="aditivo" instrumentId={a.id} defaultOpen={a.id === current} />}

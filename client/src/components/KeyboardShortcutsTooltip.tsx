@@ -43,7 +43,8 @@ export function KeyboardShortcutsTooltip() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6 -mt-1 -mr-1"
+              aria-label="Fechar atalhos de teclado"
+              className="h-8 w-8 -mt-1 -mr-1"
               onClick={handleClose}
             >
               <X className="h-4 w-4" />

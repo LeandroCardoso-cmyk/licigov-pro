@@ -46,7 +46,7 @@ export default function PublicationWorkspace({ workspaceId, publications = [], c
   });
   const current = publicity.data?.current ?? null;
   const pubReady = pub.authorityName.trim() && pub.authorityRole.trim() && pub.reference.trim().length >= 5 && pub.publishedOn;
-  const INPUT = "w-full rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground";
+  const INPUT = "w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground";
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
@@ -66,7 +66,7 @@ export default function PublicationWorkspace({ workspaceId, publications = [], c
 
       {canPublish && includeExtract && registered.length > 1 && (
         <label className="block text-xs text-foreground">Contrato do extrato
-          <select className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" value={extractContractId} onChange={(e) => setExtractContractId(e.target.value)}>
+          <select className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm" value={extractContractId} onChange={(e) => setExtractContractId(e.target.value)}>
             <option value="">— escolha o contrato —</option>
             {registered.map((c) => <option key={c.id} value={c.id}>{c.contractNumber}</option>)}
           </select>
@@ -87,7 +87,7 @@ export default function PublicationWorkspace({ workspaceId, publications = [], c
                 <p className="text-xs text-muted-foreground">{KIND_LABELS[p.kind] ?? p.kind}</p>
                 {p.unbacked && <p className="text-xs text-red-600 dark:text-red-400">Sem contrato registrado que o sustente — não utilizar como extrato.</p>}
               </div>
-              <span className="text-[11px] text-muted-foreground">{formatDate(p.createdAt)}</span>
+              <span className="text-2xs text-muted-foreground">{formatDate(p.createdAt)}</span>
             </li>
           ))}
         </ul>
@@ -95,18 +95,18 @@ export default function PublicationWorkspace({ workspaceId, publications = [], c
 
       <div className="space-y-2 rounded-md border border-border p-3" data-testid="direct-publicity">
         <p className="text-xs font-medium text-foreground">Divulgação declarada</p>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-2xs text-muted-foreground">
           Gerar os documentos não equivale a divulgar. Registre aqui a divulgação feita no PNCP (ou no meio oficial): o sistema não publica nem consulta o portal; o registro é declarado por quem o faz.
         </p>
         {current
-          ? <p className="text-[11px] text-foreground" role="status">Registrada: {current.basisReference} — em {current.decidedAt} (declarada por {current.decidedByName}, {current.decidedByRole}; não verificada no portal).</p>
-          : <p className="text-[11px] text-muted-foreground">Nenhuma divulgação registrada.</p>}
+          ? <p className="text-2xs text-foreground" role="status">Registrada: {current.basisReference} — em {current.decidedAt} (declarada por {current.decidedByName}, {current.decidedByRole}; não verificada no portal).</p>
+          : <p className="text-2xs text-muted-foreground">Nenhuma divulgação registrada.</p>}
         {canPublish && (
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-[11px] text-muted-foreground">Nº de controle ou endereço da divulgação<input className={INPUT} value={pub.reference} onChange={(e) => setPub({ ...pub, reference: e.target.value })} /></label>
-            <label className="text-[11px] text-muted-foreground">Data da divulgação<input type="date" className={INPUT} value={pub.publishedOn} onChange={(e) => setPub({ ...pub, publishedOn: e.target.value })} /></label>
-            <label className="text-[11px] text-muted-foreground">Quem divulgou (nome)<input className={INPUT} value={pub.authorityName} onChange={(e) => setPub({ ...pub, authorityName: e.target.value })} /></label>
-            <label className="text-[11px] text-muted-foreground">Cargo/função<input className={INPUT} value={pub.authorityRole} onChange={(e) => setPub({ ...pub, authorityRole: e.target.value })} /></label>
+            <label className="text-xs text-muted-foreground">Nº de controle ou endereço da divulgação<input className={INPUT} value={pub.reference} onChange={(e) => setPub({ ...pub, reference: e.target.value })} /></label>
+            <label className="text-xs text-muted-foreground">Data da divulgação<input type="date" className={INPUT} value={pub.publishedOn} onChange={(e) => setPub({ ...pub, publishedOn: e.target.value })} /></label>
+            <label className="text-xs text-muted-foreground">Quem divulgou (nome)<input className={INPUT} value={pub.authorityName} onChange={(e) => setPub({ ...pub, authorityName: e.target.value })} /></label>
+            <label className="text-xs text-muted-foreground">Cargo/função<input className={INPUT} value={pub.authorityRole} onChange={(e) => setPub({ ...pub, authorityRole: e.target.value })} /></label>
             <button type="button" className="col-span-2 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
               disabled={recordPublicity.isPending || !pubReady || publicity.isLoading}
               onClick={() => recordPublicity.mutate({ workspaceId, ...pub, expectedRevision: publicity.data?.currentRevision ?? 0, idempotencyKey: `dpub-${workspaceId}-${(publicity.data?.currentRevision ?? 0) + 1}-${pub.reference.trim()}-${pub.publishedOn}`.slice(0, 128) })}>

@@ -55,12 +55,12 @@ export default function NewDirectProcurementWizard({ onCreated }: NewDirectProcu
           <div className="grid grid-cols-2 gap-2">
             {START_OPTIONS.map((o) => (
               <button key={o.value} type="button" onClick={() => setStartOption(o.value)}
-                className={`rounded-md border px-3 py-2 text-xs font-medium transition ${startOption === o.value ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>
+                className={`rounded-md border px-3 py-2 text-xs font-medium transition ${startOption === o.value ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-primary/40"}`}>
                 {o.label}
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setStep(2)} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Continuar</button>
+          <button type="button" onClick={() => setStep(2)} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Continuar</button>
         </div>
       )}
 
@@ -70,14 +70,14 @@ export default function NewDirectProcurementWizard({ onCreated }: NewDirectProcu
           <div className="grid grid-cols-2 gap-2">
             {(["dispensa", "inexigibilidade"] as const).map((t) => (
               <button key={t} type="button" onClick={() => setProcurementType(t)}
-                className={`rounded-md border px-3 py-3 text-sm font-medium capitalize transition ${procurementType === t ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>
+                className={`rounded-md border px-3 py-3 text-sm font-medium capitalize transition ${procurementType === t ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-primary/40"}`}>
                 {t === "dispensa" ? "Dispensa" : "Inexigibilidade"}
               </button>
             ))}
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => setStep(1)} className="flex-1 rounded-md border border-border px-4 py-2 text-sm text-foreground hover:bg-muted">Voltar</button>
-            <button type="button" onClick={() => setStep(3)} className="flex-1 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Continuar</button>
+            <button type="button" onClick={() => setStep(3)} className="flex-1 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Continuar</button>
           </div>
         </div>
       )}
@@ -86,16 +86,16 @@ export default function NewDirectProcurementWizard({ onCreated }: NewDirectProcu
         <form onSubmit={(e) => { e.preventDefault(); if (canSubmit) create.mutate({ processNumber, object, procurementType, startOption: startOption as "criar_dfd" }); }} className="space-y-3">
           <label className="block text-xs font-medium text-foreground">Número do processo
             <input value={processNumber} onChange={(e) => setProcessNumber(e.target.value)} placeholder="2026/0001"
-              className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+              className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           </label>
           <label className="block text-xs font-medium text-foreground">Objeto
             <textarea value={object} onChange={(e) => setObject(e.target.value)} rows={2}
-              className="mt-1 w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+              className="mt-1 w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           </label>
           {create.isError && <p className="rounded-md border border-red-100 dark:border-red-900 bg-red-50 dark:bg-red-950 px-3 py-2 text-xs text-red-600 dark:text-red-400">{create.error.message}</p>}
           <div className="flex gap-2">
             <button type="button" onClick={() => setStep(2)} className="flex-1 rounded-md border border-border px-4 py-2 text-sm text-foreground hover:bg-muted">Voltar</button>
-            <button type="submit" disabled={!canSubmit || create.isPending} className="flex-1 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            <button type="submit" disabled={!canSubmit || create.isPending} className="flex-1 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
               {create.isPending ? "Criando…" : "Criar processo"}
             </button>
           </div>

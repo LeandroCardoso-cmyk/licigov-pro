@@ -29,7 +29,7 @@ export default function ContractFieldsPanel({ contractId, kind }: { contractId: 
   };
 
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-indigo-700 underline dark:text-indigo-300" data-testid={`contract-fields-open-${kind}`}>{kind === "contrato" ? "Dados do contrato para a minuta" : "Dados do contrato para o termo de extinção"}</button>;
+    return <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-primary underline" data-testid={`contract-fields-open-${kind}`}>{kind === "contrato" ? "Dados do contrato para a minuta" : "Dados do contrato para o termo de extinção"}</button>;
   }
   if (query.isLoading) return <p className="text-xs text-muted-foreground">Carregando dados do contrato…</p>;
   if (query.error) return <p role="alert" className="text-xs text-red-700 dark:text-red-300">{plainMessage(query.error.message)}</p>;

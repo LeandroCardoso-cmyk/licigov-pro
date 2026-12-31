@@ -79,7 +79,7 @@ export default function ItemIntelligenceWorkspace({
         <h1 className="text-2xl font-semibold text-foreground">
           Itens Inteligentes
         </h1>
-        <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-medium text-primary-foreground">
+        <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
           Núcleo
         </span>
       </div>

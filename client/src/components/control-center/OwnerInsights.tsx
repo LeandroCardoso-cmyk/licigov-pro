@@ -245,7 +245,7 @@ export function AiCostCard() {
           <>
             {!data.configured.priced && (
               <p className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
                 O modelo configurado ({data.configured.provider} · {data.configured.model}) não tem tarifa vigente no cronograma {data.priceTableVersion}: o custo das chamadas dele aparece como "não estimado" até a tarifa oficial ser registrada.
               </p>
             )}

@@ -18,7 +18,7 @@ export interface DisclosureProps {
  */
 export default function Disclosure({ id, open, onToggle, title, hint, children }: DisclosureProps) {
   return (
-    <div className="rounded-lg border border-border" data-disclosure={id}>
+    <div className="rounded-lg border border-border bg-card" data-disclosure={id}>
       <button
         type="button"
         aria-expanded={open}

@@ -116,7 +116,7 @@ export default function DocumentSettings() {
   // Guarda de papel (defense-in-depth junto ao backend): identidade institucional é admin/owner.
   if (roleLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
@@ -124,7 +124,7 @@ export default function DocumentSettings() {
 
   if (!canManageUsers) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+      <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
         <Card className="w-full max-w-md text-center">
           <CardHeader>
             <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
@@ -142,7 +142,7 @@ export default function DocumentSettings() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-screen">
       {/* Header */}
       <header className="border-b border-border bg-gradient-to-r from-card via-card to-primary/5">
         <div className="container mx-auto px-4 py-4">

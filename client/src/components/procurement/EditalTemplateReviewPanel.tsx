@@ -50,16 +50,16 @@ export function SlotItem({ slot, text, busy, disabledReason, onText, onResolve, 
   const editor = onText && onResolve && (
     <div className="mt-2 space-y-2">
       {slot.inline
-        ? <input type="text" aria-label={`Redação: ${slot.label}`} value={text} onChange={(e) => onText(e.target.value)} disabled={busy} className="w-full rounded-lg border border-input bg-background px-2 py-1 text-xs" />
-        : <textarea aria-label={`Redação: ${slot.label}`} value={text} onChange={(e) => onText(e.target.value)} disabled={busy} rows={4} className="w-full rounded-lg border border-input bg-background px-2 py-1 text-xs" />}
-      {slot.inline && <p className="text-[11px] text-muted-foreground">Este trecho completa uma frase do modelo: redija em um único parágrafo. A pontuação final da frase já está no modelo.</p>}
+        ? <input type="text" aria-label={`Redação: ${slot.label}`} value={text} onChange={(e) => onText(e.target.value)} disabled={busy} className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-sm" />
+        : <textarea aria-label={`Redação: ${slot.label}`} value={text} onChange={(e) => onText(e.target.value)} disabled={busy} rows={4} className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-sm" />}
+      {slot.inline && <p className="text-2xs text-muted-foreground">Este trecho completa uma frase do modelo: redija em um único parágrafo. A pontuação final da frase já está no modelo.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={!canAct || !text.trim()} onClick={() => onResolve("HUMAN_TEXT")} className="rounded-lg border border-input px-2 py-1 text-xs disabled:text-muted-foreground">Registrar redação deste trecho</button>
         {slot.declaredNoneAllowed && (
           <button type="button" disabled={!canAct} onClick={() => onResolve("DECLARED_NONE")} title={slot.declaredNoneText ?? undefined} className="rounded-lg border border-input px-2 py-1 text-xs disabled:text-muted-foreground">Não há conteúdo adicional</button>
         )}
       </div>
-      {slot.declaredNoneAllowed && slot.declaredNoneText && <p className="text-[11px] text-muted-foreground">“Não há conteúdo adicional” registra no texto: {slot.declaredNoneText}</p>}
+      {slot.declaredNoneAllowed && slot.declaredNoneText && <p className="text-2xs text-muted-foreground">“Não há conteúdo adicional” registra no texto: {slot.declaredNoneText}</p>}
     </div>
   );
   return (
@@ -123,7 +123,7 @@ export function EditalTemplateReviewView({
         </ul>
       )}
       {technical.length > 0 && (
-        <details className="text-[11px] text-muted-foreground">
+        <details className="text-2xs text-muted-foreground">
           <summary className="cursor-pointer">Detalhes técnicos da revalidação ({technical.length})</summary>
           <ul className="mt-1 list-disc pl-5 font-mono">{technical.map((t) => <li key={t}>{t}</li>)}</ul>
         </details>

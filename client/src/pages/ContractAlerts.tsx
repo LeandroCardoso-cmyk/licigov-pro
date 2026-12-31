@@ -47,7 +47,7 @@ export default function ContractAlerts() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
         <p className="text-muted-foreground">Carregando alertas...</p>
       </div>
     );
@@ -76,7 +76,7 @@ export default function ContractAlerts() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-screen">
       <div className="container mx-auto px-6 py-8">
         <div className="mb-8">
           <Button variant="ghost" onClick={() => setLocation("/contracts")} className="mb-4">
@@ -109,7 +109,7 @@ export default function ContractAlerts() {
         />
 
         <div className="mb-6">
-          <Select value={filter} onValueChange={(value: any) => setFilter(value)}>
+          <Select value={filter} onValueChange={(value) => setFilter(value as typeof filter)}>
             <SelectTrigger className="w-64">
               <SelectValue />
             </SelectTrigger>

@@ -18,7 +18,7 @@ export function useAct() {
     setBusy(name);
     try { const r = await run(); if (done) toast.success(typeof done === "string" ? done : done(r)); return r; }
     catch (e) { toast.error(reasonOf(e)); return undefined; }
-    finally { await Promise.all([utils.state.invalidate(), utils.bidder.invalidate(), utils.find.invalidate(), utils.settingsSuggestions.invalidate(), utils.sheetFacts.invalidate()]); setBusy(null); }
+    finally { await Promise.all([utils.state.invalidate(), utils.bidder.invalidate(), utils.find.invalidate(), utils.settingsSuggestions.invalidate(), utils.sheetFacts.invalidate(), utils.sequence.invalidate()]); setBusy(null); }
   };
   return { act, busy };
 }

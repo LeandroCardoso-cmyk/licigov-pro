@@ -32,7 +32,7 @@ function Inline({ xs }: { xs: readonly ReadingInlineView[] }) {
           case "when":
             return <span key={i} title={`Trecho condicionado: aplica-se quando ${x.condition}`}
               className="rounded border border-dashed border-amber-500/70 bg-amber-50 px-1 dark:bg-amber-950/40">
-              <Inline xs={x.children} /><sup className="ml-0.5 text-[10px] text-amber-700 dark:text-amber-300">condicionado</sup></span>;
+              <Inline xs={x.children} /><sup className="ml-0.5 text-2xs text-amber-700 dark:text-amber-300">condicionado</sup></span>;
           case "aiSlot":
             return <span key={i} className="rounded border border-dashed border-violet-500/70 px-1 text-violet-700 dark:text-violet-300" title={`Slot ${x.slotKey}`}>[conteúdo a elaborar no processo]</span>;
         }

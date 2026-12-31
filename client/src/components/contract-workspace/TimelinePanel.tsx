@@ -40,7 +40,7 @@ export default function TimelinePanel({ timeline = [] }: TimelinePanelProps) {
               <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white bg-indigo-500" />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{timelineEventLabel(ev.eventType)}</span>
-                <span className="text-[11px] text-muted-foreground">{fmt(ev.createdAt)}</span>
+                <span className="text-2xs text-muted-foreground">{fmt(ev.createdAt)}</span>
               </div>
               <p className="text-sm text-foreground">{ev.summary}</p>
               <p className="text-xs text-muted-foreground">por {actorLabel(ev.actorName, ev.actor)}</p>

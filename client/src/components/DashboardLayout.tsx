@@ -70,6 +70,19 @@ const menuItems = [
   { icon: Building2, label: "Control Center", path: "/admin", adminOnly: true },
 ];
 
+/** Rótulo visual do grupo de cada item; não altera ordem, rota nem permissão. Caminho novo cai em "Administração". */
+const MENU_GROUPS: readonly [label: string, paths: readonly string[]][] = [
+  ["Visão geral", ["/dashboard", "/centro-operacoes"]],
+  ["Contratações", ["/processos", "/central-julgamento", "/contratacao-direta", "/parecer", "/contratos"]],
+  ["Apoio e modelos", ["/tirar-duvidas", "/templates", "/modelos-institucionais"]],
+];
+const menuGroup = (path: string): string => MENU_GROUPS.find(([, paths]) => paths.includes(path))?.[0] ?? "Administração";
+
+/** Item ativo também nas subrotas (ex.: um processo aberto na Central). `/admin` é atalho para outro shell: só igualdade exata. */
+function isMenuItemActive(location: string, path: string): boolean {
+  return location === path || (path !== "/admin" && location.startsWith(`${path}/`));
+}
+
 // Controle de tema institucional (footer da sidebar) — claro / escuro / sistema.
 const THEME_OPTIONS: Array<{ value: Theme; label: string; icon: typeof Sun }> = [
   { value: "light", label: "Claro", icon: Sun },
@@ -215,11 +228,12 @@ function DashboardLayoutContent({
   const { theme, setTheme } = useTheme();
   const [location, setLocation] = useLocation();
   const { state, toggleSidebar } = useSidebar();
-  const isCollapsed = state === "collapsed";
+  const isMobile = useIsMobile();
+  // No celular o menu abre como painel completo: nunca no formato recolhido (só ícones).
+  const isCollapsed = state === "collapsed" && !isMobile;
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
-  const activeMenuItem = menuItems.find(item => item.path === location);
-  const isMobile = useIsMobile();
+  const activeMenuItem = menuItems.find(item => isMenuItemActive(location, item.path));
 
   useEffect(() => {
     if (isCollapsed) {
@@ -262,10 +276,10 @@ function DashboardLayoutContent({
       <div className="relative" ref={sidebarRef}>
         <Sidebar
           collapsible="icon"
-          className="border-r-0"
+          className="border-r border-sidebar-border"
           disableTransition={isResizing}
         >
-          <SidebarHeader className="h-16 justify-center">
+          <SidebarHeader className="h-16 justify-center border-b border-sidebar-border">
             <div className="flex items-center gap-3 pl-2 group-data-[collapsible=icon]:px-0 transition-all w-full">
               {isCollapsed ? (
                 <div className="relative h-8 w-8 shrink-0 group">
@@ -276,7 +290,8 @@ function DashboardLayoutContent({
                   />
                   <button
                     onClick={toggleSidebar}
-                    className="absolute inset-0 flex items-center justify-center bg-accent rounded-md ring-1 ring-border opacity-0 group-hover:opacity-100 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label="Expandir menu"
+                    className="absolute inset-0 flex items-center justify-center bg-accent rounded-md ring-1 ring-border opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <PanelLeft className="h-4 w-4 text-foreground" />
                   </button>
@@ -286,15 +301,16 @@ function DashboardLayoutContent({
                   <div className="flex items-center gap-3 min-w-0">
                     <img
                       src={APP_LOGO}
-                      className="h-8 w-8 rounded-md object-cover ring-1 ring-border shrink-0"
+                      className="h-9 w-9 rounded-lg object-cover ring-1 ring-border shrink-0"
                       alt="Logo"
                     />
-                    <span className="font-semibold tracking-tight truncate">
+                    <span className="truncate text-base font-bold tracking-tight text-foreground">
                       {APP_TITLE}
                     </span>
                   </div>
                   <button
                     onClick={toggleSidebar}
+                    aria-label="Recolher menu"
                     className="ml-auto h-8 w-8 flex items-center justify-center hover:bg-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
                   >
                     <PanelLeft className="h-4 w-4 text-muted-foreground" />
@@ -305,7 +321,7 @@ function DashboardLayoutContent({
           </SidebarHeader>
 
           <SidebarContent className="gap-0">
-            <SidebarMenu className="px-2 py-1">
+            <SidebarMenu className="gap-0.5 px-2.5 py-3">
               {menuItems
                 .filter(item => !item.adminOnly || showPlatformItems)
                 // PR A.1 — itens `requiresOrgAdmin` só para papel organizacional admin/owner.
@@ -314,19 +330,26 @@ function DashboardLayoutContent({
                 .filter(item => !("requiresJudgmentCentral" in item && item.requiresJudgmentCentral) || judgmentAccess.data?.enabled === true)
                 .filter(item => !("requiresInstitutionalTemplates" in item && item.requiresInstitutionalTemplates) || institutionalTemplatesEnabled)
                 .filter(item => !("requiresMcpGateway" in item && item.requiresMcpGateway) || mcpReleased)
-                .map(item => {
-                const isActive = location === item.path;
+                .map((item, index, visible) => {
+                const isActive = isMenuItemActive(location, item.path);
+                // Rótulo de grupo só quando muda (agrupamento visual; ordem, rotas e permissões são as mesmas).
+                const startsGroup = menuGroup(item.path) !== (index > 0 ? menuGroup(visible[index - 1].path) : null);
                 return (
                   <SidebarMenuItem key={item.path}>
+                    {startsGroup && (isCollapsed
+                      ? index > 0 && <div className="mx-2 my-2 border-t border-sidebar-border" aria-hidden="true" />
+                      : <p className={`px-3 pb-1 text-2xs font-semibold text-muted-foreground ${index > 0 ? "pt-4" : "pt-1"}`}>{menuGroup(item.path)}</p>)}
                     <SidebarMenuButton
                       isActive={isActive}
                       // Pós-homologação (Frente A): sair da tela com edição não salva pede confirmação (cancelar = permanecer).
                       onClick={() => { if (item.path !== location && !confirmPendingLeave()) return; setLocation(item.path); }}
                       tooltip={item.label}
-                      className={`h-10 transition-all font-normal`}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`relative h-10 gap-3 rounded-lg px-3 text-sm transition-colors ${isActive ? "font-semibold text-primary before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-primary hover:text-primary data-[active=true]:bg-primary/10 data-[active=true]:text-primary" : "font-medium"}`}
                     >
                       <item.icon
-                        className={`h-4 w-4 ${isActive ? "text-primary" : ""}`}
+                        className={`size-[1.15rem]! ${isActive ? "text-primary" : "text-muted-foreground"}`}
+                        aria-hidden="true"
                       />
                       <span>{item.label}</span>
                       {item.adminOnly && (
@@ -341,24 +364,24 @@ function DashboardLayoutContent({
             </SidebarMenu>
           </SidebarContent>
 
-          <SidebarFooter className="p-3">
+          <SidebarFooter className="border-t border-sidebar-border p-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-accent/50 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <button className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <Avatar className="h-9 w-9 border shrink-0">
-                    <AvatarFallback className="text-xs font-medium">
+                    <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
                       {user?.name?.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
-                    <p className="text-sm font-medium truncate leading-none">
+                    <p className="text-sm font-semibold truncate leading-tight">
                       {user?.name || "-"}
                     </p>
-                    <p className="text-xs text-muted-foreground truncate mt-1.5">
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">
                       {user?.email || "-"}
                     </p>
                     {organizationName && (
-                      <p className="text-xs text-muted-foreground truncate mt-1" title={organizationName}>
+                      <p className="text-xs text-muted-foreground truncate mt-0.5" title={organizationName}>
                         <span className="sr-only">Órgão ativo: </span>
                         <Building2 className="mr-1 inline h-3 w-3 align-[-1px]" aria-hidden="true" />
                         {organizationName}
@@ -366,7 +389,7 @@ function DashboardLayoutContent({
                     )}
                     {workspaceLabel && (
                       <p
-                        className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${active.kind === "institutional" ? "bg-primary/10 text-primary" : "bg-amber-500/15 text-amber-700 dark:text-amber-300"}`}
+                        className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wide ${active.kind === "institutional" ? "bg-primary/10 text-primary" : "bg-amber-500/15 text-amber-700 dark:text-amber-300"}`}
                         data-testid="active-workspace-label"
                       >
                         {workspaceLabel}
@@ -419,14 +442,14 @@ function DashboardLayoutContent({
         />
       </div>
 
-      <SidebarInset>
+      <SidebarInset className="bg-canvas">
         {isMobile && (
-          <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
+          <div className="flex border-b h-14 items-center justify-between bg-card/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
             <div className="flex items-center gap-2">
               <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />
               <div className="flex items-center gap-3">
                 <div className="flex flex-col gap-1">
-                  <span className="tracking-tight text-foreground">
+                  <span className="font-semibold tracking-tight text-foreground">
                     {activeMenuItem?.label ?? APP_TITLE}
                   </span>
                 </div>
@@ -434,7 +457,7 @@ function DashboardLayoutContent({
             </div>
           </div>
         )}
-        <main className="flex-1 p-4">{children}</main>
+        <div className="flex-1 p-4 [--shell-gap:1rem]">{children}</div>
       </SidebarInset>
     </>
   );

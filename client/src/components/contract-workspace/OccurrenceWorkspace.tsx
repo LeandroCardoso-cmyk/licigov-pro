@@ -28,9 +28,9 @@ export default function OccurrenceWorkspace({ contractId, occurrences = [] }: Oc
       <h3 className="text-sm font-semibold text-foreground">Ocorrências</h3>
 
       <form onSubmit={(e) => { e.preventDefault(); if (description.trim()) register.mutate({ contractId, description, notes: notes || undefined }); }} className="space-y-2">
-        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição da ocorrência" className="w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Observações (opcional)…" className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-        <button type="submit" disabled={register.isPending || !description.trim()} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição da ocorrência" className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Observações (opcional)…" className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        <button type="submit" disabled={register.isPending || !description.trim()} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {register.isPending ? "Registrando…" : "Registrar ocorrência"}
         </button>
       </form>
@@ -40,7 +40,7 @@ export default function OccurrenceWorkspace({ contractId, occurrences = [] }: Oc
           {occurrences.map((o) => (
             <li key={o.id} className="flex items-start justify-between gap-2 py-2 text-sm">
               <div><p className="text-foreground">{o.description}</p>{o.notes && <p className="text-xs text-muted-foreground">{o.notes}</p>}</div>
-              <span className="shrink-0 text-[11px] text-muted-foreground">{formatDate(o.createdAt)}</span>
+              <span className="shrink-0 text-2xs text-muted-foreground">{formatDate(o.createdAt)}</span>
             </li>
           ))}
         </ul>

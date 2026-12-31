@@ -45,7 +45,7 @@ export default function WorkspaceSelector({
               <span>{d.name}</span>
               <span
                 className={
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium " +
+                  "inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium " +
                   (d.licensed
                     ? "bg-green-100 text-green-800"
                     : "bg-gray-100 text-gray-500")

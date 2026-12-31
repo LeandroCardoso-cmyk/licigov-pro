@@ -7,7 +7,7 @@ export default function TermsOfUse() {
   const [, setLocation] = useLocation();
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-screen">
       <div className="container mx-auto py-8">
         <Button variant="ghost" onClick={() => (window.history.length > 1 ? window.history.back() : setLocation("/"))} className="mb-6">
           <ArrowLeft className="mr-2 h-4 w-4" />

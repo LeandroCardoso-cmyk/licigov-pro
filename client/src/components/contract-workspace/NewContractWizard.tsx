@@ -156,7 +156,7 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
     }
   };
 
-  const inputCls = "mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground focus:border-ring focus:outline-none";
+  const inputCls = "mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-5">
@@ -165,7 +165,7 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {ORIGINS.map(([v, label]) => (
           <button key={v} type="button" onClick={() => { setOrigin(v); setOriginId(""); resetInheritance(); }}
-            className={`rounded-md border px-3 py-2 text-xs font-medium transition ${origin === v ? "border-indigo-400 bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>{label}</button>
+            className={`rounded-md border px-3 py-2 text-xs font-medium transition ${origin === v ? "border-indigo-400 bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-primary/40"}`}>{label}</button>
         ))}
       </div>
 
@@ -187,7 +187,7 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
             ))}
           </select>
           {!processesQuery.isLoading && processes.length === 0 && (
-            <span className="mt-1 block text-[11px] text-muted-foreground">
+            <span className="mt-1 block text-2xs text-muted-foreground">
               Nenhum processo licitatório disponível neste órgão. Crie o processo antes de derivar o contrato.
             </span>
           )}
@@ -209,13 +209,13 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
         <fieldset className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
           <legend className="px-1 font-medium">Propostas registradas nesta contratação</legend>
           <p>{inheritance.notice}</p>
-          <p className="text-[11px]">Decisão de ratificação vigente: rev. {inheritance.decision.revision} ({inheritance.decision.decidedAt}, {inheritance.decision.decidedByRole}).</p>
+          <p className="text-2xs">Decisão de ratificação vigente: rev. {inheritance.decision.revision} ({inheritance.decision.decidedAt}, {inheritance.decision.decidedByRole}).</p>
           {inheritance.candidates.map((c) => (
             <label key={c.proposalId} className="flex cursor-pointer items-start gap-2">
               <input type="radio" name="inherit-proposal" checked={proposalId === c.proposalId} onChange={() => selectProposal(c.proposalId, c)} className="mt-0.5" />
               <span>
                 <strong>{c.supplierName || "(sem nome)"}</strong>{c.supplierDocument ? ` · ${c.supplierDocument}` : ""} · {c.value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-                <span className="block text-[11px] opacity-80">Proposta {c.proposalId}{c.protocol ? ` · protocolo ${c.protocol}` : ""}</span>
+                <span className="block text-2xs opacity-80">Proposta {c.proposalId}{c.protocol ? ` · protocolo ${c.protocol}` : ""}</span>
               </span>
             </label>
           ))}
@@ -229,7 +229,7 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
               </label>
             </div>
           )}
-          {!proposalId && <p className="text-[11px]">Sem seleção, o contrato nasce com contratado e valor em branco (editáveis na minuta).</p>}
+          {!proposalId && <p className="text-2xs">Sem seleção, o contrato nasce com contratado e valor em branco (editáveis na minuta).</p>}
         </fieldset>
       )}
 
@@ -240,7 +240,7 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
               <option value="">Não — digitar os dados</option>
               {originCandidates.map((r) => <option key={r.id} value={r.id}>{r.number || "(sem número)"} — {r.object || r.recordType}</option>)}
             </select>
-            {selectedRecord && <span className="mt-1 block text-[11px] text-muted-foreground">O objeto e a origem serão reaproveitados do registro (o que você digitar prevalece); o registro fica vinculado ao contrato{selectedRecord.recordType === "contrato_externo" ? " e o vencimento que ele acompanhava passa para o contrato, sem alertas duplicados" : ""}.</span>}
+            {selectedRecord && <span className="mt-1 block text-2xs text-muted-foreground">O objeto e a origem serão reaproveitados do registro (o que você digitar prevalece); o registro fica vinculado ao contrato{selectedRecord.recordType === "contrato_externo" ? " e o vencimento que ele acompanhava passa para o contrato, sem alertas duplicados" : ""}.</span>}
           </label>
           <label className="block text-xs font-medium text-foreground">Contratado (fornecedor)
             <input value={contractor} onChange={(e) => setContractor(e.target.value)} placeholder="Razão social / nome" className={inputCls} required />
@@ -264,7 +264,7 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
           </div>
           <fieldset className="space-y-2 rounded-md border border-border px-3 py-2">
             <legend className="px-1 text-xs font-medium text-foreground">Aditivos já formalizados (opcional)</legend>
-            <p className="text-[11px] text-muted-foreground">Informe os aditivos que já existem fora do sistema: o próximo termo continua a numeração e cita o histórico. São registrados como <strong>declarados, não verificados</strong>; não geram termo nem alteram o contrato.</p>
+            <p className="text-2xs text-muted-foreground">Informe os aditivos que já existem fora do sistema: o próximo termo continua a numeração e cita o histórico. São registrados como <strong>declarados, não verificados</strong>; não geram termo nem alteram o contrato.</p>
             {priorAmendments.map((a, i) => (
               <div key={i} className="grid grid-cols-[8rem_1fr_1fr_auto] items-center gap-2">
                 <select aria-label={`Tipo do aditivo ${i + 1}`} value={a.type} onChange={(e) => setPriorAmendments(priorAmendments.map((x, j) => (j === i ? { ...x, type: e.target.value as typeof a.type } : x)))} className={inputCls}>
@@ -277,7 +277,7 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
             ))}
             {priorAmendments.length < 20 && <button type="button" onClick={() => setPriorAmendments([...priorAmendments, { type: "prazo", reference: "", newTerm: "" }])} className="text-xs font-medium text-indigo-700 hover:underline">+ Adicionar aditivo anterior</button>}
           </fieldset>
-          <span className="text-[11px] text-muted-foreground">Contrato <strong>já assinado fora do sistema</strong>: entra como <strong>vigente</strong>, com os dados que você declara (registrados em seu nome no histórico), pronto para aditivos e apostilamentos. Não é preciso recriar DFD, ETP, TR ou edital. Com o término informado, o vencimento e os alertas vão para o Centro de Operações.</span>
+          <span className="text-2xs text-muted-foreground">Contrato <strong>já assinado fora do sistema</strong>: entra como <strong>vigente</strong>, com os dados que você declara (registrados em seu nome no histórico), pronto para aditivos e apostilamentos. Não é preciso recriar DFD, ETP, TR ou edital. Com o término informado, o vencimento e os alertas vão para o Centro de Operações.</span>
         </div>
       )}
 
@@ -297,14 +297,14 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
               <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="12 meses" className={inputCls} />
             </label>
           </div>
-          <span className="text-[11px] text-muted-foreground">Contrato <strong>avulso</strong> — não vinculado a processo. Nasce como <strong>minuta</strong> revisável; você pode gerar a íntegra e os aditivos depois.</span>
+          <span className="text-2xs text-muted-foreground">Contrato <strong>avulso</strong> — não vinculado a processo. Nasce como <strong>minuta</strong> revisável; você pode gerar a íntegra e os aditivos depois.</span>
         </div>
       )}
 
       {origin === "externo" && (
         <label className="block text-xs font-medium text-foreground">Texto do contrato (PDF/DOCX convertido)
           <textarea value={rawText} onChange={(e) => setRawText(e.target.value)} rows={5} placeholder="Cole aqui o texto do contrato externo…" className={`${inputCls} resize-y`} />
-          <span className="text-[11px] text-muted-foreground">O sistema faz a <strong>reconstrução assistida</strong> (fornecedor, objeto, prazo, valor, cláusulas) — uma sugestão que você revisa antes de criar o workspace.</span>
+          <span className="text-2xs text-muted-foreground">O sistema faz a <strong>reconstrução assistida</strong> (fornecedor, objeto, prazo, valor, cláusulas) — uma sugestão que você revisa antes de criar o workspace.</span>
         </label>
       )}
 
@@ -326,7 +326,7 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
         </div>
       )}
 
-      <button type="submit" disabled={busy || ((origin === "processo_licitatorio" || origin === "contratacao_direta") && !originId)} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+      <button type="submit" disabled={busy || ((origin === "processo_licitatorio" || origin === "contratacao_direta") && !originId)} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
         {busy ? "Processando…" : origin === "externo" ? "Reconstruir contrato (assistido)" : origin === "avulso" ? "Criar contrato" : origin === "legado" ? "Registrar contrato vigente" : "Gerar contrato"}
       </button>
     </form>

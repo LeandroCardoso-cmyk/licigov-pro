@@ -96,7 +96,7 @@ export default function RequestDetails({ requestId = "" }: RequestDetailsProps) 
                     Origem: {domainLabel(doc.originDomain)} · doc {doc.documentId} · v{doc.version}
                   </p>
                 </div>
-                <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500 ring-1 ring-inset ring-gray-200">
+                <span className="rounded bg-white px-2 py-0.5 text-2xs font-medium text-gray-500 ring-1 ring-inset ring-gray-200">
                   sem cópia
                 </span>
               </li>
@@ -118,7 +118,7 @@ export default function RequestDetails({ requestId = "" }: RequestDetailsProps) 
               </span>
               <span className="text-xs text-gray-500">Tipo: {response.responseType}</span>
               {response.signed && (
-                <span className="rounded bg-white px-2 py-0.5 text-[11px] text-gray-600 ring-1 ring-inset ring-gray-200">
+                <span className="rounded bg-white px-2 py-0.5 text-2xs text-gray-600 ring-1 ring-inset ring-gray-200">
                   Assinado: {response.signatureMethod ? SIGNATURE_LABELS[response.signatureMethod] ?? response.signatureMethod : "—"}
                 </span>
               )}
@@ -126,13 +126,13 @@ export default function RequestDetails({ requestId = "" }: RequestDetailsProps) 
             <p className="whitespace-pre-wrap text-sm text-gray-800">
               {response.comments || "Sem comentários."}
             </p>
-            <p className="mt-2 text-[11px] text-green-700">
+            <p className="mt-2 text-2xs text-green-700 dark:text-green-400">
               Esta resposta retornou automaticamente ao domínio de origem.
             </p>
             {governedLegalOpinion ? (
-              <p className="mt-1 text-[11px] text-green-700">Parecer jurídico emitido pelo Procurador designado (módulo Parecer Jurídico).</p>
+              <p className="mt-1 text-2xs text-green-700 dark:text-green-400">Parecer jurídico emitido pelo Procurador designado (módulo Parecer Jurídico).</p>
             ) : response.responseType === "parecer" ? (
-              <p className="mt-1 text-[11px] text-amber-700">
+              <p className="mt-1 text-2xs text-amber-700 dark:text-amber-400">
                 Resposta institucional — não é parecer jurídico emitido pelo fluxo do Procurador.
               </p>
             ) : null}
