@@ -332,7 +332,7 @@ const consultarAnalise = tool({
 
 const prepararDiligencia = tool({
   name: "preparar_diligencia", title: "Preparar minuta de diligência", scope: "processos:preparar", write: true,
-  description: "Monta a PRIMEIRA minuta de diligência de um licitante com as pendências abertas na Central de Julgamento. Não envia, não decide e não substitui minuta existente. O texto precisa ser revisado por uma pessoa na plataforma.",
+  description: "Monta a PRIMEIRA minuta de diligência de um licitante com as pendências abertas na Central de Julgamento. Pendência de regularidade fiscal fica fora e vem listada na resposta, para uma pessoa decidir na plataforma. Não envia, não decide e não substitui minuta existente. O texto precisa ser revisado por uma pessoa na plataforma.",
   input: z.object({ ...IDEMPOTENCY, processo_id: z.string().trim().min(1).max(20), licitante: LICITANTE }),
   async run({ args, ctx }) {
     const central = judgmentRouter.createCaller(ctx);
@@ -342,10 +342,13 @@ const prepararDiligencia = tool({
       throw new McpToolError("CONFLICT", "Já existe minuta de diligência deste licitante. Abra-a na plataforma; o conteúdo existente não é substituído por aqui.");
     }
     // Revisão zero: se outra pessoa criar a minuta neste instante, o servidor recusa em vez de sobrescrever.
-    const { draft } = await central.generateDraft({ workspaceId, bidderKey: args.licitante, kind: "diligencia", codes: null, expectedRevision: 0, replaceEdited: false });
+    const { draft, fiscalHeld } = await central.generateDraft({ workspaceId, bidderKey: args.licitante, kind: "diligencia", codes: null, expectedRevision: 0, replaceEdited: false });
     return { objectRef: `julgamento:${args.processo_id}`, data: {
-      situacao: "minuta", pendencias_incluidas: draft.pendingCodes, pontos_a_revisar: (draft.full.match(/\[REVISAR/g) ?? []).length,
-      orientacao: "Minuta preparada. Abra a Central de Julgamento para revisar; nada foi enviado ao licitante.",
+      situacao: "minuta", licitante: args.licitante, pendencias_incluidas: draft.pendingCodes,
+      // A regra e o texto vêm da Central; aqui só se avisa o que ficou de fora.
+      ...(fiscalHeld ? { pendencias_fiscais_fora: fiscalHeld.codes, aviso_regularidade_fiscal: safeText(fiscalHeld.note, 2500) } : {}),
+      pontos_a_revisar: (draft.full.match(/\[REVISAR/g) ?? []).length,
+      orientacao: `Minuta preparada.${fiscalHeld ? " Há pendência fiscal fora dela: informe isso a quem pediu." : ""} Abra a Central de Julgamento para revisar; nada foi enviado ao licitante.`,
     } };
   },
 });

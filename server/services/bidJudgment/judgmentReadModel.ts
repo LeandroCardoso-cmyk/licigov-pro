@@ -7,9 +7,10 @@
  */
 import { findWorkspaceByProcess, pageStates } from "../../db/bidJudgmentRepository";
 import { effectiveResult } from "../../domain/bidJudgment/pendencies";
+import { isFiscal } from "../../domain/bidJudgment/phaseSequence";
 import { isReadable, PENDING_LABEL, RECOMMENDATION_LABEL, RESULT_LABEL, type CheckResult } from "../../domain/bidJudgment/types";
 import { isJudgmentCentralEnabled } from "./availability";
-import { assessedOf, basisOf, comparisonOf, engineeringOf, loadCentral, matrixOutdated, noticeSkipped, noticeUnread } from "./judgmentService";
+import { assessedOf, basisOf, comparisonOf, engineeringOf, fiscalNoteOf, loadCentral, matrixOutdated, noticeSkipped, noticeUnread } from "./judgmentService";
 
 export const JUDGMENT_READ_CONTRACT = "julgamento-leitura-1";
 export interface JudgmentSummary {
@@ -53,6 +54,6 @@ export async function explainFinding(p: { organizationId: number; processId: str
   const { basis } = await basisOf(c, p.bidderKey), a = assessedOf(c, p.bidderKey, basis).find((x) => x.requirement.key === p.requirementKey); if (!a) return null;
   return {
     contract: JUDGMENT_READ_CONTRACT, requirement: a.requirement.title, clause: a.requirement.clause, result: RESULT_LABEL[effectiveResult(a)], recommendation: RECOMMENDATION_LABEL[a.finding.recommendation], rationale: a.finding.rationale,
-    where: a.finding.evidences.map((e) => `${e.fileName}, página ${e.page}`), outdated: a.stale, confirmedByPerson: a.review?.findingRevision === a.findingRevision, link: judgmentLink(p.processId, p.bidderKey, p.requirementKey), notice: NOTICE,
+    where: a.finding.evidences.map((e) => `${e.fileName}, página ${e.page}`), outdated: a.stale, confirmedByPerson: a.review?.findingRevision === a.findingRevision, link: judgmentLink(p.processId, p.bidderKey, p.requirementKey), notice: isFiscal(a.requirement) ? `${fiscalNoteOf(c, p.bidderKey)} ${NOTICE}` : NOTICE,
   };
 }

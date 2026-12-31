@@ -4,6 +4,7 @@
  */
 import { parseBRL } from "../money";
 import { BDI_PARTS, computeBdi, type BdiParts, type EngineeringInput } from "./engineering";
+import { deliveryBelonging, percentBelonging, type ContextLine } from "./factContext";
 import { noticeNumbers, sameNumber } from "./noticeSuggestions";
 import { splitRow } from "./proposal";
 import { factOf, optionAt, type FactOption, type SourcedFact } from "./sourcedFact";
@@ -115,14 +116,22 @@ export function readScheduleTable(pages: readonly PageText[]): ScheduleReading |
 }
 
 const OTHER_CHARGE = "Pode ser só um grupo dos encargos, ou outro percentual da linha: confira se é o total.";
-/** `groups`: páginas por tipo de arquivo, do mais próprio para o menos próprio. Valores diferentes entre eles viram opção. */
-export function readSheetFacts(groups: readonly (readonly PageText[])[]): SheetFacts {
+const UNCLEAR_OWNER = "O texto em volta fala em referência ou limite: confira se o percentual é o desta planilha.";
+/** `groups`: páginas por tipo de arquivo, do mais próprio para o menos próprio. Valores diferentes entre eles viram opção. `ofBidder`: arquivos de um licitante, em que número da Administração é só referência. */
+export function readSheetFacts(groups: readonly (readonly PageText[])[], ofBidder = true): SheetFacts {
   const lines = groups.flatMap(linesOf), notes: string[] = [], near = (i: number) => lines.slice(Math.max(0, i - 3), i + 1).filter((l) => l.page.documentId === lines[i].page.documentId).some((l) => /encargos|leis sociais/.test(l.f));
-  const bdiPercent = factOf(lines.flatMap((l) => percentAfter(l, /(?<!com |sem |c\/ ?|s\/ ?)\bb\.?d\.?i\b\.?/, /parcela/).map((o) => (/diferenciad|equipament|fornecimento|material/.test(l.f) ? { ...o, doubt: o.doubt || "Parece BDI diferenciado, só para parte dos itens." } : checked(l, o, BDI_LABEL, "O texto em volta fala de outra coisa além do BDI total: confira se é ele.")))));
+  // Percentual que está sob título de terceiro fica de fora; se não dá para dizer de quem é, vira opção com aviso.
+  const context: ContextLine[] = lines.map((l) => ({ f: l.f, cells: l.cells, documentId: l.page.documentId })); let referential = 0;
+  const owned = (i: number, found: FactOption<string>[]): FactOption<string>[] => found.flatMap((o) => {
+    const digits = lines[i].cells.map((c) => c.replace(/\s*%$/, "")).find((c) => parseDecimal(c.replace(/^(\d+)\.(\d{1,4})$/, "$1,$2")) === o.value) ?? "", whose = percentBelonging(context, i, digits, ofBidder, fold);
+    if (whose === "alheio") { referential++; return []; } return [whose === "duvida" ? { ...o, doubt: o.doubt || UNCLEAR_OWNER } : o];
+  });
+  const bdiPercent = factOf(lines.flatMap((l, i) => owned(i, percentAfter(l, /(?<!com |sem |c\/ ?|s\/ ?)\bb\.?d\.?i\b\.?/, /parcela/)).map((o) => (/diferenciad|equipament|fornecimento|material/.test(l.f) ? { ...o, doubt: o.doubt || "Parece BDI diferenciado, só para parte dos itens." } : checked(l, o, BDI_LABEL, "O texto em volta fala de outra coisa além do BDI total: confira se é ele.")))));
   // Planilha que abre os encargos em grupos: "Horista" dentro de um grupo é só a parcela dele.
   const grouped = (i: number) => lines.slice(Math.max(0, i - 8), i).some((x) => x.page.documentId === lines[i].page.documentId && /\bgrupo [a-e]\b/.test(x.f)) && !/total|encargos sociais/.test(lines[i].f), part = (o: FactOption<string>, i: number) => (!o.doubt && grouped(i) ? { ...o, doubt: OTHER_CHARGE } : o);
-  const chargesHourPercent = factOf(lines.flatMap((l, i) => (near(i) ? percentAfter(l, /\bhoristas?\b/).map((o) => checked(l, o, CHARGE_LABEL("horista"), OTHER_CHARGE)).map((o) => part(o, i)) : []))), chargesMonthPercent = factOf(lines.flatMap((l, i) => (near(i) ? percentAfter(l, /\bmensalistas?\b/).map((o) => checked(l, o, CHARGE_LABEL("mensalista"), OTHER_CHARGE)).map((o) => part(o, i)) : [])));
+  const chargesHourPercent = factOf(lines.flatMap((l, i) => (near(i) ? owned(i, percentAfter(l, /\bhoristas?\b/)).map((o) => checked(l, o, CHARGE_LABEL("horista"), OTHER_CHARGE)).map((o) => part(o, i)) : []))), chargesMonthPercent = factOf(lines.flatMap((l, i) => (near(i) ? owned(i, percentAfter(l, /\bmensalistas?\b/)).map((o) => checked(l, o, CHARGE_LABEL("mensalista"), OTHER_CHARGE)).map((o) => part(o, i)) : [])));
   if (!chargesHourPercent && !chargesMonthPercent && lines.some((l) => percentAfter(l, /encargos sociais/).length)) notes.push("O arquivo traz encargos sociais sem dizer se são de horista ou de mensalista: informe no campo certo.");
+  if (referential) notes.push("O arquivo cita percentual de referência de terceiro, como o do TCU ou o da Administração: ele não foi usado como dado desta planilha.");
   const priceBase = factOf(lines.flatMap(priceBases)), taxRegime = factOf(lines.flatMap(regimes)), bdiParts = readParts(lines, bdiPercent?.sure ? bdiPercent.options[0].value : undefined);
   // O arquivo de cronograma vale antes do que estiver em outra aba ou documento.
   const own = groups.map(readScheduleTable).filter((x): x is ScheduleReading => !!x), best = own.find((x) => x.rows.length) ?? own[0], other = best && own.some((x) => x !== best && x.rows.length > 0 && JSON.stringify(x.rows.map((r) => r.values)) !== JSON.stringify(best.rows.map((r) => r.values)));
@@ -130,16 +139,29 @@ export function readSheetFacts(groups: readonly (readonly PageText[])[]): SheetF
   return { ...(bdiPercent ? { bdiPercent } : {}), ...(chargesHourPercent ? { chargesHourPercent } : {}), ...(chargesMonthPercent ? { chargesMonthPercent } : {}), ...(priceBase ? { priceBase } : {}), ...(taxRegime ? { taxRegime } : {}), ...(bdiParts ? { bdiParts } : {}), ...(schedule ? { schedule } : {}), notes };
 }
 
+type Around = Parameters<typeof deliveryBelonging>[0];
+/** O que está em volta do prazo, com as quebras de linha do original. `f` tem o mesmo comprimento de `text`. */
+function aroundOf(text: string, f: string, m: RegExpMatchArray): Around {
+  const at = m.index!, end = at + m[0].length, start = text.lastIndexOf("\n", at - 1) + 1, label = /^prazo\s+(?:maximo\s+)?(?:de|para)\s+(?:a\s+)?(?:entrega|fornecimento)/.exec(m[0])?.[0].length ?? 0, stop = text.indexOf("\n", end);
+  // Só o bloco logo acima, até a linha em branco: basta para o título e não cresce com o arquivo.
+  const from = Math.max(0, start - 600), before = f.slice(from, Math.max(from, start - 1)), rows = text.slice(from, from + before.length).split(/\n\s*\n(?=\s*\S)/).pop()!.trimEnd(), shift = text.slice(from, from + before.length).lastIndexOf(rows), kept = before.slice(Math.max(0, shift), Math.max(0, shift) + rows.length).split("\n").slice(-3);
+  return { gap: m[0].slice(label).replace(/\d[\s\S]*$/, ""), line: f.slice(start, at), above: kept.at(-1) ?? "", farther: kept.slice(0, -1), after: f.slice(end, Math.min(end + 80, stop < 0 ? f.length : stop)) };
+}
+
 export interface ProposalTermsReading { readonly processNumber?: SourcedFact<string>; readonly deliveryDays?: SourcedFact<number>; readonly warrantyMonths?: SourcedFact<number>; readonly validityDays?: SourcedFact<number> }
 /** Condições escritas na proposta ou, para a referência, no edital. */
 export function readProposalTerms(pages: readonly PageText[], reference: boolean): ProposalTermsReading {
   const readable = pages.filter(hasText), AMOUNT = "(\\d{1,4})\\s*(?:\\([^)]{1,60}\\)\\s*)?";
-  // Rótulo e número na mesma frase, sem outro número entre eles.
-  const find = (re: RegExp, accept: (sentence: string, after: string) => boolean) => factOf(readable.flatMap((p) => { const f = foldKeep(p.text); return [...f.matchAll(re)].flatMap((m) => {
-    const from = Math.max(f.lastIndexOf(". ", m.index), f.lastIndexOf(".\n", m.index), f.lastIndexOf(";", m.index)) + 1, end = m.index + m[0].length; return accept(f.slice(from, end), /^[^.;\n]{0,60}/.exec(f.slice(end, end + 60))![0]) ? [optionAt(Number(m[1]), p, m.index, m[0].length, /^[^.;]{0,40}(prorrog|ou\b)/.test(f.slice(end, end + 60)) ? "O texto traz outra condição junto: confira." : "")] : []; }); }));
+  // Rótulo e número na mesma frase, sem outro número entre eles. `accept` devolve falso para descartar e texto para pedir conferência.
+  const find = (re: RegExp, accept: (sentence: string, after: string, around: () => Around) => boolean | string) => factOf(readable.flatMap((p) => { const f = foldKeep(p.text); return [...f.matchAll(re)].flatMap((m) => {
+    const from = Math.max(f.lastIndexOf(". ", m.index), f.lastIndexOf(".\n", m.index), f.lastIndexOf(";", m.index)) + 1, end = m.index + m[0].length, verdict = accept(f.slice(from, end), /^[^.;\n]{0,60}/.exec(f.slice(end, end + 60))![0], () => aroundOf(p.text, f, m)); if (verdict === false) return [];
+    return [optionAt(Number(m[1]), p, m.index, m[0].length, /^[^.;]{0,40}(prorrog|ou\b)/.test(f.slice(end, end + 60)) ? "O texto traz outra condição junto: confira." : verdict === true ? "" : verdict)]; }); }));
   const processNumber = factOf(noticeNumbers(reference ? readable.filter((p) => p.page <= 3) : readable), sameNumber), goods = /produto|mercadoria|\bitens?\b|\bitem\b|\bbens?\b|equipament|fabric|material|defeito/;
   const validityDays = find(new RegExp(`validade[^.;\\d]{0,80}?${AMOUNT}dias(?!\\s+uteis)`, "g"), (t) => !/certid|produto|mercadoria|medicament|aliment|documento|garantia|\bata\b/.test(t) && (/proposta/.test(t) || (!reference && /(^|\n)\s*(prazo de )?validade\s*[:|]/.test(t))) && /validade( (minima|maxima))?( (da|desta|de sua|para a|da presente))?( propostas?)?( comercia(l|is)| de precos?)?( (e|sera|sao|de|nao inferior a|por|no minimo|minima|pelo prazo de|prazo))*[\s:|()-]*\d+[^\d]*$/.test(t));
-  const deliveryDays = find(new RegExp(`prazo\\s+(?:maximo\\s+)?(?:de|para)\\s+(?:a\\s+)?(?:entrega|fornecimento)[^.;\\d]{0,60}?${AMOUNT}dias(?!\\s+uteis)`, "g"), (t) => !/amostra|document|habilitac|proposta|recurso|laudo|catalogo|prototip/.test(t));
+  const deliveryDays = find(new RegExp(`prazo\\s+(?:maximo\\s+)?(?:de|para)\\s+(?:a\\s+)?(?:entrega|fornecimento)[^.;\\d]{0,60}?${AMOUNT}dias(?!\\s+uteis)`, "g"), (t, _next, around) => {
+    if (/amostra|document|habilitac|proposta|recurso|laudo|catalogo|prototip/.test(t)) return false;
+    const whose = deliveryBelonging(around()); return whose === "alheio" ? false : whose === "duvida" ? "O prazo pode ser de outra entrega, e não do objeto: confira no texto." : true;
+  });
   const warrantyMonths = find(new RegExp(`garantia[^.;\\d]{0,60}?${AMOUNT}meses`, "g"), (t, next) => !/execuc|contrat|proposta|vigencia|caucao/.test(t) && (goods.test(t + next) || /garantia\s*[:|]/.test(t)));
   return { ...(processNumber ? { processNumber } : {}), ...(deliveryDays ? { deliveryDays } : {}), ...(warrantyMonths ? { warrantyMonths } : {}), ...(validityDays ? { validityDays } : {}) };
 }
