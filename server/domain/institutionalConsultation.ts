@@ -9,6 +9,7 @@
 
 import { createHash } from "crypto";
 import type { ContextPackage } from "./institutionalIntegration/contextPackage";
+import type { ConsultationCostGuard, ConsultationCostLimits, CostReservationOutcome } from "./consultationCostGuard";
 
 export const CONSULTATION_DOMAIN_CODE = "institutional_consultation";
 export const CONSULTATION_DOMAIN_NAME = "Tirar Dúvidas";
@@ -257,6 +258,10 @@ export interface ConsultationRepository {
   listByUserForTenant(tenantId: number, userId: number, opts?: ListOpts): Promise<ConsultationRecord[]>;
   findReplayCandidate(tenantId: number, contextReplayHash: string): Promise<ConsultationRecord | null>;
   verifyTenantOwnership(tenantId: number, id: string): Promise<boolean>;
+  /** Reserva atômica por ÓRGÃO, gravada no próprio registro ANTES da chamada à IA. Lança se não puder ler ou gravar. */
+  reserveCost(tenantId: number, id: string, limits: ConsultationCostLimits, at: Date): Promise<CostReservationOutcome>;
+  /** Troca a reserva pelo débito final quando a consulta NÃO foi concluída (na conclusão, ele vai no snapshot). */
+  settleCost(tenantId: number, id: string, guard: ConsultationCostGuard): Promise<void>;
 }
 
 export interface ConsultationFoundationItem {

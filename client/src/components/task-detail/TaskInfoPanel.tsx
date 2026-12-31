@@ -21,7 +21,7 @@ const STATUS_COLORS: Record<string, string> = {
   atrasada: "bg-red-100 text-red-700",
   aguardando_informacao: "bg-purple-100 text-purple-700",
   concluida: "bg-green-100 text-green-700",
-  cancelada: "bg-gray-100 text-gray-700",
+  cancelada: "bg-muted text-foreground",
 };
 
 const STATUS_LABELS: Record<string, string> = {

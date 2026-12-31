@@ -52,8 +52,8 @@ export default function DocumentJourneyBar({
   const canExport = !loading && !!currentState?.exportable;
 
   return (
-    <section aria-label="Jornada documental" data-testid="document-journey" className="border-b border-border bg-card/60 px-4 py-3 sm:px-6">
-      <ol className="flex flex-wrap items-center gap-1 text-xs" aria-label="Documentos do processo">
+    <section aria-label="Jornada documental" data-testid="document-journey" className="border-b border-border bg-card px-4 py-3 sm:px-6">
+      <ol className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="Documentos do processo">
         {states.map((s, i) => {
           const active = s.kind === current;
           return (
@@ -63,29 +63,29 @@ export default function DocumentJourneyBar({
                 onClick={() => onNavigate(s.kind)}
                 aria-current={active ? "step" : undefined}
                 title={`${JOURNEY_LABELS[s.kind].long} — ${s.label}`}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-foreground hover:bg-accent"
                 }`}
               >
-                {s.phase === "official" && <Check className="h-3 w-3" aria-hidden="true" />}
+                {s.phase === "official" && <Check className="size-4" aria-hidden="true" />}
                 <span>{JOURNEY_LABELS[s.kind].short}</span>
-                <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium ${PHASE_CLASSES[s.phase]}`}>
+                <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${PHASE_CLASSES[s.phase]}`}>
                   {loading ? "…" : s.label}
                 </span>
               </button>
-              {i < states.length - 1 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />}
+              {i < states.length - 1 && <ChevronRight className="hidden size-4 shrink-0 text-muted-foreground/60 sm:block" aria-hidden="true" />}
             </li>
           );
         })}
       </ol>
 
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <JourneyExportButtons kind={current} canExport={canExport} onExport={onExport} pendingAction={pendingAction} exportBusy={exportBusy} />
         {nextState && (
           <button
             type="button"
             onClick={() => onNavigate(nextState.kind)}
-            className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
+            className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
           >
             {nextActionLabel(nextState)}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -99,7 +99,7 @@ export default function DocumentJourneyBar({
 }
 
 const EXPORT_BTN =
-  "inline-flex items-center gap-1.5 rounded-md border border-input px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
+  "inline-flex items-center gap-1.5 rounded-md border border-input bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
 
 /**
  * PROMPT 15.1 / Frente K — ações de exportação do documento aberto (Visualizar / DOCX / PDF / Imprimir), reutilizadas pela barra
@@ -120,7 +120,7 @@ export function JourneyExportButtons({ kind, canExport, onExport, pendingAction 
           title={canExport ? title : NO_DRAFT_NOTE}
           className={EXPORT_BTN}
         >
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+          <Icon className="size-4" aria-hidden="true" />
           {pendingAction === action ? "Preparando…" : label}
         </button>
       ))}

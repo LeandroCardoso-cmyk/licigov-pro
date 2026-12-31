@@ -391,6 +391,18 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     expect(crossWrite).not.toBeNull();
   }, 180_000);
 
+  it("C4b — a ordem das fases da Central de Julgamento lê a decisão registrada aqui, na revisão em vigor e só do próprio órgão", async () => {
+    const { sequenceFor } = await import("../../services/bidJudgment/sequenceSource");
+    const a = await prepareOrg("c4s"), b = await prepareOrg("c4t"), st = await getState(a), view = (org: number) => sequenceFor({ organizationId: org, workspaceId: "sem-central" }, a.w.processId, [], new Set());
+    const put = (k: string, rev: number, inversaoFases: boolean) => tpl(a.org).governed.recordCertameConfig({ confirm: true as const, idempotencyKey: key(k), decision: decision(), expectedRevision: rev, catalogVersion: st.catalogVersion, processId: a.w.processId, source: "PROCESS", fields: { "decisoes.inversaoFases": inversaoFases } });
+    const no: any = await put("s1", st.revisions.process, false), denied = await view(a.org);
+    expect(denied).toMatchObject({ order: "convencional", status: "definida" }); expect(denied.notes[0]).toContain(`Configuração do certame, revisão ${no.decision.revision}`); expect(await view(a.org)).toEqual(denied);
+    const yes: any = await put("s2", no.decision.revision, true), asked = await view(a.org);
+    // A decisão sozinha não inverte: a lei pede previsão expressa no edital.
+    expect(asked).toMatchObject({ order: "convencional", status: "a_confirmar" }); expect(asked.notes[0]).toContain(`revisão ${yes.decision.revision}`);
+    expect(await view(b.org)).toMatchObject({ order: "convencional", status: "regra_geral" });
+  }, 180_000);
+
   it("C5 — cronograma: sem regra declarada ⇒ datas independentes; com a regra da plataforma ⇒ derivado (nada presumido)", async () => {
     const a = await prepareOrg("c5a");
     await completeProfile(harnessOf(a));                                                           // sem regra de cronograma

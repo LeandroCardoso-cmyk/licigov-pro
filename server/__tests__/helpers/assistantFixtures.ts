@@ -18,7 +18,7 @@ export const docxOf = (lines: string[]): Promise<Buffer> => Packer.toBuffer(new 
 export interface SpyProvider extends AIProvider { calls: { system: string; user: string; maxTokens?: number }[]; reply: string | ((user: string) => string | Promise<string>); finishReason: "stop" | "max_tokens" }
 export function spyProvider(reply: SpyProvider["reply"] = "A dispensa por valor segue o art. 75 da Lei nº 14.133/2021."): SpyProvider {
   const p: SpyProvider = {
-    name: "gemini", modelId: "espiao-sintetico", calls: [], reply, finishReason: "stop",
+    name: "gemini", modelId: "gemini-3.8-flash", calls: [], reply, finishReason: "stop",
     generateText: async () => { throw new Error("não usado"); },
     generate: async (o: AIGenerateOptions) => {
       const text = (role: string) => o.messages.filter((m) => m.role === role).map((m) => String(m.content)).join("\n");

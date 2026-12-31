@@ -49,23 +49,23 @@ export function TableEditor({ field, value, onChange, disabled }: { field: Block
   };
   return (
     <div className="mt-1 space-y-2" data-field={field.name}>
-      {field.suggestionNote && <p className="text-[11px] text-muted-foreground">{field.suggestionNote}</p>}
+      {field.suggestionNote && <p className="text-2xs text-muted-foreground">{field.suggestionNote}</p>}
       {!fixedStructure && field.suggestedRows && !Array.isArray(field.currentValue) && (
         <button type="button" disabled={disabled} data-testid="table-use-suggestion" onClick={() => set(field.suggestedRows!.map((r) => rowToEditable(cols, r)))}
-          className="rounded-md border border-input px-2 py-1 text-[11px]">Usar as cotações cadastradas ({field.suggestedRows.length})</button>
+          className="rounded-md border border-border px-2 py-1 text-xs">Usar as cotações cadastradas ({field.suggestedRows.length})</button>
       )}
       {rows.map((r, i) => (
         <div key={i} className="space-y-1 rounded-md border border-input p-2" data-row={i + 1}>
           <div className="grid gap-1 sm:grid-cols-2">
             {cols.map((c) => (
-              <label key={c.key} className="block text-[11px]"><span className="text-muted-foreground">{c.label}{c.required ? " *" : ""}</span>{cell(c, r, i)}</label>
+              <label key={c.key} className="block text-xs"><span className="text-muted-foreground">{c.label}{c.required ? " *" : ""}</span>{cell(c, r, i)}</label>
             ))}
           </div>
-          {!fixedStructure && rows.length > 1 && <button type="button" disabled={disabled} onClick={() => set(rows.filter((_, j) => j !== i))} className="text-[11px] text-red-700 underline">Remover linha</button>}
+          {!fixedStructure && rows.length > 1 && <button type="button" disabled={disabled} onClick={() => set(rows.filter((_, j) => j !== i))} className="text-xs text-red-700 underline">Remover linha</button>}
         </div>
       ))}
-      {!fixedStructure && <button type="button" disabled={disabled} onClick={() => set([...rows, rowToEditable(cols, {})])} className="rounded-md border border-input px-2 py-1 text-[11px]">Adicionar linha</button>}
-      {problems.length > 0 && <ul role="alert" className="list-disc pl-4 text-[11px] text-amber-800 dark:text-amber-300" data-testid="table-problems">{problems.map((m) => <li key={m}>{m}</li>)}</ul>}
+      {!fixedStructure && <button type="button" disabled={disabled} onClick={() => set([...rows, rowToEditable(cols, {})])} className="rounded-md border border-border px-2 py-1 text-xs">Adicionar linha</button>}
+      {problems.length > 0 && <ul role="alert" className="list-disc pl-4 text-2xs text-amber-800 dark:text-amber-300" data-testid="table-problems">{problems.map((m) => <li key={m}>{m}</li>)}</ul>}
     </div>
   );
 }
@@ -116,7 +116,7 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
   return (
     <fieldset className="space-y-2 rounded-md border border-amber-300 p-2" data-testid={testId ?? "governed-fields-capture"}>
       <legend className="px-1 text-xs font-semibold text-foreground">{legend ?? (extinctionContractId ? "Dados da extinção ainda não registrados no contrato" : minuteContractId ? "Dados da minuta ainda não registrados no contrato" : "Dados obrigatórios ainda não registrados no processo")}</legend>
-      <p className="text-[11px] text-muted-foreground">{note ?? (extinctionContractId ? "Estes dados valem para a extinção deste contrato e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : minuteContractId ? "Estes dados valem para a minuta deste contrato (designações, garantia, reajuste e origem) e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : "Informe uma só vez: o valor fica no processo e é reutilizado pelos demais documentos. Nada é preenchido automaticamente.")}</p>
+      <p className="text-2xs text-muted-foreground">{note ?? (extinctionContractId ? "Estes dados valem para a extinção deste contrato e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : minuteContractId ? "Estes dados valem para a minuta deste contrato (designações, garantia, reajuste e origem) e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : "Informe uma só vez: o valor fica no processo e é reutilizado pelos demais documentos. Nada é preenchido automaticamente.")}</p>
       {governed.blockingFields.map((f) => {
         const Wrap = (f.type === "table" ? "div" : "label") as React.ElementType;
         return (
@@ -129,22 +129,22 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
             <textarea rows={3} data-field={f.name} disabled={disabled || !canRecord || record.isPending} placeholder="Um item por linha"
               value={edits[f.name] ?? (Array.isArray(f.currentValue) ? (f.currentValue as unknown[]).join("\n") : "")}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" />
+              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm" />
           ) : f.type === "duration" ? (
             <span className="mt-1 flex gap-2" data-field={f.name}>
               <input type="number" min={1} aria-label={`${f.label} — quantidade`} disabled={disabled || !canRecord || record.isPending}
                 value={(edits[f.name] ?? "").split("|")[0] ?? ""} onChange={(e) => setEdits((x) => ({ ...x, [f.name]: `${e.target.value}|${(x[f.name] ?? "").split("|")[1] || "day"}` }))}
-                className="w-24 rounded-md border border-input bg-background px-2 py-1 text-xs" />
+                className="w-24 rounded-md border border-input bg-background px-2 py-1.5 text-sm" />
               <select aria-label={`${f.label} — unidade`} disabled={disabled || !canRecord || record.isPending}
                 value={(edits[f.name] ?? "").split("|")[1] || "day"} onChange={(e) => setEdits((x) => ({ ...x, [f.name]: `${(x[f.name] ?? "").split("|")[0] ?? ""}|${e.target.value}` }))}
-                className="rounded-md border border-input bg-background px-2 py-1 text-xs">
+                className="rounded-md border border-input bg-background px-2 py-1.5 text-sm">
                 {DURATION_UNIT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </span>
           ) : f.type === "boolean" ? (
             <select value={edits[f.name] ?? ""} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs">
+              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm">
               <option value="">— selecione —</option>
               <option value="true">Sim</option>
               <option value="false">Não</option>
@@ -152,25 +152,25 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
           ) : f.type === "enum" && f.enumValues ? (
             <select value={edits[f.name] ?? (typeof f.currentValue === "string" ? f.currentValue : "")} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs">
+              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm">
               <option value="">— selecione —</option>
               {f.enumValues.map((v) => <option key={v} value={v}>{v}</option>)}
             </select>
           ) : f.type === "text" ? (
             <textarea rows={3} value={edits[f.name] ?? (typeof f.currentValue === "string" ? f.currentValue : "")} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" />
+              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm" />
           ) : (
             <input
               type={f.type === "date" ? "date" : f.type === "integer" || f.type === "number" ? "number" : "text"}
               value={edits[f.name] ?? ""} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
+              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
             />
           )}
         </Wrap>
           {f.suggestedValue && edits[f.name] !== f.suggestedValue && (
-            <div className="mt-1 rounded-md bg-muted/40 p-2 text-[11px] text-muted-foreground" data-testid="registered-text" data-from={f.name}>
+            <div className="mt-1 rounded-md bg-muted/40 p-2 text-2xs text-muted-foreground" data-testid="registered-text" data-from={f.name}>
               Já registrado ({f.suggestedFrom}): “{f.suggestedValue}”{" "}
               {canRecord && <button type="button" disabled={disabled || record.isPending} onClick={(e) => { (e.currentTarget.closest("[data-reuse]")?.querySelector("[data-field]") as HTMLElement | null)?.focus(); setEdits((x) => ({ ...x, [f.name]: f.suggestedValue! })); }} className="font-medium text-primary underline">Usar este texto</button>}
             </div>
@@ -180,11 +180,11 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
       })}
       {canRecord ? (
         <button type="button" disabled={disabled || record.isPending || writes.length === 0 || governed.processRecordRevision === null} onClick={() => void submit()}
-          className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">
+          className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">
           {record.isPending ? "Registrando…" : "Registrar dados"}
         </button>
       ) : (
-        <p className="text-[11px] text-muted-foreground">O registro destes dados cabe a gestor(a) do órgão.</p>
+        <p className="text-2xs text-muted-foreground">O registro destes dados cabe a gestor(a) do órgão.</p>
       )}
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
     </fieldset>

@@ -96,6 +96,13 @@ export default function ProcessoLicitatorio() {
 
   // LICIGOV-FAST PR-1 — jornada DFD → ETP → TR → Edital: estado derivado do MESMO `loadProcess` (sem persistência
   // nova). Edição não salva na etapa aberta é informada pelo workspace e protege a navegação (confirmar ou ficar).
+  // Em tela estreita a faixa de abas rola: mantém a etapa aberta visível (só rolagem horizontal da própria faixa).
+  const stageNavRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = stageNavRef.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && tab) nav.scrollLeft = tab.offsetLeft - nav.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [view, activeTab]);
   const journeyKind = view === "process" && isJourneyKind(activeTab) ? activeTab : null;
   const [stageDirty, setStageDirty] = useState(false);
   const journeyExport = useJourneyExport(activeProcessId ?? "");
@@ -199,7 +206,7 @@ export default function ProcessoLicitatorio() {
   // ── Listagem ────────────────────────────────────────────────────────────
   if (view === "list") {
     return (
-      <div className="min-h-full bg-background">
+      <div className="page-canvas min-h-full">
         {notFoundNotice && (
           <p role="status" className="mx-6 mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
             Processo não encontrado nesta organização. Selecione um processo da lista.
@@ -217,7 +224,7 @@ export default function ProcessoLicitatorio() {
   // PROMPT 11 / Frente E — sem papel de autoria a tela de criação não é oferecida (o backend recusa createProcess).
   if (view === "new" && !perms.loading && !perms.canAuthor) {
     return (
-      <div className="min-h-full bg-background p-6">
+      <div className="page-canvas min-h-full p-6">
         <ReadOnlyNotice />
         <button type="button" className="mt-3 text-sm text-primary underline" onClick={() => setView("list")}>Voltar aos processos</button>
       </div>
@@ -225,7 +232,7 @@ export default function ProcessoLicitatorio() {
   }
   if (view === "new") {
     return (
-      <div className="min-h-full bg-background">
+      <div className="page-canvas min-h-full">
         <div className="border-b border-border bg-card px-6 py-3">
           <Breadcrumb
             trail={[
@@ -246,7 +253,7 @@ export default function ProcessoLicitatorio() {
 
   // ── Processo aberto (abas de etapa) ───────────────────────────────────────
   return (
-    <div className="min-h-full bg-background">
+    <div className="page-canvas min-h-full">
       {/* Barra de contexto: breadcrumb + voltar */}
       <div className="border-b border-border bg-card px-4 py-3 sm:px-6">
         <div className="flex items-center justify-between gap-3">
@@ -277,6 +284,7 @@ export default function ProcessoLicitatorio() {
         <nav
           className="flex gap-1 overflow-x-auto px-4"
           aria-label="Etapas do processo"
+          ref={stageNavRef}
         >
           {STAGE_TABS.map((tab) => {
             const active = tab.key === activeTab;
@@ -286,13 +294,13 @@ export default function ProcessoLicitatorio() {
                 type="button"
                 onClick={() => navigateTab(tab.key)}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`inline-flex shrink-0 items-center gap-2 border-b-[3px] px-3.5 py-3.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   active
-                    ? "border-primary text-primary"
+                    ? "border-primary font-semibold text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <tab.icon className="h-4 w-4" />
+                <tab.icon className="size-[1.1rem]" aria-hidden="true" />
                 {tab.label}
               </button>
             );

@@ -119,7 +119,7 @@ export default function CatmatThresholdConfig() {
                 value={minScorePct}
                 onChange={(e) => setMinScorePct(e.target.value)}
                 placeholder={currentPct !== null ? String(currentPct) : "ex.: 70"}
-                className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground focus:border-ring focus:outline-none"
+                className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             </label>
             <label className="block text-xs font-medium text-foreground">
@@ -129,7 +129,7 @@ export default function CatmatThresholdConfig() {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Fundamente a escolha do limiar (mín. 3 caracteres)"
-                className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground focus:border-ring focus:outline-none"
+                className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             </label>
           </div>
@@ -138,7 +138,7 @@ export default function CatmatThresholdConfig() {
             <button
               type="submit"
               disabled={setThreshold.isPending || previewing || pending !== null}
-              className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
             >
               {previewing ? "Calculando impacto…" : configured ? "Revisar impacto e atualizar limiar" : "Revisar impacto e configurar limiar"}
             </button>
@@ -157,7 +157,7 @@ export default function CatmatThresholdConfig() {
               </ul>
               <div className="flex gap-2">
                 <button type="button" onClick={confirmChange} disabled={setThreshold.isPending}
-                  className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+                  className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
                   {setThreshold.isPending ? "Salvando…" : "Confirmar alteração do limiar"}
                 </button>
                 <button type="button" onClick={() => setPending(null)} disabled={setThreshold.isPending}
@@ -165,7 +165,7 @@ export default function CatmatThresholdConfig() {
               </div>
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             A versão anterior é preservada (inativa) — a mudança é auditável. Após configurar, as decisões
             governadas de CATMAT/CATSER voltam a funcionar normalmente.
           </p>

@@ -56,7 +56,7 @@ export default function PendingRequests({ limit = 50, onReceive }: PendingReques
                 <p className="text-xs text-gray-500">{domainLabel(r.sourceDomain)} · {REQUEST_TYPE_LABELS[r.requestType] ?? r.requestType} · {formatDate(r.createdAt)}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${PRIORITY_CLASSES[r.priority] ?? PRIORITY_CLASSES.media}`}>
+                <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${PRIORITY_CLASSES[r.priority] ?? PRIORITY_CLASSES.media}`}>
                   {PRIORITY_LABELS[r.priority] ?? r.priority}
                 </span>
                 <button type="button" onClick={() => receive.mutate({ requestId: r.id })} disabled={receive.isPending}

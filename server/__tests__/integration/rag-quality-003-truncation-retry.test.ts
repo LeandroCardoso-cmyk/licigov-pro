@@ -30,7 +30,8 @@ const REPORTED_QUERY = "Qual artigo da Lei 14.133 trata da contratação direta?
 function makeControlledProvider(behaviors: Array<"max_tokens" | "stop">): { provider: AIProvider; calls: AIGenerateOptions[] } {
   const calls: AIGenerateOptions[] = [];
   const provider: AIProvider = {
-    name: "controlled-test-provider",
+    // Provider e modelo com tarifa conhecida: sem ela o limite de custo recusa a chamada (TIRA-DUVIDAS-COST-GUARD-01).
+    name: "gemini", modelId: "gemini-3.8-flash",
     generateText: async () => "",
     generate: async (o: AIGenerateOptions): Promise<AIGenerateResult> => {
       calls.push(o);

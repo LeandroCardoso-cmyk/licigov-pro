@@ -37,7 +37,7 @@ const PAGE = 15;
 function Row({ row, onOpenStage, canKeep, keeping, onKeep }: { row: ReviewRowView; onOpenStage?: (s: ReviewStage) => void; canKeep: boolean; keeping: boolean; onKeep: (row: ReviewRowView) => void }) {
   const a = row.action;
   return (
-    <li data-information={row.key} data-state={row.state} className="space-y-1 rounded-md border border-border p-2">
+    <li data-information={row.key} data-state={row.state} className="space-y-1 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <p className="font-medium text-foreground">{row.label}</p>
         {row.open && <p className={TONE[row.state]}>{STATE_LABEL[row.state]}</p>}
@@ -68,7 +68,7 @@ export function ProcessReviewList({ data, onOpenStage, canKeep = false, keeping 
   const recovered = data.rows.filter((r) => !r.open && inDoc(r));
   const row = (r: ReviewRowView) => <Row key={r.key} row={r} onOpenStage={onOpenStage} canKeep={canKeep} keeping={keeping} onKeep={onKeep} />;
   return (
-    <div className="space-y-3 text-xs">
+    <div className="space-y-3 text-sm">
       <p className="text-sm text-foreground" data-testid="process-review-summary">
         {data.summary.information === 0 ? "Nenhuma informação a resolver nas minutas." : `${plural(data.summary.information, "informação a resolver", "informações a resolver")}, que ${data.summary.information === 1 ? "aparece" : "aparecem"} em ${plural(data.summary.occurrences, "trecho", "trechos")} das minutas.`}
       </p>
@@ -76,11 +76,11 @@ export function ProcessReviewList({ data, onOpenStage, canKeep = false, keeping 
       {data.documents.filter((d) => d.reason).map((d) => <p key={d.kind} className="text-amber-700 dark:text-amber-300">{d.label}: {d.reason}</p>)}
       <div className="flex flex-wrap gap-3">
         <label className="flex items-center gap-2">Documento
-          <select className="rounded-md border border-input bg-background px-2 py-1" value={doc} onChange={(e) => { setDoc(e.target.value as DocKind | ""); setLimit(PAGE); }}>
+          <select className="rounded-md border border-input bg-background px-2 py-1.5" value={doc} onChange={(e) => { setDoc(e.target.value as DocKind | ""); setLimit(PAGE); }}>
             <option value="">Todos</option>{data.documents.filter((d) => d.occurrences > 0).map((d) => <option key={d.kind} value={d.kind}>{d.label}</option>)}
           </select></label>
         <label className="flex items-center gap-2">Situação
-          <select className="rounded-md border border-input bg-background px-2 py-1" value={state} onChange={(e) => { setState(e.target.value as ReviewRowView["state"] | ""); setLimit(PAGE); }}>
+          <select className="rounded-md border border-input bg-background px-2 py-1.5" value={state} onChange={(e) => { setState(e.target.value as ReviewRowView["state"] | ""); setLimit(PAGE); }}>
             <option value="">Todas</option>{(Object.keys(STATE_LABEL) as ReviewRowView["state"][]).filter((s) => data.rows.some((r) => r.open && r.state === s)).map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}
           </select></label>
       </div>

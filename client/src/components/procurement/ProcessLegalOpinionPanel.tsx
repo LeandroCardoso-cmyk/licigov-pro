@@ -49,8 +49,8 @@ export default function ProcessLegalOpinionPanel({ processId, kind, kindLabel }:
       )}
       {internalAvailable && !active && !satisfied && (
         <div className="space-y-2">
-          <label className="block text-[11px] text-muted-foreground">Finalidade/observações (opcional)
-            <textarea className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1 text-xs" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+          <label className="block text-xs text-muted-foreground">Finalidade/observações (opcional)
+            <textarea className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
           </label>
           <button type="button" disabled={request.isPending} className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:pointer-events-none disabled:text-muted-foreground"
             onClick={() => request.mutate({ processId, determinantKind: kind, purpose: purpose.trim() || undefined })}>

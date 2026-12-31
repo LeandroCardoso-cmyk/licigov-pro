@@ -75,16 +75,16 @@ export default function InstructionGovernanceCard({ workspaceId, canDecide = tru
           }}>
           <div className="grid gap-2 sm:grid-cols-2">
             <input value={decidedByName} onChange={(e) => setDecidedByName(e.target.value)} placeholder="Responsável pela decisão de reabrir (nome)"
-              className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+              className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
             <input value={decidedByRole} onChange={(e) => setDecidedByRole(e.target.value)} placeholder="Cargo / função"
-              className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+              className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
             <input type="date" value={decidedAt} onChange={(e) => setDecidedAt(e.target.value)} aria-label="Data da decisão de reabrir"
-              className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+              className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
             <input value={basisReference} onChange={(e) => setBasisReference(e.target.value)} placeholder="Referência (despacho, memorando, documento)"
-              className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+              className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           </div>
           <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={3} placeholder="O que precisa ser corrigido e por quê (mín. 10 caracteres)…"
-            className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+            className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           <p className="text-xs text-muted-foreground">
             A reabertura preserva a ratificação, o parecer, os documentos e o histórico. A ratificação anterior deixa de se aplicar à
             instrução atual: depois da correção, será necessária nova decisão da autoridade competente. Não é revogação nem anulação.

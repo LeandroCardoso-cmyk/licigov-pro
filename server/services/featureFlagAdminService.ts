@@ -37,6 +37,8 @@ import { CANONICAL_INGESTION_FLAG } from "./ingestionUploadService";
 import { FF_INSTITUTIONAL_TEMPLATES_V1 } from "./institutionalTemplates/portsRegistry";
 import { FF_JUDGMENT_CENTRAL } from "./bidJudgment/availability";
 import { MCP_FLAG } from "./mcp/authorizationService";
+import { CONSULTATION_TEMPORARY_LIMIT_FLAG } from "../domain/consultationCostGuard";
+import { PROTECTED_REAL_ORGANIZATION_ID } from "../config/homologation";
 import { serviceLogger } from "./observabilityService";
 
 const log = serviceLogger("FeatureFlagAdminService");
@@ -46,13 +48,16 @@ const log = serviceLogger("FeatureFlagAdminService");
  * Contém a flag da C.3A (`FF_DIRECT_CONTRACT_SHADOW`), a ingestão canônica (`FF_CANONICAL_INGESTION`) e os Modelos
  * Institucionais (`FF_INSTITUTIONAL_TEMPLATES_V1`; default OFF — liberar a governança NÃO ativa a feature) e o MCP Gateway
  * (`FF_MCP_GATEWAY`; default OFF e, além dela, exige a política do próprio órgão; escrita recusada em produção)
- * e a Central de Julgamento (`FF_JUDGMENT_CENTRAL`; default OFF), além da liberação por aplicativo do MCP Gateway
- * (`STRICT_TENANT_FLAGS`; só vale por órgão, exige também a habilitação pelo próprio órgão; escrita recusada em produção).
+ * e a Central de Julgamento (`FF_JUDGMENT_CENTRAL`; default OFF), o limite temporário de custo do Tira-Dúvidas
+ * (`FF_CONSULTATION_TEMPORARY_COST_LIMIT`; só restringe; sem expiração, porque expirar devolveria saldo sem decisão de ninguém)
+ * e a liberação por aplicativo do MCP Gateway (`STRICT_TENANT_FLAGS`; só vale por órgão, exige também a habilitação pelo próprio
+ * órgão; escrita recusada em produção).
  * Ampliar este conjunto é decisão arquitetural explícita, nunca um atalho: um nome fora daqui é
  * recusado. As flags aqui NÃO são kill-switches globais (que seguem o caminho `isGlobalFlagEnabled`).
  */
 export const GOVERNABLE_TENANT_FLAGS: ReadonlyArray<string> = [
   FF_DIRECT_CONTRACT_SHADOW, CANONICAL_INGESTION_FLAG, FF_INSTITUTIONAL_TEMPLATES_V1, MCP_FLAG, FF_JUDGMENT_CENTRAL,
+  CONSULTATION_TEMPORARY_LIMIT_FLAG,
   ...CONTROLLED_MCP_CLIENTS.map((c) => c.control.tenantFlag),
 ];
 
@@ -185,6 +190,15 @@ async function resolveTenantFlagCore(
     )
     .limit(1);
 
+  // O limite temporário do Tira-Dúvidas só obedece à linha do órgão, sem global nem expiração (ver `reserveCost`): a consulta precisa
+  // mostrar o que de fato vale, porque é por ela que se confirma a proteção.
+  if (flagName === CONSULTATION_TEMPORARY_LIMIT_FLAG) {
+    const override = tenantFlag
+      ? { enabled: tenantFlag.enabled, percentage: tenantFlag.percentage ?? 100, expiresAt: tenantFlag.expiresAt ?? null, createdBy: tenantFlag.createdBy ?? null, createdAt: tenantFlag.createdAt }
+      : null;
+    return { flagName, organizationId, override, global: globalView, effectiveValue: override !== null && override.enabled !== false, origin: override ? "tenant" : "default" };
+  }
+
   if (STRICT_TENANT_FLAGS.includes(flagName)) {
     const override = tenantFlag
       ? { enabled: tenantFlag.enabled, percentage: tenantFlag.percentage ?? 100, expiresAt: tenantFlag.expiresAt ?? null, createdBy: tenantFlag.createdBy ?? null, createdAt: tenantFlag.createdAt }
@@ -315,6 +329,14 @@ export async function setTenantFlag(p: SetTenantFlagParams): Promise<SetTenantFl
   }
   if (!p.idempotencyKey?.trim()) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "idempotencyKey é obrigatória." });
+  }
+  if (p.flagName === CONSULTATION_TEMPORARY_LIMIT_FLAG) {
+    if (p.expiresAt != null) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "O limite temporário do Tira-Dúvidas não aceita expiração: ele só termina quando for desligado." });
+    }
+    if (p.enabled && p.organizationId === PROTECTED_REAL_ORGANIZATION_ID) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Este órgão tem dados reais e não recebe o limite temporário de homologação." });
+    }
   }
   if (p.expiresAt != null) {
     const when = new Date(p.expiresAt);

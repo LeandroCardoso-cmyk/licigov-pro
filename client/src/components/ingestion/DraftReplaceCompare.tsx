@@ -17,7 +17,7 @@ function Side({ side, testId }: { side: ReplaceSideSummary; testId: string }) {
           </div>
         ))}
       </dl>
-      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/50 p-2 text-[11px] leading-snug">
+      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/50 p-2 text-2xs leading-snug">
         {side.preview && side.preview.trim() !== "" ? side.preview : "(sem prévia disponível)"}
         {side.truncated ? "\n[…]" : ""}
       </pre>

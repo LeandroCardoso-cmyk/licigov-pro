@@ -48,6 +48,8 @@ export const judgmentRouter = router({
   page: read.input(ws.extend({ documentId: id, page: z.number().int().min(1).max(2000) })).query(({ ctx, input }) => service.pageForViewing(scopeOf(ctx, input.workspaceId), input.documentId, input.page)),
   /** Dados que já estão nos arquivos lidos, com a origem. Só leitura: quem grava é a pessoa, no formulário. */
   settingsSuggestions: read.input(ws).query(({ ctx, input }) => service.settingsSuggestions(scopeOf(ctx, input.workspaceId))),
+  /** Ordem das fases para a navegação, com a origem. Só leitura: a decisão é registrada na Configuração do certame. */
+  sequence: read.input(ws).query(({ ctx, input }) => service.phaseSequence(scopeOf(ctx, input.workspaceId))),
   sheetFacts: read.input(ws.extend({ bidderKey: z.union([bidderKey, z.literal("")]) })).query(({ ctx, input }) => service.sheetFacts(scopeOf(ctx, input.workspaceId), input.bidderKey)),
   /** Link temporário para o arquivo original; PDF abre na página da evidência. */
   originalUrl: read.input(ws.extend({ documentId: id })).query(async ({ ctx, input }) => {

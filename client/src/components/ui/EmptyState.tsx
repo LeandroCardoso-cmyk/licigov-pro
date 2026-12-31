@@ -21,10 +21,10 @@ export function EmptyState({ icon: Icon, title, description, action, className }
         className
       )}
     >
-      <Icon className="h-10 w-10 opacity-30" />
+      <span className="rounded-2xl bg-primary/10 p-4 text-primary"><Icon className="h-7 w-7" aria-hidden="true" /></span>
       <div className="space-y-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
-        {description && <p className="text-xs max-w-xs mx-auto">{description}</p>}
+        <p className="text-base font-semibold text-foreground">{title}</p>
+        {description && <p className="text-sm max-w-md mx-auto">{description}</p>}
       </div>
       {action && (
         <Button size="sm" variant="outline" onClick={action.onClick} className="mt-1">

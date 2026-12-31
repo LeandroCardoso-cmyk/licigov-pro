@@ -328,7 +328,7 @@ export default function ProcurementItemPanel({
                         <span className="font-mono">{brl(s.value)}</span>
                       </div>
                       {/* M8 — proveniência registrada da cotação e o arquivo de origem (promoção da ingestão). */}
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-2xs text-muted-foreground">
                         <span className={prov.tone === "warn" ? "font-medium text-amber-700 dark:text-amber-300" : prov.tone === "ok" ? "text-green-700 dark:text-green-300" : ""}>
                           {prov.label}
                         </span>
@@ -376,7 +376,7 @@ export default function ProcurementItemPanel({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Termo de busca (opcional — padrão: descrição do item)"
-                className="mt-2 w-full rounded border border-border px-2 py-1 text-xs"
+                className="mt-2 w-full rounded border border-input px-2 py-1.5 text-sm"
               />
               <div className="mt-2 flex flex-wrap gap-2">
                 {(["catmat", "catser"] as const).map((t) => (
@@ -398,7 +398,7 @@ export default function ProcurementItemPanel({
                   value={verifyCode}
                   onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ""))}
                   placeholder="Código CATMAT/CATSER"
-                  className="w-36 rounded border border-border px-2 py-1 font-mono text-xs"
+                  className="w-36 rounded border border-input px-2 py-1.5 font-mono text-sm"
                 />
                 {(["catmat", "catser"] as const).map((t) => (
                   <button
@@ -429,7 +429,7 @@ export default function ProcurementItemPanel({
                 onChange={(e) => setJustification(e.target.value)}
                 rows={2}
                 placeholder="Fundamente a decisão do servidor…"
-                className="w-full rounded border border-border px-2 py-1 text-xs"
+                className="w-full rounded border border-input px-2 py-1.5 text-sm"
               />
             </div>
 
@@ -446,7 +446,7 @@ export default function ProcurementItemPanel({
                     data-testid={past ? "catmat-candidate-past" : "catmat-candidate-current"}
                     className={`rounded-md border border-border p-2 text-xs ${past ? "opacity-80" : ""}`}
                   >
-                    <p data-testid="catmat-candidate-state" className={`mb-1 text-[11px] font-medium ${past ? "text-muted-foreground" : "text-foreground"}`}>
+                    <p data-testid="catmat-candidate-state" className={`mb-1 text-2xs font-medium ${past ? "text-muted-foreground" : "text-foreground"}`}>
                       {SUGGESTION_STATE_LABEL[c.state]}
                       {currentDecision && (currentDecision.decision === "confirmado" || currentDecision.decision === "substituido") && currentDecision.catmatCode === c.catmatCode
                         ? " · decisão vigente (ledger)" : ""}
@@ -461,17 +461,17 @@ export default function ProcurementItemPanel({
                     </div>
                     <p className="text-muted-foreground">{c.catmatDescription}</p>
                     {(why[c.id]?.matched.length ?? 0) > 0 && (
-                      <p data-testid="catmat-candidate-matched-terms" className="text-[11px] text-muted-foreground">
+                      <p data-testid="catmat-candidate-matched-terms" className="text-2xs text-muted-foreground">
                         Termos do objeto em comum: {why[c.id].matched.join(", ")}
                       </p>
                     )}
                     {(why[c.id]?.missing.length ?? 0) > 0 && (
-                      <p data-testid="catmat-candidate-missing-terms" className="text-[11px] text-amber-700 dark:text-amber-300">
+                      <p data-testid="catmat-candidate-missing-terms" className="text-2xs text-amber-700 dark:text-amber-300">
                         Não consta da descrição oficial: {why[c.id].missing.join(", ")} — avalie se o código atende ao objeto.
                       </p>
                     )}
                     {why[c.id]?.activityMatch === false && (
-                      <p data-testid="catmat-candidate-activity-mismatch" className="text-[11px] text-amber-700 dark:text-amber-300">
+                      <p data-testid="catmat-candidate-activity-mismatch" className="text-2xs text-amber-700 dark:text-amber-300">
                         A atividade principal desta descrição oficial é outra; o código apenas menciona o objeto.
                       </p>
                     )}
@@ -487,8 +487,8 @@ export default function ProcurementItemPanel({
                         verified: c.verified, verificationNote: c.verificationNote, state: c.state,
                       });
                       return (<>
-                    {gate.note && <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">{gate.note}</p>}
-                    {gate.reason && <p role="status" className="mt-1 text-[11px] text-muted-foreground">{gate.reason}</p>}
+                    {gate.note && <p className="mt-1 text-2xs text-amber-700 dark:text-amber-300">{gate.note}</p>}
+                    {gate.reason && <p role="status" className="mt-1 text-2xs text-muted-foreground">{gate.reason}</p>}
                     {!past && <div className="mt-2 flex gap-2">
                       <button
                         type="button"
@@ -540,7 +540,7 @@ export default function ProcurementItemPanel({
               <p className="mb-1 text-xs font-medium text-muted-foreground">
                 Substituir por código manual
               </p>
-              <p className="mb-1 text-[11px] text-muted-foreground">
+              <p className="mb-1 text-2xs text-muted-foreground">
                 Código declarado pelo servidor, com justificativa e responsabilidade registradas. Só aparece como verificado se o
                 mesmo código constar de uma consulta oficial deste item.
               </p>
@@ -550,14 +550,14 @@ export default function ProcurementItemPanel({
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
                   placeholder="Código CATMAT/CATSER"
-                  className="rounded border border-border px-2 py-1 font-mono text-xs"
+                  className="rounded border border-input px-2 py-1.5 font-mono text-sm"
                 />
                 <input
                   type="text"
                   value={manualDesc}
                   onChange={(e) => setManualDesc(e.target.value)}
                   placeholder="Descrição (opcional)"
-                  className="rounded border border-border px-2 py-1 text-xs"
+                  className="rounded border border-input px-2 py-1.5 text-sm"
                 />
                 <div className="flex gap-2">
                   <button
@@ -571,7 +571,7 @@ export default function ProcurementItemPanel({
                     }
                     disabled={decidirCATMAT.isPending || manualCode.trim().length === 0 || justificationMissing}
                     title={justificationMissing ? "Informe a justificativa para substituir" : undefined}
-                    className="rounded bg-indigo-600 px-2 py-1 text-xs text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
+                    className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
                   >
                     Substituir
                   </button>
@@ -624,7 +624,7 @@ export default function ProcurementItemPanel({
                     <div className="mb-1 flex items-center justify-between">
                       <span className="font-medium text-foreground">{riskTypeLabel(r.type)}</span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                        className={`rounded-full px-2 py-0.5 text-2xs font-medium ${
                           SEVERITY_CLASSES[r.severity] ??
                           "bg-muted text-muted-foreground"
                         }`}

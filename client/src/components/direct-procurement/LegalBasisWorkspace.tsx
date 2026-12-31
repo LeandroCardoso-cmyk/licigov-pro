@@ -65,7 +65,7 @@ export default function LegalBasisWorkspace({ workspaceId, procurementType = "di
       <label className="block text-xs font-medium text-foreground">
         Hipótese legal
         <select value={choice} onChange={(e) => setChoice(e.target.value)} disabled={readOnly}
-          className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none">
+          className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
           <option value="">Selecione…</option>
           {hypotheses.map((h) => <option key={h.id} value={h.id}>{h.display} — {h.title}</option>)}
           <option value={OTHER}>Outro dispositivo (informar)</option>
@@ -74,7 +74,7 @@ export default function LegalBasisWorkspace({ workspaceId, procurementType = "di
       {choice === OTHER && (
         <input value={freeText} onChange={(e) => setFreeText(e.target.value)} placeholder={PLACEHOLDER[procurementType]} disabled={readOnly}
           aria-label="Dispositivo legal"
-          className="w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+          className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
       )}
       {selected && (
         <div className="space-y-1 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" data-testid="legal-hypothesis-detail">
@@ -92,9 +92,9 @@ export default function LegalBasisWorkspace({ workspaceId, procurementType = "di
       {!readOnly && (
         <>
           <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={3} placeholder="Por que esta hipótese se aplica a esta contratação…"
-            className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+            className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           {save.isError && <p className="text-xs text-red-600 dark:text-red-400">{save.error.message}</p>}
-          <button type="submit" disabled={save.isPending || !legalBasis} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+          <button type="submit" disabled={save.isPending || !legalBasis} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             {save.isPending ? "Salvando…" : "Salvar fundamento"}
           </button>
         </>

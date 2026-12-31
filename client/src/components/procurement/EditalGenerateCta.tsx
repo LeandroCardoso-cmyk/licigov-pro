@@ -46,7 +46,7 @@ export default function EditalGenerateCta({ cta, disabled, pending, bound, reaso
         <button type="button" onClick={assist.onRemove} disabled={disabled} className="block text-xs font-medium underline disabled:text-muted-foreground">Retirar sugestões da IA</button>
       )}
       {assisting && <p className="text-xs text-muted-foreground">A minuta assistida faz uma chamada de IA: lê o documento importado e os dados do processo e marca cada sugestão para conferência. Nada é registrado nem emitido.</p>}
-      {reason && <p id="edital-generate-reason" className="text-xs text-amber-600 dark:text-amber-400">{reason}</p>}
+      {reason && <p id="edital-generate-reason" className="text-xs text-amber-700 dark:text-amber-400">{reason}</p>}
       {!reason && cta?.draftNotice && <p className="text-xs text-muted-foreground">{cta.draftNotice}</p>}
     </>
   );

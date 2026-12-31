@@ -42,7 +42,7 @@ export default function DocumentMarkdownView({ content, className = "", ariaLabe
       role="document"
       aria-label={ariaLabel}
       data-testid="document-markdown-view"
-      className={`prose prose-sm dark:prose-invert max-w-none break-words [&_h1]:mt-2 [&_h1]:text-xl [&_h2]:mt-4 [&_h2]:text-lg [&_h3]:text-base [&_h4]:text-sm ${className}`}
+      className={`prose dark:prose-invert mx-auto max-w-4xl break-words text-base leading-7 text-foreground [&_h1]:mt-2 [&_h1]:text-xl [&_h2]:mt-6 [&_h2]:text-lg [&_h3]:text-base [&_h4]:text-base [&_table]:text-sm ${className}`}
     >
       {/* O Streamdown memoriza cada elemento pela POSIÇÃO, não pelo texto: sem a chave, conteúdo novo na mesma posição segue exibindo o antigo. */}
       <Streamdown
@@ -68,7 +68,7 @@ export default function DocumentMarkdownView({ content, className = "", ariaLabe
         <summary className="cursor-pointer text-amber-700 dark:text-amber-400">
           Há trecho que a visualização formatada não mostra (HTML, comentário ou imagem). Ver texto integral (técnico)
         </summary>
-        <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/40 p-2 font-mono text-[11px] text-foreground">{content}</pre>
+        <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/40 p-2 font-mono text-2xs text-foreground">{content}</pre>
       </details>
     </div>
   );

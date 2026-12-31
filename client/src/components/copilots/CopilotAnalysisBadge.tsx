@@ -15,7 +15,7 @@ const TONE: Record<CopilotAnalysisSummary["state"], string> = {
 export function CopilotAnalysisBadge({ analysis }: { analysis?: CopilotAnalysisSummary | null }) {
   if (!analysis) return null;
   return (
-    <span className={`rounded-full bg-card px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${TONE[analysis.state]}`}>
+    <span className={`rounded-full bg-card px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${TONE[analysis.state]}`}>
       {copilotAnalysisLabel(analysis)}
     </span>
   );
@@ -23,5 +23,5 @@ export function CopilotAnalysisBadge({ analysis }: { analysis?: CopilotAnalysisS
 
 export function CopilotAnalysisNote({ analysis }: { analysis?: CopilotAnalysisSummary | null }) {
   if (!analysis) return null;
-  return <p className="text-[11px] text-muted-foreground">{copilotAnalysisNote(analysis)}</p>;
+  return <p className="text-2xs text-muted-foreground">{copilotAnalysisNote(analysis)}</p>;
 }

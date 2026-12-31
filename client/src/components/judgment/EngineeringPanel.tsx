@@ -75,10 +75,11 @@ function Curve({ curve }: { curve: readonly CurvePoint[] }) {
     <table className="self-start text-sm"><thead className="text-xs text-muted-foreground"><tr>{["Mês", "Licitante", "Referência", "Diferença"].map((h) => <th key={h} className="px-2 py-1 text-right font-medium">{h}</th>)}</tr></thead><tbody className="divide-y divide-border tabular-nums">{curve.map((c) => <tr key={c.period}><td className="px-2 py-1 text-right">{c.period}</td><td className="px-2 py-1 text-right">{brl(c.proposalPercent)}%</td><td className="px-2 py-1 text-right">{c.referencePercent === null ? "" : `${brl(c.referencePercent)}%`}</td><td className="px-2 py-1 text-right">{c.deviationPp === null ? "" : `${brl(c.deviationPp)} p.p.`}</td></tr>)}</tbody></table></div>;
 }
 
-export function EngineeringPanel({ state, b, canWrite, onOpen }: { state: CentralState; b: BidderState; canWrite: boolean; onOpen: (t: Target) => void }) {
+export function EngineeringPanel({ onProposal, state, b, canWrite, onOpen }: { onProposal: () => void; state: CentralState; b: BidderState; canWrite: boolean; onOpen: (t: Target) => void }) {
   const [editing, setEditing] = useState<"referencia" | "licitante" | null>(null), e = b.engineering;
   return (
     <div className="space-y-8">
+      <p className="text-sm text-muted-foreground">Apoio ao julgamento da proposta de {b.bidder.name}. <button type="button" className="font-medium text-primary underline underline-offset-4" onClick={onProposal}>Voltar à proposta</button></p>
       <Section title="Planilhas" description="Para obras e serviços de engenharia: fechamento, BDI, encargos e cronograma.">
         <div className="grid gap-3 md:grid-cols-2">{([["referencia", "Orçamento de referência", state.engineeringReference], ["licitante", "Planilha do licitante", b.engineeringInput]] as const).map(([k, l, s]) => <div key={k} className="flex items-center justify-between gap-3 rounded-md border border-border p-3"><div><p className="text-sm font-medium">{l}</p><p className="text-xs text-muted-foreground">{s ? `${s.value.lines.length} linha(s), ${s.value.schedule ? "com" : "sem"} cronograma, versão ${s.revision}` : "Não informado"}</p></div>{canWrite && <Button size="sm" variant="outline" onClick={() => setEditing(editing === k ? null : k)}>{s ? "Alterar" : "Informar"}</Button>}</div>)}</div>
         {editing && <div className="mt-4"><SheetForm key={`${editing}:${b.bidderKey}`} state={state} b={b} reference={editing === "referencia"} onOpen={onOpen} onDone={() => setEditing(null)} /></div>}

@@ -305,3 +305,27 @@ export const COGNITIVE_OPERATION_BUDGETS_USD = resolveCognitiveOperationBudgetsU
   AI_BUDGET_CONTRACT_GENERATION_USD: process.env.AI_BUDGET_CONTRACT_GENERATION_USD,
   AI_BUDGET_DIRECT_JUSTIFICATION_USD: process.env.AI_BUDGET_DIRECT_JUSTIFICATION_USD,
 });
+
+/**
+ * TIRA-DUVIDAS-COST-GUARD-01 — limites do Tira-Dúvidas (USD, débito conservador): `message` cobre todas as chamadas e tentativas de
+ * uma mensagem; `orgWindow` é o acumulado do órgão em 24 horas corridas, somando conversas e rotas. Os defaults são proteção técnica,
+ * não política comercial. Ausente ⇒ default. Valor malformado ou fora da faixa ⇒ 0, que BLOQUEIA: um teto digitado errado ("0,50")
+ * não pode virar um teto maior em silêncio.
+ */
+export const DEFAULT_CONSULTATION_COST_LIMITS_USD = { message: 0.5, orgWindow: 10 } as const;
+function strictLimit(raw: string | undefined, fallback: number, max: number): number {
+  const t = (raw ?? "").trim();
+  if (!t) return fallback;
+  const n = /^\d+(\.\d{1,6})?$/.test(t) ? Number(t) : 0;
+  return n <= max ? n : 0;
+}
+export function resolveConsultationCostLimitsUsd(env: { AI_BUDGET_CONSULTATION_MESSAGE_USD?: string; AI_BUDGET_CONSULTATION_ORG_24H_USD?: string }): { message: number; orgWindow: number } {
+  return {
+    message: strictLimit(env.AI_BUDGET_CONSULTATION_MESSAGE_USD, DEFAULT_CONSULTATION_COST_LIMITS_USD.message, MAX_COGNITIVE_OPERATION_BUDGET_USD),
+    orgWindow: strictLimit(env.AI_BUDGET_CONSULTATION_ORG_24H_USD, DEFAULT_CONSULTATION_COST_LIMITS_USD.orgWindow, 1000),
+  };
+}
+export const CONSULTATION_COST_LIMITS_USD = resolveConsultationCostLimitsUsd({
+  AI_BUDGET_CONSULTATION_MESSAGE_USD: process.env.AI_BUDGET_CONSULTATION_MESSAGE_USD,
+  AI_BUDGET_CONSULTATION_ORG_24H_USD: process.env.AI_BUDGET_CONSULTATION_ORG_24H_USD,
+});

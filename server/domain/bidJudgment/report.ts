@@ -13,6 +13,8 @@ export interface ReportInput {
   readonly processNumber: string; readonly object: string; readonly settings: JudgmentSettings; readonly bidder: Bidder; readonly matrixRevision: number; readonly matrixReviewed: boolean;
   /** O que falta no próprio edital: retificação fora da matriz, página sem leitura. */
   readonly noticeGaps: readonly string[];
+  /** Momento da regularidade fiscal deste licitante; vazio quando a lista não a exige. */
+  readonly fiscalNote: string;
   /** Todas as exigências vigentes: a que não foi analisada aparece como tal. */
   readonly requirements: readonly Requirement[]; readonly assessed: readonly Assessed[]; readonly pendings: readonly Pending[]; readonly coverage: CoverageView; readonly proposal: ProposalComparison | null; readonly engineering: EngineeringAnalysis | null; readonly facts: readonly DeclaredFact[];
 }
@@ -36,7 +38,7 @@ export function buildReport(r: ReportInput): string {
       out.push(`| ${a.requirement.key}. ${cell(a.requirement.title)} (${cell(a.requirement.clause)}) | ${RESULT_LABEL[effectiveResult(a)]}${!seen && effectiveResult(a) === "conforme" ? " na leitura automática" : ""}${a.stale ? " (desatualizado)" : ""} | ${seen ? "Conferido por pessoa" : a.finding.origin === "ia" ? "Pendente; análise assistida" : "Pendente"} | ${RECOMMENDATION_LABEL[a.finding.recommendation]} |`);
     }
     for (const m of missing) out.push(`| ${m.key}. ${cell(m.title)} (${cell(m.clause)}) | ${RESULT_LABEL[m.applicability === "nao_aplicavel" ? "nao_aplicavel" : "nao_analisado"]} | Pendente | ${m.applicability === "nao_aplicavel" ? "Nenhuma providência sugerida" : "Analisar"} |`);
-    out.push("");
+    out.push("", ...(b === "B" && r.fiscalNote ? [plain(r.fiscalNote), ""] : []));
     for (const a of rows.filter((x) => effectiveResult(x) !== "conforme" && effectiveResult(x) !== "nao_aplicavel")) {
       const e = a.finding.evidences[0];
       out.push(`**${a.requirement.key}.** ${plain(a.finding.rationale)}${e ? ` Onde: ${plain(e.fileName)}, página ${e.page}.` : ""}${a.review?.note && a.review.findingRevision === a.findingRevision ? ` Nota da conferência: ${plain(a.review.note)}` : ""}`, "");

@@ -25,19 +25,6 @@ import { ptBR } from "date-fns/locale";
 type TaskStatus = "pendente" | "em_andamento" | "pausada" | "atrasada" | "aguardando_informacao" | "concluida" | "cancelada";
 type TaskPriority = "baixa" | "media" | "alta" | "urgente";
 
-interface Task {
-  id: number;
-  title: string;
-  description: string | null;
-  type: string;
-  status: TaskStatus;
-  priority: TaskPriority;
-  deadline: Date | null;
-  assignedTo: number | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
 const STATUS_CONFIG: Record<TaskStatus, { label: string; color: string }> = {
   pendente: { label: "Pendente", color: "bg-gray-500" },
   em_andamento: { label: "Em Andamento", color: "bg-blue-500" },
@@ -56,16 +43,16 @@ const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string }> = 
 };
 
 function getDeadlineColor(deadline: Date | null): string {
-  if (!deadline) return "text-gray-500";
+  if (!deadline) return "text-muted-foreground";
   
   const now = new Date();
   const daysUntilDeadline = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   
   if (daysUntilDeadline < 0) return "text-red-600 font-bold";
   if (daysUntilDeadline <= 2) return "text-red-500";
-  if (daysUntilDeadline <= 7) return "text-orange-500";
-  if (daysUntilDeadline <= 15) return "text-yellow-600";
-  return "text-green-600";
+  if (daysUntilDeadline <= 7) return "text-orange-700 dark:text-orange-400";
+  if (daysUntilDeadline <= 15) return "text-yellow-700 dark:text-yellow-400";
+  return "text-green-700 dark:text-green-400";
 }
 
 export default function TaskList() {

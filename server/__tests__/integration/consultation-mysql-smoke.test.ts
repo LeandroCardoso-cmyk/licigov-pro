@@ -59,6 +59,8 @@ describe.skipIf(!DB)("Smoke MySQL real — persistência de consulta (regressão
     const conn = await mysql.createConnection(DB!);
     await conn.query(DDL_CONSULTATIONS);
     await conn.query(DDL_SOURCES);
+    // A reserva de custo trava a linha do órgão: o órgão sintético precisa existir.
+    await conn.execute("INSERT IGNORE INTO organizations (id, nome, slug, ativo) VALUES (900042, 'Órgão Sintético 900042', 'sintetico-900042', 1)");
     await conn.end();
     __setOfficialCorpusForTests(buildOfficialKnowledgeCorpus({ correlationId: "mysql-smoke" }));
     setInstitutionalProfileResolverForTests(async () => ({ state: "PR", municipality: "Moreira Sales" }));
