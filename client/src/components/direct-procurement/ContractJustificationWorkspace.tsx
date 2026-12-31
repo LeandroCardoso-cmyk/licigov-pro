@@ -58,7 +58,7 @@ export default function ContractJustificationWorkspace({ workspaceId, readOnly =
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">Justificativa da Contratação</h3>
         {!readOnly && <button type="button" onClick={() => generate.mutate({ workspaceId, idempotencyKey: suggestKey })} disabled={generate.isPending}
-          className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+          className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {generate.isPending ? "Gerando…" : "Gerar sugestão com copilotos"}
         </button>}
       </div>
@@ -82,7 +82,7 @@ export default function ContractJustificationWorkspace({ workspaceId, readOnly =
           <CopilotAnalysisNote analysis={rec.analysis} />
           {suggestion && (
             <button type="button" onClick={() => { for (const [k] of FIELDS) if (suggestion[k]) form.setField(k, suggestion[k]); setBasedOnSuggestion(true); }}
-              className="rounded-md border border-indigo-300 dark:border-indigo-700 px-2 py-1 text-[11px] font-medium text-indigo-800 dark:text-indigo-200">
+              className="rounded-md border border-indigo-300 dark:border-indigo-700 px-2 py-1 text-xs font-medium text-indigo-800 dark:text-indigo-200">
               Usar sugestão no formulário (para revisar)
             </button>
           )}
@@ -92,7 +92,7 @@ export default function ContractJustificationWorkspace({ workspaceId, readOnly =
       {FIELDS.map(([k, label]) => (
         <label key={k} className="block text-xs font-medium text-foreground">{label}
           <textarea value={form.values[k] ?? ""} onChange={(e) => form.setField(k, e.target.value)} rows={2} readOnly={readOnly}
-            className="mt-1 w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+            className="mt-1 w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
         </label>
       ))}
       {!readOnly && <>
@@ -107,7 +107,7 @@ export default function ContractJustificationWorkspace({ workspaceId, readOnly =
         className="w-full rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
         {!form.ready ? "Carregando…" : accept.isPending ? "Registrando…" : current ? "Registrar nova versão da justificativa" : "Registrar justificativa"}
       </button>
-      {!centralFilled && <p className="text-[11px] text-muted-foreground">Necessidade, motivação e fundamento precisam de ao menos 10 caracteres.</p>}
+      {!centralFilled && <p className="text-2xs text-muted-foreground">Necessidade, motivação e fundamento precisam de ao menos 10 caracteres.</p>}
       </>}
     </div>
   );

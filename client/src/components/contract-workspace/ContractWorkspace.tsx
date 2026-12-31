@@ -54,7 +54,7 @@ export default function ContractWorkspace({ contractId, onBack }: ContractWorksp
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        {onBack && <button type="button" onClick={onBack} className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200">← Voltar aos contratos</button>}
+        {onBack && <button type="button" onClick={onBack} className="text-xs font-medium text-primary">← Voltar aos contratos</button>}
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{originLabel(ws.originType)}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_CLASSES[ws.status] ?? STATUS_CLASSES.minuta}`}>{statusLabel(ws.status)}</span>

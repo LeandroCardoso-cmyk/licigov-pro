@@ -67,7 +67,7 @@ export default function LegalOpinionPanel({ workspaceId, requiresLegalOpinion, r
       {!readOnly && internalAvailable && t?.canRequest && (
         <>
           <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} placeholder="Finalidade / pontos para análise (opcional)"
-            className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+            className="w-full resize-y rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           <button type="button" onClick={() => request.mutate({ workspaceId, purpose: purpose.trim() || undefined })} disabled={request.isPending}
             className="w-full rounded-md bg-yellow-500 px-4 py-2 text-sm font-medium text-white hover:bg-yellow-600 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             {request.isPending ? "Encaminhando…" : t.requestId ? "Encaminhar nova solicitação" : "Solicitar parecer jurídico"}

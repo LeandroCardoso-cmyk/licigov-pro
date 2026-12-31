@@ -27,7 +27,7 @@ function EventList({ title, events, empty, onOpen }: { title: string; events: Ar
                   <p className="line-clamp-1 text-sm text-foreground">{e.title}</p>
                   <p className="text-xs text-muted-foreground">{formatDate(e.eventDate)}{e.eventEndDate ? ` a ${formatDate(e.eventEndDate)}` : ""} · {e.eventTime || "Dia inteiro"}</p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${EVENT_TYPE_CLASSES[e.eventType] ?? "bg-muted text-foreground"}`}>{EVENT_TYPE_LABELS[e.eventType] ?? e.eventType}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium ${EVENT_TYPE_CLASSES[e.eventType] ?? "bg-muted text-foreground"}`}>{EVENT_TYPE_LABELS[e.eventType] ?? e.eventType}</span>
               </button>
             </li>
           ))}

@@ -134,7 +134,7 @@ export function AdoptionPlanPanel({ onUseSelected }: { onUseSelected?: (modelKey
             <ProfileGaps item={i} />
             {i.notes.map((n) => <p key={n} className="text-xs text-muted-foreground">{n}</p>)}
             <div className="mt-2 flex flex-wrap gap-2">
-              {i.adopted.map((a) => <Link key={a.identityId} href={`/modelos-institucionais/${a.identityId}`}><Button size="sm" variant="outline">Abrir {a.slug}</Button></Link>)}
+              {i.adopted.map((a) => <Link key={a.identityId} href={`/modelos-institucionais/${a.identityId}`}><Button size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal break-all py-1.5 text-left">Abrir {a.slug}</Button></Link>)}
               {i.action === "REVIEW_UPDATE" && i.adopted.map((a) => <Button key={`u-${a.identityId}`} size="sm" onClick={() => setUpdating(a.identityId)}>Ver atualização</Button>)}
             </div>
           </div>

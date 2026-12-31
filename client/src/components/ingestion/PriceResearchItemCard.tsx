@@ -35,7 +35,7 @@ export function PriceResearchQuoteRow({ quote, disabled, onReviewQuote, onOpenQu
     <li data-testid="price-research-quote" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_7rem_6rem_auto]">
       <div className="min-w-0">
         <p className={cn("truncate text-sm", !quote.sourceResolved && "italic text-muted-foreground")} title={source}>
-          {!quote.sourceResolved && <AlertTriangle className="mr-1 inline size-3 text-amber-600 dark:text-amber-400" aria-hidden="true" />}
+          {!quote.sourceResolved && <AlertTriangle className="mr-1 inline size-3 text-amber-700 dark:text-amber-400" aria-hidden="true" />}
           {source}
         </p>
         {where && <p className="text-xs text-muted-foreground">{where}{quote.corrected ? " · corrigida" : ""}</p>}

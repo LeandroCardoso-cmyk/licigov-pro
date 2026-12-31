@@ -69,7 +69,7 @@ export function CreateTaskDialog({ open, onOpenChange, initialStatus = "pendente
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor="task-priority">Prioridade</Label>
-              <select id="task-priority" value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)} className="w-full rounded-md border border-border bg-background px-2 py-2 text-sm">
+              <select id="task-priority" value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)} className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm">
                 {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
               </select>
             </div>

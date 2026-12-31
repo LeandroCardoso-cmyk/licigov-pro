@@ -55,7 +55,7 @@ export default function RequiredDocumentsWorkspace({ workspaceId, documents = []
         <h3 className="text-sm font-semibold text-foreground">Documentação Obrigatória</h3>
         {documents.length === 0 && !readOnly && (
           <button type="button" onClick={() => mutate.mutate({ workspaceId })} disabled={mutate.isPending}
-            className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             {mutate.isPending ? "Gerando…" : "Gerar checklist"}
           </button>
         )}
@@ -74,25 +74,25 @@ export default function RequiredDocumentsWorkspace({ workspaceId, documents = []
               <div className="min-w-0">
                 <p className="line-clamp-2 text-sm text-foreground">{d.name}{d.required && <span className="text-red-500"> *</span>}</p>
                 {d.name === CONTRACTOR_CHOICE_ITEM && contractorChoice && (
-                  <p className="text-[11px] text-green-700 dark:text-green-300">Atendido pelo registro da razão da escolha (versão {contractorChoice.version}).</p>
+                  <p className="text-2xs text-green-700 dark:text-green-300">Atendido pelo registro da razão da escolha (versão {contractorChoice.version}).</p>
                 )}
-                {!d.required && <p className="text-[11px] text-muted-foreground">Opcional para o fundamento atual (não bloqueia a publicação).</p>}
+                {!d.required && <p className="text-2xs text-muted-foreground">Opcional para o fundamento atual (não bloqueia a publicação).</p>}
                 {hasEvidence(d) && (
-                  <button type="button" onClick={() => void download(d.id)} className="text-left text-[11px] text-indigo-700 underline dark:text-indigo-300" title={`sha256 ${d.contentHash}`}>
+                  <button type="button" onClick={() => void download(d.id)} className="text-left text-xs text-primary underline" title={`sha256 ${d.contentHash}`}>
                     {d.fileName ?? "arquivo anexado"} — baixar
                   </button>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${DOC_STATUS_CLASSES[d.status] ?? DOC_STATUS_CLASSES.pendente}`}>
+                <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${DOC_STATUS_CLASSES[d.status] ?? DOC_STATUS_CLASSES.pendente}`}>
                   {DOC_STATUS_LABELS[d.status] ?? d.status}
                 </span>
                 {!readOnly && <div className="flex gap-1">
                   <input type="file" className="hidden" ref={(el) => { fileRefs.current[d.id] = el; }}
                     onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(d.id, f); e.target.value = ""; }} />
-                  <button type="button" disabled={attach.isPending} onClick={() => fileRefs.current[d.id]?.click()} className="rounded bg-amber-100 dark:bg-amber-900 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200 hover:bg-amber-200 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">{hasEvidence(d) ? "Substituir arquivo" : "Anexar arquivo"}</button>
-                  <button type="button" disabled={!hasEvidence(d) || mutate.isPending} title={hasEvidence(d) ? undefined : "Anexe o arquivo antes de validar"} onClick={() => setStatus(d.id, "validado")} className="rounded bg-green-100 dark:bg-green-900 px-2 py-0.5 text-[11px] font-medium text-green-800 dark:text-green-200 hover:bg-green-200 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">Validar</button>
-                  <button type="button" onClick={() => setStatus(d.id, "pendente")} className="rounded bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted">Pendenciar</button>
+                  <button type="button" disabled={attach.isPending} onClick={() => fileRefs.current[d.id]?.click()} className="rounded bg-amber-100 dark:bg-amber-900 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200 hover:bg-amber-200 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">{hasEvidence(d) ? "Substituir arquivo" : "Anexar arquivo"}</button>
+                  <button type="button" disabled={!hasEvidence(d) || mutate.isPending} title={hasEvidence(d) ? undefined : "Anexe o arquivo antes de validar"} onClick={() => setStatus(d.id, "validado")} className="rounded bg-green-100 dark:bg-green-900 px-2 py-0.5 text-xs font-medium text-green-800 dark:text-green-200 hover:bg-green-200 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">Validar</button>
+                  <button type="button" onClick={() => setStatus(d.id, "pendente")} className="rounded bg-muted px-2 py-0.5 text-xs font-medium text-foreground hover:bg-muted">Pendenciar</button>
                 </div>}
               </div>
             </li>

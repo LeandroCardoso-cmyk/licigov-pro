@@ -25,7 +25,7 @@ export default function DirectContractDetails() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-600">Carregando...</p>
+        <p className="text-muted-foreground">Carregando...</p>
       </div>
     );
   }
@@ -34,8 +34,8 @@ export default function DirectContractDetails() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <AlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <p className="text-gray-600 mb-4">Contratação não encontrada</p>
+          <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          <p className="text-muted-foreground mb-4">Contratação não encontrada</p>
           <Button onClick={() => setLocation("/contratacao-direta")}>Voltar para Lista</Button>
         </div>
       </div>
@@ -60,7 +60,7 @@ export default function DirectContractDetails() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800 p-6">
+    <div className="page-canvas min-h-screen p-6">
       <div className="max-w-7xl mx-auto">
         <DirectContractHeader
           contract={contract}

@@ -1,6 +1,6 @@
 import type React from "react";
 import { DURATION_UNITS, DURATION_UNIT_LABEL, type FormValue, type PrepField, type TableRowForm } from "@/lib/editalPreparation";
-const INPUT = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:border-blue-500 focus:outline-none";
+const INPUT = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
 const HTML_TYPE: Record<string, string> = { date: "date", datetime: "datetime-local", time: "time", url: "url" };
 
@@ -94,7 +94,7 @@ export default function PrepFieldControl({ field, value, error, disabled, onChan
       <label htmlFor={id} className="block text-sm font-medium text-foreground">
         {field.description || field.name}
         {field.required && !field.conditional && <span className="ml-1 text-destructive" aria-label="obrigatório">*</span>}
-        {field.conditional && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-normal text-amber-700 dark:text-amber-300">condicional</span>}
+        {field.conditional && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-2xs font-normal text-amber-700 dark:text-amber-300">condicional</span>}
       </label>
       {field.question && <p id={`${id}-q`} className="text-xs text-muted-foreground" data-question="true">{field.question}</p>}
       {control}

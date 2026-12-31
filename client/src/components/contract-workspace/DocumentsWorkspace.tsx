@@ -62,7 +62,7 @@ export default function DocumentsWorkspace({ contractId, documents = [], extinct
     <div className="flex flex-wrap gap-2">
       {list.map((k) => (
         <button key={k} type="button" onClick={() => generate.mutate({ contractId, kind: k })} disabled={generate.isPending}
-          className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:border-indigo-300 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+          className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:border-primary/40 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           Gerar {DOC_KIND_LABELS[k]}
         </button>
       ))}
@@ -76,7 +76,7 @@ export default function DocumentsWorkspace({ contractId, documents = [], extinct
       {kinds.some((k) => !byModel(k)) && generateButtons(kinds.filter((k) => !byModel(k)))}
 
       {extinctionEligibility && !extinctionEligibility.eligible && extinctionEligibility.reason && (
-        <p className="text-[11px] text-muted-foreground" data-testid="extinction-term-unavailable">Termo de extinção indisponível: {extinctionEligibility.reason}</p>
+        <p className="text-2xs text-muted-foreground" data-testid="extinction-term-unavailable">Termo de extinção indisponível: {extinctionEligibility.reason}</p>
       )}
       {/* HOM-MODEL-JOURNEY-01 — minuta pelo modelo da natureza declarada no processo de origem (quando aplicável); a geração acima continua. */}
       <BoundTemplateDraftSection kind="contrato" contractId={contractId} reference={contractNumber ?? ""} onModelBound={onContractModel} />
@@ -96,7 +96,7 @@ export default function DocumentsWorkspace({ contractId, documents = [], extinct
           {generateButtons(kinds.filter(byModel))}
         </Disclosure>
       )}
-      <p className="text-[11px] text-muted-foreground">Termos de aditivo e de apostilamento são gerados a partir do instrumento registrado (seções Aditivos e Apostilamentos).</p>
+      <p className="text-2xs text-muted-foreground">Termos de aditivo e de apostilamento são gerados a partir do instrumento registrado (seções Aditivos e Apostilamentos).</p>
       {generate.isError && <p className="text-xs text-red-600 dark:text-red-400">{generate.error.message}</p>}
       {(rec || generate.isPending) && <CopilotPanel recommendation={rec} busy={generate.isPending} />}
 
@@ -106,10 +106,10 @@ export default function DocumentsWorkspace({ contractId, documents = [], extinct
             <li key={d.id} className="py-2 text-sm">
               <div className="flex items-center justify-between">
                 <div><p className="font-medium text-foreground">{d.title}</p><p className="text-xs text-muted-foreground">{DOC_KIND_LABELS[d.kind] ?? d.kind}</p></div>
-                <span className="text-[11px] text-muted-foreground">{formatDate(d.createdAt)}</span>
+                <span className="text-2xs text-muted-foreground">{formatDate(d.createdAt)}</span>
               </div>
               {d.metadata && (
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-2xs text-muted-foreground">
                   Auditável · template {d.metadata.template} v{d.metadata.templateVersion} · {analysisStateText(d.metadata.analysisState)} · {d.metadata.provenance}
                 </p>
               )}

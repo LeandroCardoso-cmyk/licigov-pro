@@ -24,7 +24,7 @@ export default function OperationalInbox({ onOpenReference }: OperationalInboxPr
         <li key={o.id}>
           <button type="button" onClick={() => onOpenReference?.("legal_opinion", o.id)} className="flex w-full items-center justify-between px-2 py-1.5 text-left hover:bg-muted">
             <span className="line-clamp-1 text-sm text-foreground">{o.requestType}</span>
-            <span className="text-[11px] text-muted-foreground">{operationalStageLabel("parecer", o.currentStage)}</span>
+            <span className="text-2xs text-muted-foreground">{operationalStageLabel("parecer", o.currentStage)}</span>
           </button>
         </li>
       )),
@@ -35,7 +35,7 @@ export default function OperationalInbox({ onOpenReference }: OperationalInboxPr
         <li key={r.id}>
           <button type="button" onClick={() => onOpenReference?.("institutional_request", r.id)} className="flex w-full items-center justify-between px-2 py-1.5 text-left hover:bg-muted">
             <span className="line-clamp-1 text-sm text-foreground">{r.title}</span>
-            <span className="text-[11px] text-muted-foreground">{r.priority}</span>
+            <span className="text-2xs text-muted-foreground">{r.priority}</span>
           </button>
         </li>
       )),
@@ -46,7 +46,7 @@ export default function OperationalInbox({ onOpenReference }: OperationalInboxPr
         <li key={r.id}>
           <button type="button" onClick={() => onOpenReference?.("operation_record", r.id)} className="flex w-full items-center justify-between px-2 py-1.5 text-left hover:bg-muted">
             <span className="line-clamp-1 text-sm text-foreground">{r.object || r.number || RECORD_TYPE_LABELS[r.recordType]}</span>
-            <span className="text-[11px] text-muted-foreground">{RECORD_TYPE_LABELS[r.recordType] ?? r.recordType}</span>
+            <span className="text-2xs text-muted-foreground">{RECORD_TYPE_LABELS[r.recordType] ?? r.recordType}</span>
           </button>
         </li>
       )),

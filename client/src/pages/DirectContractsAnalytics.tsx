@@ -22,14 +22,14 @@ export default function DirectContractsAnalytics() {
   const { data: topArticles, isLoading: loadingArticles } = trpc.directContracts.analytics.getTopArticles.useQuery();
 
   const monthlyData = charts?.monthly || [];
-  const monthlyGrouped: Record<string, any> = {};
+  const monthlyGrouped: Record<string, { month: string; dispensa: number; inexigibilidade: number }> = {};
   monthlyData.forEach((item) => {
     if (!monthlyGrouped[item.month]) monthlyGrouped[item.month] = { month: item.month, dispensa: 0, inexigibilidade: 0 };
     if (item.type === "dispensa") monthlyGrouped[item.month].dispensa = item.count;
     else monthlyGrouped[item.month].inexigibilidade = item.count;
   });
 
-  const monthlyChartData = Object.values(monthlyGrouped).map((item: any) => ({
+  const monthlyChartData = Object.values(monthlyGrouped).map((item) => ({
     ...item,
     monthLabel: format(new Date(item.month + "-01"), "MMM/yy", { locale: ptBR }),
   }));
@@ -49,7 +49,7 @@ export default function DirectContractsAnalytics() {
     return (
       <div className="container mx-auto py-8">
         <div className="flex items-center justify-center h-64">
-          <p className="text-gray-600">Carregando estatísticas...</p>
+          <p className="text-muted-foreground">Carregando estatísticas...</p>
         </div>
       </div>
     );
@@ -59,7 +59,7 @@ export default function DirectContractsAnalytics() {
     <div className="container mx-auto py-8 space-y-8">
       <div>
         <h1 className="text-3xl font-bold">Analytics - Contratações Diretas</h1>
-        <p className="text-gray-600 mt-2">Visão geral e estatísticas detalhadas das contratações diretas</p>
+        <p className="text-muted-foreground mt-2">Visão geral e estatísticas detalhadas das contratações diretas</p>
       </div>
 
       <MetricsGrid overview={overview} />

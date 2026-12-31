@@ -422,7 +422,7 @@ export default function EditalWorkspace({
   };
 
   return (
-    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <h1 className="text-xl font-semibold text-foreground">Edital</h1>
       <p className="text-sm text-muted-foreground">
         Elabore a minuta a partir do TR (oficial ou minuta) e do que o processo já tem. O que faltar sai marcado com
@@ -439,7 +439,7 @@ export default function EditalWorkspace({
             value={object}
             onChange={(e) => { setObjectEdited(true); setObject(e.target.value); }}
             placeholder="Registro de preços para materiais de expediente"
-            className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
+            className="rounded-lg border border-input px-3 py-2 focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
         </label>
 
@@ -449,7 +449,7 @@ export default function EditalWorkspace({
             <select
               value={modality ?? ""}
               onChange={(e) => setProposed((p) => ({ ...p, modality: (e.target.value || null) as Modality | null }))}
-              className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
+              className="rounded-lg border border-input px-3 py-2 focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
               <option value="" disabled>Selecione a modalidade</option>
               {(Object.keys(MODALITY_LABELS) as Modality[]).map((m) => (
@@ -465,7 +465,7 @@ export default function EditalWorkspace({
             <select
               value={form ?? ""}
               onChange={(e) => setProposed((p) => ({ ...p, form: (e.target.value || null) as Form | null }))}
-              className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
+              className="rounded-lg border border-input px-3 py-2 focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
               <option value="" disabled>Selecione a forma</option>
               {(Object.keys(FORM_LABELS) as Form[]).map((f) => (
@@ -488,7 +488,7 @@ export default function EditalWorkspace({
             <select
               value={platform ?? ""}
               onChange={(e) => setProposed((p) => ({ ...p, platform: (e.target.value || null) as Platform | null }))}
-              className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
+              className="rounded-lg border border-input px-3 py-2 focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
               <option value="" disabled>Selecione a plataforma</option>
               {(Object.keys(PLATFORM_LABELS) as Platform[]).map((p) => (
@@ -530,7 +530,7 @@ export default function EditalWorkspace({
               value={textValues.judgmentCriterion}
               onChange={(e) => setProposedText((t) => ({ ...t, judgmentCriterion: e.target.value }))}
               data-testid="judgment-criterion"
-              className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
+              className="rounded-lg border border-input px-3 py-2 focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
               <option value="">Selecione (definido pela Administração — art. 33)</option>
               {judgmentCriterionOptions(modality, textValues.judgmentCriterion).map((c) => <option key={c} value={c}>{c}</option>)}
@@ -543,7 +543,7 @@ export default function EditalWorkspace({
               </span>
             )}
             {!textValues.judgmentCriterion.trim() && (
-              <span className="mt-1 text-xs text-amber-600 dark:text-amber-400">Não definido — requer revisão ([REVISAR] na minuta).</span>
+              <span className="mt-1 text-xs text-amber-700 dark:text-amber-400">Não definido — requer revisão ([REVISAR] na minuta).</span>
             )}
           </label>
           <label className="flex flex-col text-sm">
@@ -554,7 +554,7 @@ export default function EditalWorkspace({
               value={textValues.executionRegime}
               onChange={(e) => setProposedText((t) => ({ ...t, executionRegime: e.target.value }))}
               placeholder="Obras/serviços: ex. empreitada por preço unitário (art. 46)"
-              className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
+              className="rounded-lg border border-input px-3 py-2 focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             />
             {/* PROMPT 11 / GOV-006 — regime de execução (art. 46) ≠ forma de adjudicação; em fornecimento de bens não se aplica. */}
             {assessExecutionRegimeValue(textValues.executionRegime).kind === "adjudication_value" ? (
@@ -598,7 +598,7 @@ export default function EditalWorkspace({
           </p>
         )}
         {!persisted && composed && !composed.scope && (
-          <p className="text-xs text-amber-600 dark:text-amber-400">
+          <p className="text-xs text-amber-700 dark:text-amber-400">
             {composed.scopeStatus === "AMBIGUOUS"
               ? "A revisão do modelo usada nesta minuta está vinculada a mais de um escopo: selecione modalidade, forma e plataforma — nenhuma é presumida."
               : "Não foi possível identificar o escopo usado nesta minuta: selecione modalidade, forma e plataforma — nenhuma é presumida."}
@@ -614,7 +614,7 @@ export default function EditalWorkspace({
           <p className="text-xs text-muted-foreground" data-testid="edital-process-modality">Modalidade informada na abertura do processo. Você pode alterá-la.</p>
         )}
         {!persisted && !composedParams && !paramsComplete && (
-          <p className="text-xs text-amber-600 dark:text-amber-400">
+          <p className="text-xs text-amber-700 dark:text-amber-400">
             Defina modalidade, forma{form === "eletronico" ? " e plataforma" : ""} para gerar — nenhum padrão é assumido.
           </p>
         )}
@@ -627,22 +627,22 @@ export default function EditalWorkspace({
             soleSelection={!!effectiveTrId && effectiveTrId === soleTrId && !selectedTrId}
           />
         )}
-        {!bridgeGate.allowed && bridgeGate.reason && resolution?.status === "BOUND" && !(coreComplete && trCandidates.length === 0 && bridgeGate.reason === TR_REQUIRED_MESSAGE) && <p className="text-xs text-amber-600 dark:text-amber-400">{bridgeGate.reason}</p>}
+        {!bridgeGate.allowed && bridgeGate.reason && resolution?.status === "BOUND" && !(coreComplete && trCandidates.length === 0 && bridgeGate.reason === TR_REQUIRED_MESSAGE) && <p className="text-xs text-amber-700 dark:text-amber-400">{bridgeGate.reason}</p>}
         {bound && selectedTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX) && !trPin && !(trDraft && trDraftSelectionId(trDraft) === selectedTrId) && (
           <p role="alert" data-testid="edital-tr-preliminary-selection-stale" className="text-xs text-destructive">
             A minuta do TR selecionada foi alterada depois da sua escolha. Selecione novamente a versão atual da minuta do TR (ou o TR oficial emitido) — nenhuma versão é escolhida automaticamente.
           </p>
         )}
         {bound && !selectedTrId && composed?.trPreliminaryPin && !composedDraftId && (
-          <p role="status" data-testid="edital-tr-preliminary-stale" className="text-xs text-amber-600 dark:text-amber-400">
+          <p role="status" data-testid="edital-tr-preliminary-stale" className="text-xs text-amber-700 dark:text-amber-400">
             Esta minuta foi composta sobre a minuta preliminar do TR (versão {composed.trPreliminaryPin.revision}), que foi alterada desde então. Selecione a versão atual da minuta do TR ou o TR oficial emitido e recomponha — nenhuma versão é escolhida automaticamente.
           </p>
         )}
         {bound && isPreliminaryTrPin(trPin) && trCandidates.some((c) => c.current) && (
-          <p role="status" className="text-xs text-amber-600 dark:text-amber-400">Há TR oficial emitido para este processo: para emitir o Edital, selecione-o e recomponha a minuta.</p>
+          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">Há TR oficial emitido para este processo: para emitir o Edital, selecione-o e recomponha a minuta.</p>
         )}
         {bound && !selectedTrId && composed?.trPin && !composedTrId && trCandidates.length > 0 && (
-          <p role="status" className="text-xs text-amber-600 dark:text-amber-400">
+          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
             Esta minuta foi composta sobre o TR oficial v{composed.trPin.version}, que não é mais a versão vigente. Selecione o TR oficial exato para a nova composição — nenhuma versão é escolhida automaticamente.
           </p>
         )}
@@ -661,7 +661,7 @@ export default function EditalWorkspace({
         />}
         {assisted.notice && <p role={assisted.notice.kind === "error" ? "alert" : "status"} data-testid="edital-assisted-notice" className={`text-xs ${assisted.notice.kind === "error" ? "text-destructive" : "text-green-700 dark:text-green-300"}`}>{assisted.notice.text}</p>}
         {!processId && (
-          <p className="text-xs text-amber-600 dark:text-amber-400">
+          <p className="text-xs text-amber-700 dark:text-amber-400">
             Selecione um processo para gerar o edital.
           </p>
         )}

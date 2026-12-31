@@ -38,24 +38,24 @@ export function RankingTables({ topSuppliers, topArticles, loadingSuppliers, loa
         </CardHeader>
         <CardContent>
           {loadingSuppliers ? (
-            <p className="text-center text-gray-600">Carregando...</p>
+            <p className="text-center text-muted-foreground">Carregando...</p>
           ) : topSuppliers && topSuppliers.length > 0 ? (
             <div className="space-y-4">
               {topSuppliers.map((supplier, index) => (
                 <div key={index} className="flex items-center justify-between">
                   <div className="flex-1">
                     <p className="font-medium">{supplier.supplierName}</p>
-                    <p className="text-sm text-gray-600">{supplier.supplierCNPJ || "CNPJ não informado"}</p>
+                    <p className="text-sm text-muted-foreground">{supplier.supplierCNPJ || "CNPJ não informado"}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-semibold">{formatBRL(supplier.totalValue)}</p>
-                    <p className="text-sm text-gray-600">{supplier.count} contratações</p>
+                    <p className="text-sm text-muted-foreground">{supplier.count} contratações</p>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-center text-gray-600">Nenhum fornecedor encontrado</p>
+            <p className="text-center text-muted-foreground">Nenhum fornecedor encontrado</p>
           )}
         </CardContent>
       </Card>
@@ -70,24 +70,24 @@ export function RankingTables({ topSuppliers, topArticles, loadingSuppliers, loa
         </CardHeader>
         <CardContent>
           {loadingArticles ? (
-            <p className="text-center text-gray-600">Carregando...</p>
+            <p className="text-center text-muted-foreground">Carregando...</p>
           ) : topArticles && topArticles.length > 0 ? (
             <div className="space-y-4">
               {topArticles.map((article, index) => (
                 <div key={index} className="flex items-start justify-between">
                   <div className="flex-1">
                     <p className="font-medium">{article.articleNumber}</p>
-                    <p className="text-sm text-gray-600 line-clamp-2">{article.articleDescription}</p>
+                    <p className="text-sm text-muted-foreground line-clamp-2">{article.articleDescription}</p>
                   </div>
                   <div className="text-right ml-4">
                     <p className="font-semibold">{article.count}</p>
-                    <p className="text-sm text-gray-600">usos</p>
+                    <p className="text-sm text-muted-foreground">usos</p>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-center text-gray-600">Nenhum artigo encontrado</p>
+            <p className="text-center text-muted-foreground">Nenhum artigo encontrado</p>
           )}
         </CardContent>
       </Card>

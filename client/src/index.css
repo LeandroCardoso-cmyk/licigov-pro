@@ -2,7 +2,41 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Escala tipográfica institucional. Contrato em docs/architecture/VISUAL_SYSTEM.md.
+ * Nenhum texto do produto fica abaixo de 13px a 100% de zoom: `2xs` é o piso (chips e metadados), `xs` é texto auxiliar,
+ * `sm` é o corpo das telas e `base` é a leitura de documentos. Em monitores largos a raiz cresce (ver `html` abaixo).
+ */
+@theme {
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --text-2xs: 0.8125rem;
+  --text-2xs--line-height: 1.125rem;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4375rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.625rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.875rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2.125rem;
+
+  /* Elevação discreta, com a mesma tonalidade fria da marca. */
+  --shadow-xs: 0 1px 2px 0 oklch(0.3 0.05 245 / 0.05);
+  --shadow-sm: 0 1px 2px 0 oklch(0.3 0.05 245 / 0.05), 0 2px 6px -2px oklch(0.3 0.05 245 / 0.06);
+  --shadow-md: 0 2px 4px -1px oklch(0.3 0.05 245 / 0.06), 0 8px 20px -6px oklch(0.3 0.05 245 / 0.12);
+  --shadow-lg: 0 4px 8px -2px oklch(0.3 0.05 245 / 0.07), 0 18px 40px -12px oklch(0.3 0.05 245 / 0.2);
+}
+
 @theme inline {
+  /* Âmbar de aviso escurecido: garante 4,5:1 também sobre os fundos amber-500/10 e /15. */
+  --color-amber-700: oklch(0.495 0.14 48);
+  --color-canvas: var(--canvas);
+  --color-brand: var(--brand);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -54,78 +88,84 @@
   --chart-5: oklch(0.25 0.15 240);
   --radius: 0.65rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.235 0.015 65);
+  /* Fundo da área de trabalho: um tom abaixo dos cartões, para dar hierarquia sem sombra pesada. */
+  --canvas: oklch(0.978 0.005 245);
+  /* Ciano da marca (degradês de identidade). `accent` é só realce suave de foco/hover. */
+  --brand: oklch(0.52 0.12 215);
+  --foreground: oklch(0.24 0.025 250);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.235 0.015 65);
+  --card-foreground: oklch(0.24 0.025 250);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.235 0.015 65);
-  --secondary: oklch(0.98 0.001 286.375);
-  --secondary-foreground: oklch(0.4 0.015 65);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.65 0.15 200);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --popover-foreground: oklch(0.24 0.025 250);
+  --secondary: oklch(0.955 0.008 245);
+  --secondary-foreground: oklch(0.33 0.04 250);
+  --muted: oklch(0.963 0.006 245);
+  --muted-foreground: oklch(0.475 0.025 250);
+  --accent: oklch(0.945 0.018 240);
+  --accent-foreground: oklch(0.29 0.06 248);
+  --destructive: oklch(0.54 0.21 27);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.55 0.15 200);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.235 0.015 65);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.55 0.15 200);
+  --border: oklch(0.905 0.01 245);
+  --input: oklch(0.66 0.025 248);
+  --ring: oklch(0.52 0.14 235);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.33 0.03 250);
+  --sidebar-accent: oklch(0.945 0.018 240);
+  --sidebar-accent-foreground: oklch(0.29 0.06 248);
+  --sidebar-border: oklch(0.905 0.01 245);
+  --sidebar-ring: oklch(0.52 0.14 235);
 }
 
 .dark {
   /* 
    * Paleta Dark Mode Híbrida Personalizada
    * Baseada em GitHub Primer + Material Design
-   * Background: #0f1419 (entre GitHub #0d1117 e Material #121212)
+   * Fundo grafite azulado; cartões um degrau acima
    * Sistema de elevação com overlays semi-transparentes
    * Cores desaturadas para melhor legibilidade
    * Contraste mínimo 4.5:1 para texto
    */
   
-  /* Background Principal - #0f1419 (cinza escuro, não preto puro) */
-  --background: oklch(0.12 0.01 240);
+  /* Background Principal - grafite azulado, não preto puro */
+  --background: oklch(0.175 0.014 245);
+  --canvas: oklch(0.175 0.014 245);
+  --brand: oklch(0.8 0.1 205);
   --foreground: oklch(0.92 0.01 240); /* #e6edf3 - texto principal */
   
   /* Cards/Modais - superfícies elevadas (levemente destacadas do fundo p/ hierarquia) */
-  --card: oklch(0.165 0.013 240);
+  --card: oklch(0.215 0.016 245);
   --card-foreground: oklch(0.92 0.01 240);
 
   /* Popovers/dropdowns - elevação um pouco maior que cards */
-  --popover: oklch(0.185 0.014 240);
+  --popover: oklch(0.235 0.017 245);
   --popover-foreground: oklch(0.92 0.01 240);
 
   /* Hover States - interações */
-  --secondary: oklch(0.205 0.015 240);
+  --secondary: oklch(0.255 0.018 245);
   --secondary-foreground: oklch(0.92 0.01 240);
 
   /* Muted - fundos sutis */
-  --muted: oklch(0.205 0.015 240);
-  --muted-foreground: oklch(0.65 0.012 240); /* texto secundário — legibilidade elevada */
+  --muted: oklch(0.255 0.018 245);
+  --muted-foreground: oklch(0.765 0.018 240); /* texto secundário — legibilidade elevada */
   
   /* Accent - Azul desaturado #60a5fa (matching landing page) */
-  --accent: oklch(0.68 0.14 240);
-  --accent-foreground: oklch(0.98 0 0);
+  --accent: oklch(0.295 0.035 243);
+  --accent-foreground: oklch(0.95 0.01 240);
   
   /* Primary - Azul principal desaturado */
-  --primary: oklch(0.68 0.14 240); /* #60a5fa */
-  --primary-foreground: oklch(0.98 0 0);
+  --primary: oklch(0.74 0.12 238); /* #60a5fa */
+  --primary-foreground: oklch(0.17 0.03 245);
   
   /* Destructive - Vermelho desaturado #f85149 */
-  --destructive: oklch(0.65 0.20 25);
-  --destructive-foreground: oklch(0.98 0 0);
+  --destructive: oklch(0.69 0.18 25);
+  --destructive-foreground: oklch(0.17 0.03 25);
   
   /* Borders - divisórios sutis, porém perceptíveis */
-  --border: oklch(0.26 0.017 240);
-  --input: oklch(0.26 0.017 240);
+  --border: oklch(0.34 0.02 243);
+  --input: oklch(0.56 0.025 242);
   
   /* Ring - azul accent para focus */
-  --ring: oklch(0.68 0.14 240);
+  --ring: oklch(0.74 0.12 238);
   
   /* Charts - escala de azuis desaturados */
   --chart-1: oklch(0.68 0.14 240);
@@ -135,22 +175,46 @@
   --chart-5: oklch(0.36 0.14 200);
   
   /* Sidebar - mesma paleta institucional */
-  --sidebar: oklch(0.165 0.013 240);
+  --sidebar: oklch(0.2 0.015 245);
   --sidebar-foreground: oklch(0.92 0.01 240);
-  --sidebar-primary: oklch(0.68 0.14 240);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.205 0.015 240);
+  --sidebar-primary: oklch(0.74 0.12 238);
+  --sidebar-primary-foreground: oklch(0.17 0.03 245);
+  --sidebar-accent: oklch(0.275 0.035 243);
   --sidebar-accent-foreground: oklch(0.92 0.01 240);
-  --sidebar-border: oklch(0.26 0.017 240);
-  --sidebar-ring: oklch(0.68 0.14 240);
+  --sidebar-border: oklch(0.3 0.02 240);
+  --sidebar-ring: oklch(0.74 0.12 238);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  /*
+   * Escala por tela, só em mídia de tela (impressão não muda). Percentual preserva o tamanho de fonte escolhido no navegador
+   * e, com zoom, a janela CSS encolhe e volta sozinha à escala normal.
+   */
+  @media screen and (min-width: 1536px) {
+    html {
+      font-size: 106.25%;
+    }
+  }
+  @media screen and (min-width: 2200px) {
+    html {
+      font-size: 112.5%;
+    }
+  }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
@@ -187,6 +251,18 @@
 }
 .dark {
   color-scheme: dark;
+}
+
+/* Quem pede menos movimento no sistema não recebe animação decorativa; indicadores de carregamento continuam. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin):not(.animate-pulse),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer components {
@@ -227,7 +303,7 @@
     .container {
       padding-left: 2rem; /* 32px - desktop padding */
       padding-right: 2rem;
-      max-width: 1280px; /* Standard content width */
+      max-width: 92rem; /* largura útil: aproveita o monitor largo sem esticar as linhas de texto */
     }
   }
 }
@@ -304,3 +380,11 @@
   }
 }
 
+
+/* Fundo de página: dentro do shell institucional cancela o respiro (`--shell-gap`) para o cabeçalho encostar nas bordas. */
+@layer components {
+  .page-canvas {
+    background-color: var(--canvas);
+    margin: calc(var(--shell-gap, 0px) * -1);
+  }
+}

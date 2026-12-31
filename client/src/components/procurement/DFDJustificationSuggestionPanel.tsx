@@ -57,7 +57,7 @@ export function DFDJustificationSuggestionView({
             value={text}
             onChange={(e) => onTextChange(e.target.value)}
             rows={9}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>
@@ -79,7 +79,7 @@ export function DFDJustificationSuggestionView({
           <ul className="list-disc pl-4">{suggestion.explanation.warnings!.map((w, i) => <li key={i}>{w}</li>)}</ul>
         </div>
       )}
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         Gerado por {suggestion.explanation.provider ?? "IA"}{suggestion.explanation.model ? ` (${suggestion.explanation.model})` : ""} · prompt {suggestion.explanation.promptVersion} · execução {suggestion.explanation.executionId.slice(0, 12)}
         {suggestion.explanation.discardedSegments ? ` · ${suggestion.explanation.discardedSegments} trecho(s) não documental(is) descartado(s) pela validação` : ""}
       </p>

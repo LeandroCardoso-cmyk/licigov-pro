@@ -62,7 +62,7 @@ export default function ItemSpecificationBlock({ itemId, processId, canOperate, 
           {a.presentAttributes && a.presentAttributes.length > 0 && (
             <p className="mt-1 text-xs text-foreground" data-testid="spec-present-attributes"><span className="font-medium">Já informado na descrição:</span> {a.presentAttributes.join("; ")}.</p>
           )}
-          <p className="mt-1 text-[11px] text-muted-foreground">Análise técnica automática (não depende de preços). São recomendações: nada é alterado sem sua decisão.</p>
+          <p className="mt-1 text-2xs text-muted-foreground">Análise técnica automática (não depende de preços). São recomendações: nada é alterado sem sua decisão.</p>
           {a.findings.length > 0 && (
             <ul className="mt-2 space-y-1">
               {a.findings.map((f, i) => (
@@ -97,12 +97,12 @@ export default function ItemSpecificationBlock({ itemId, processId, canOperate, 
           {proposal && (
             <div className="mt-3 space-y-2" data-testid="description-comparison">
               <div>
-                <p className="text-[11px] font-semibold uppercase text-muted-foreground">Descrição atual</p>
+                <p className="text-2xs font-semibold uppercase text-muted-foreground">Descrição atual</p>
                 <p className="rounded bg-muted p-2 text-xs text-foreground">{proposal.original}</p>
               </div>
               <div>
-                <label htmlFor={`proposal-${itemId}`} className="text-[11px] font-semibold uppercase text-muted-foreground">Proposta (editável — revise antes de aplicar)</label>
-                <textarea id={`proposal-${itemId}`} value={draft} onChange={(e) => setDraft(e.target.value)} rows={5} className="w-full rounded border border-border px-2 py-1 text-xs" />
+                <label htmlFor={`proposal-${itemId}`} className="text-xs font-semibold uppercase text-muted-foreground">Proposta (editável — revise antes de aplicar)</label>
+                <textarea id={`proposal-${itemId}`} value={draft} onChange={(e) => setDraft(e.target.value)} rows={5} className="w-full rounded border border-input px-2 py-1.5 text-sm" />
               </div>
               {proposal.pending.length > 0 && (
                 <div className="text-xs" data-testid="description-pending">
@@ -117,7 +117,7 @@ export default function ItemSpecificationBlock({ itemId, processId, canOperate, 
                   {proposal.alerts.map((al) => <li key={al}>{al}</li>)}
                 </ul>
               )}
-              <p className="text-[11px] text-muted-foreground">Proposta gerada por IA. Revisão humana obrigatória: confira cada característica com a área demandante.</p>
+              <p className="text-2xs text-muted-foreground">Proposta gerada por IA. Revisão humana obrigatória: confira cada característica com a área demandante.</p>
               {gate.reason && <p className="text-xs text-amber-700 dark:text-amber-300">{gate.reason}</p>}
               <button
                 type="button"

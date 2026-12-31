@@ -45,7 +45,7 @@ export default function OpinionHistory({ history = [], versions = [] }: OpinionH
                   <p className="text-sm text-foreground">{h.summary}</p>
                   <p className="text-xs text-muted-foreground">{h.eventType} · por {h.actor}</p>
                 </div>
-                <span className="shrink-0 text-[11px] text-muted-foreground">{formatDateTime(h.createdAt)}</span>
+                <span className="shrink-0 text-2xs text-muted-foreground">{formatDateTime(h.createdAt)}</span>
               </li>
             ))}
           </ul>
@@ -61,7 +61,7 @@ export default function OpinionHistory({ history = [], versions = [] }: OpinionH
             {[...versions].sort((a, b) => a.version - b.version).map((v) => (
               <li key={v.id} className="flex items-center justify-between rounded-md bg-muted px-3 py-1.5 text-xs">
                 <span className="font-medium text-foreground">v{v.version}</span>
-                <span className="font-mono text-[10px] text-muted-foreground">{v.contentHash.slice(0, 12)}…</span>
+                <span className="font-mono text-2xs text-muted-foreground">{v.contentHash.slice(0, 12)}…</span>
                 <span className="text-muted-foreground">{formatDateTime(v.createdAt)}</span>
               </li>
             ))}

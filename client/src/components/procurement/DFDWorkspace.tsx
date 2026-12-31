@@ -187,7 +187,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
   const state = doc ? (STATUS_LABELS[doc.status] ?? doc.status) : "Inexistente";
 
   return (
-    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground">
@@ -295,7 +295,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           })()}
 
           {!processId && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">
+            <p className="text-xs text-amber-700 dark:text-amber-400">
               Selecione um processo para criar o DFD ou registrar a origem de um DFD existente.
             </p>
           )}
@@ -321,7 +321,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             )}
           </div>
           {(mode === "view" || !canAuthor) && (
-            <div data-testid="dfd-reading" className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-background p-4">
+            <div data-testid="dfd-reading" className="max-h-[75vh] overflow-auto rounded-xl border border-border bg-card p-5 shadow-xs sm:p-8">
               <DocumentMarkdownView content={dfdReadingText(draft)} ariaLabel="Minuta do DFD" />
             </div>
           )}
@@ -332,7 +332,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             onChange={(e) => setDraft(e.target.value)}
             readOnly={!canAuthor}
             rows={18}
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full rounded-lg border border-input bg-card px-4 py-3 font-mono text-sm leading-7 text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           {canAuthor && assistFields.length > 0 && (
             <DFDFieldSources fields={assistFields} dirty={dirty} busyKey={reconcilingKey} onAction={onFieldAction} />
@@ -378,7 +378,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
               </button>
             )}
             {saveDFD.isSuccess && !saveConflict && (
-              <span className="text-sm text-green-600 dark:text-green-400">Rascunho salvo.</span>
+              <span className="text-sm text-green-700 dark:text-green-400">Rascunho salvo.</span>
             )}
             {saveDFD.isError && saveDFD.error?.data?.code !== "CONFLICT" && (
               <span className="text-sm text-destructive">

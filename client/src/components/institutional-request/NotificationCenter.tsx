@@ -100,11 +100,11 @@ export default function NotificationCenter({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="mb-0.5 flex items-center gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${channel.className}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${channel.className}`}>
                       {channel.label}
                       {!channel.implemented ? " (placeholder)" : ""}
                     </span>
-                    <span className="ml-auto text-[11px] text-gray-400">{formatDateTime(n.createdAt)}</span>
+                    <span className="ml-auto text-2xs text-gray-400">{formatDateTime(n.createdAt)}</span>
                   </div>
                   <button
                     type="button"
@@ -118,7 +118,7 @@ export default function NotificationCenter({
                     <button
                       type="button"
                       onClick={() => onMarkRead(n.id)}
-                      className="mt-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-800"
+                      className="mt-1 text-2xs font-medium text-indigo-600 hover:text-indigo-800"
                     >
                       Marcar como lida
                     </button>

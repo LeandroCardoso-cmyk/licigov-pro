@@ -120,7 +120,7 @@ export function PresentialPackageModal({
 
               <div className="space-y-3">
                 <div className="flex items-start gap-3">
-                  <CheckCircle className="w-5 h-5 text-green-600 mt-0.5" />
+                  <CheckCircle className="w-5 h-5 text-green-700 dark:text-green-400 mt-0.5" />
                   <div>
                     <p className="font-medium">📁 Pasta "documentos/"</p>
                     <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -130,7 +130,7 @@ export function PresentialPackageModal({
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <CheckCircle className="w-5 h-5 text-amber-600 mt-0.5" />
+                  <CheckCircle className="w-5 h-5 text-amber-700 dark:text-amber-400 mt-0.5" />
                   <div>
                     <p className="font-medium">📁 Pasta "rascunhos_NAO_OFICIAIS/"</p>
                     <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -140,7 +140,7 @@ export function PresentialPackageModal({
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <CheckCircle className="w-5 h-5 text-green-600 mt-0.5" />
+                  <CheckCircle className="w-5 h-5 text-green-700 dark:text-green-400 mt-0.5" />
                   <div>
                     <p className="font-medium">📊 PLANILHA_COTACOES.xlsx</p>
                     <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -150,7 +150,7 @@ export function PresentialPackageModal({
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <CheckCircle className="w-5 h-5 text-green-600 mt-0.5" />
+                  <CheckCircle className="w-5 h-5 text-green-700 dark:text-green-400 mt-0.5" />
                   <div>
                     <p className="font-medium">📄 LEIA-ME.txt</p>
                     <p className="text-sm text-gray-600 dark:text-gray-400">

@@ -74,7 +74,7 @@ export default function AssignmentPanel({ assignment = MOCK_ASSIGNMENT }: Assign
         ))}
       </dl>
 
-      <p className="mt-3 text-[11px] text-gray-400">
+      <p className="mt-3 text-2xs text-gray-400">
         A distribuição ocorre dentro do domínio de destino, após o encaminhamento institucional.
       </p>
     </div>

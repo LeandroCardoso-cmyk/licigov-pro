@@ -102,7 +102,7 @@ export default function ControlCenterCompanyDocuments() {
                     {d.fileName} · {formatBytes(d.fileSize)} · enviado em {formatInstant(d.createdAt)}
                     {d.validUntil ? ` · válido até ${formatCalendarDate(d.validUntil)}` : ""}
                   </p>
-                  {d.fileSha256 && <p className="truncate font-mono text-[10px] text-muted-foreground" title={d.fileSha256}>SHA-256 {d.fileSha256}</p>}
+                  {d.fileSha256 && <p className="truncate font-mono text-2xs text-muted-foreground" title={d.fileSha256}>SHA-256 {d.fileSha256}</p>}
                   {d.archiveReason && <p className="text-xs text-muted-foreground">Arquivado: {d.archiveReason}</p>}
                   <div className="mt-1 flex flex-wrap gap-1">
                     <DownloadButton disabled={!d.governed} onRequest={() => download.mutateAsync({ id: d.id })} label={d.governed ? "Baixar" : "Download indisponível (legado)"} />

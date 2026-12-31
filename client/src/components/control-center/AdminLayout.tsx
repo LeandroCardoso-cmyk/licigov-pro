@@ -84,8 +84,8 @@ export function AdminLayout({ children, workspaceSwitch = true }: { children: Re
             // ADMIN-UX-03 — tela com edição pendente (ex.: Dados da empresa) confirma antes de trocar de rota pelo menu.
             onClick={(e) => { if (!confirmPendingLeave()) e.preventDefault(); }}
             className={cn(
-              "flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-              active ? "bg-emerald-500/15 text-emerald-300" : "text-slate-300 hover:bg-slate-800 hover:text-slate-50",
+              "flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
+              active ? "bg-emerald-500/15 font-semibold text-emerald-300" : "text-slate-300 hover:bg-slate-800 hover:text-slate-50",
             )}
           >
             <item.icon className="h-4 w-4" />
@@ -97,7 +97,7 @@ export function AdminLayout({ children, workspaceSwitch = true }: { children: Re
   );
 
   return (
-    <div className="min-h-screen bg-background md:flex" data-shell="control-center">
+    <div className="min-h-screen bg-canvas md:flex" data-shell="control-center">
       <aside className="border-b border-slate-800 bg-slate-950 text-slate-100 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
         <div className="flex items-center gap-3 px-4 py-4">
           <img src={APP_LOGO} alt="" className="h-8 w-8 rounded-md bg-slate-100/10 object-contain p-0.5" />
@@ -126,9 +126,9 @@ export function AdminLayout({ children, workspaceSwitch = true }: { children: Re
         </div>
       </aside>
       <main className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-2 md:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2 md:hidden">
           <div className="min-w-0 text-xs text-muted-foreground">{user?.name}</div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {authorityBadge}
             {workspaceSwitch && <ControlCenterWorkspaceSwitch className="w-44" />}
             <ControlCenterThemeToggle variant="compact" />

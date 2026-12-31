@@ -78,7 +78,7 @@ export default function AdminOrganizacoes() {
 
   if (user && user.role !== "admin") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle>Acesso restrito</CardTitle>
@@ -120,7 +120,7 @@ export default function AdminOrganizacoes() {
   };
 
   return (
-    <div className="bg-background">
+    <div className="page-canvas min-h-full">
       <PageHeader
         icon={Building2}
         breadcrumbs={[{ label: "Organizações" }]}

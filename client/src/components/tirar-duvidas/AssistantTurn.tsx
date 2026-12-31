@@ -20,7 +20,7 @@ const summaryClass = "cursor-pointer rounded text-sm font-medium text-muted-fore
 export function QuestionBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-primary/10 px-4 py-2.5 text-[15px] text-foreground">{text}</p>
+      <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-primary/10 px-4 py-2.5 text-base text-foreground">{text}</p>
     </div>
   );
 }
@@ -31,7 +31,7 @@ export function AssistantTurn({ turn, onRetry }: { turn: Turn; onRetry?: () => v
   if (turn.state === "processing") return <Thinking />;
   if (turn.state === "failed") {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 text-[15px] text-foreground">
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-base text-foreground">
         <p>{turn.answer}</p>
         {onRetry && <Button size="sm" variant="outline" onClick={onRetry}><RotateCcw /> Tentar de novo</Button>}
       </div>
@@ -46,7 +46,7 @@ export function AssistantTurn({ turn, onRetry }: { turn: Turn; onRetry?: () => v
 
   return (
     <article className="space-y-3">
-      <div className="prose prose-sm max-w-none break-words text-[15px] leading-relaxed text-foreground prose-headings:text-foreground prose-strong:text-foreground prose-a:text-primary">
+      <div className="prose prose-sm max-w-none break-words text-base leading-relaxed text-foreground prose-headings:text-foreground prose-strong:text-foreground prose-a:text-primary">
         <Streamdown>{turn.answer}</Streamdown>
       </div>
 
@@ -103,5 +103,5 @@ export function AssistantTurn({ turn, onRetry }: { turn: Turn; onRetry?: () => v
 }
 
 export function Thinking() {
-  return <p role="status" className="animate-pulse text-[15px] text-muted-foreground motion-reduce:animate-none">Consultando as fontes…</p>;
+  return <p role="status" className="animate-pulse text-base text-muted-foreground motion-reduce:animate-none">Consultando as fontes…</p>;
 }

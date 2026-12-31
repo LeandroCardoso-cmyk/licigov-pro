@@ -48,7 +48,7 @@ export default function RegisteredFactsPanel({ target, view, onRecorded, disable
   return (
     <fieldset className="space-y-2 rounded-md border border-indigo-300 p-2 dark:border-indigo-800" data-testid="registered-facts-panel">
       <legend className="px-1 text-xs font-semibold text-foreground">Dados já registrados no sistema</legend>
-      {view.suggestions.length > 0 && <p className="text-[11px] text-muted-foreground">A minuta pede estes dados, e eles já constam do sistema ou resultam de valores registrados. Confira e registre de uma vez, sem digitar de novo.</p>}
+      {view.suggestions.length > 0 && <p className="text-2xs text-muted-foreground">A minuta pede estes dados, e eles já constam do sistema ou resultam de valores registrados. Confira e registre de uma vez, sem digitar de novo.</p>}
       <ul className="space-y-1">
         {view.suggestions.map((s) => (
           <li key={s.path} className="text-xs text-foreground" data-testid={`registered-fact-${s.path}`} data-status={s.status}>
@@ -56,18 +56,18 @@ export default function RegisteredFactsPanel({ target, view, onRecorded, disable
               <input type="checkbox" className="mt-0.5" checked={isChecked(s, chosen)} disabled={!canRecord || busy || s.incomplete} onChange={(e) => { key.current = null; setChosen((c) => ({ ...c, [s.path]: e.target.checked })); }} />
               <span className="min-w-0">
                 <span className="font-medium">{s.label}:</span> <span className="whitespace-pre-wrap break-words">{s.display}</span>
-                <span className="block text-[11px] text-muted-foreground">{s.nature === "CALCULADO" ? "Calculado" : "Origem"}: {s.origin}{s.note ? `. ${s.note}` : ""}</span>
-                {s.status === "DIVERGENTE" && <span className="block text-[11px] text-amber-700 dark:text-amber-300">Diverge do que a minuta usa hoje: “{s.registeredDisplay}”. Marque só se quiser trocar.</span>}
+                <span className="block text-2xs text-muted-foreground">{s.nature === "CALCULADO" ? "Calculado" : "Origem"}: {s.origin}{s.note ? `. ${s.note}` : ""}</span>
+                {s.status === "DIVERGENTE" && <span className="block text-2xs text-amber-700 dark:text-amber-300">Diverge do que a minuta usa hoje: “{s.registeredDisplay}”. Marque só se quiser trocar.</span>}
               </span>
             </label>
           </li>
         ))}
       </ul>
       {view.suggestions.length > 0 && (canRecord ? (
-        <button type="button" disabled={!payload || busy} onClick={() => void submit()} className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        <button type="button" disabled={!payload || busy} onClick={() => void submit()} className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {busy ? "Registrando…" : payload ? `Registrar ${payload.count === 1 ? "1 dado" : `${payload.count} dados`}` : "Nenhum dado marcado"}
         </button>
-      ) : <p className="text-[11px] text-muted-foreground">{disabled ? "O registro não está disponível na situação atual." : "O registro destes dados é feito por gestor(a) do órgão."}</p>)}
+      ) : <p className="text-2xs text-muted-foreground">{disabled ? "O registro não está disponível na situação atual." : "O registro destes dados é feito por gestor(a) do órgão."}</p>)}
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
     </fieldset>
   );

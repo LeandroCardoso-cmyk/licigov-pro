@@ -112,14 +112,14 @@ export default function OfficialDocumentPanel({ businessDomain, origin, title = 
             <div className="flex shrink-0 items-center gap-1">
               <button type="button" onClick={() => setPreviewId(previewId === d.id ? "" : d.id)} className={btn}>Preview</button>
               {requireStatusForExport && d.status !== requireStatusForExport ? (
-                <span className="text-[11px] text-muted-foreground">exportar só quando emitido</span>
+                <span className="text-2xs text-muted-foreground">exportar só quando emitido</span>
               ) : (
                 <>
                   {consolidatedEdital && d.documentType === "edital" && (
                     <>
                       <button type="button" title="Edital emitido com o Termo de Referência oficial integral no Anexo I e os demais anexos" onClick={() => exportFull.mutate({ processId: origin, documentId: d.id, format: "docx" })} disabled={exportFull.isPending || exportDoc.isPending} className={`${btn} font-semibold`}>{busyFull(d.id, "docx") ? "…" : "Edital completo — DOCX"}</button>
                       <button type="button" title="Edital emitido com o Termo de Referência oficial integral no Anexo I e os demais anexos" onClick={() => exportFull.mutate({ processId: origin, documentId: d.id, format: "pdf" })} disabled={exportFull.isPending || exportDoc.isPending} className={`${btn} font-semibold`}>{busyFull(d.id, "pdf") ? "…" : "Edital completo — PDF"}</button>
-                      <span className="text-[11px] text-muted-foreground">Só o Edital:</span>
+                      <span className="text-2xs text-muted-foreground">Só o Edital:</span>
                     </>
                   )}
                   <button type="button" onClick={() => exportDoc.mutate({ documentId: d.id, format: "docx" })} disabled={exportDoc.isPending} className={btn}>{busy(d.id, "docx") ? "…" : "DOCX"}</button>
@@ -136,10 +136,10 @@ export default function OfficialDocumentPanel({ businessDomain, origin, title = 
               ) : (
                 <>
                   {/* Visualização formatada e somente leitura do conteúdo IMUTÁVEL da versão (nada é regravado). */}
-                  <div className="max-h-[32rem] overflow-auto rounded border border-border bg-background p-3">
+                  <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-card p-5 sm:p-8">
                     <DocumentMarkdownView content={preview.data?.document?.content ?? ""} ariaLabel={`Visualização de ${d.title}`} />
                   </div>
-                  <details className="mt-2 text-[11px] text-muted-foreground">
+                  <details className="mt-2 text-2xs text-muted-foreground">
                     <summary className="cursor-pointer">Detalhes técnicos</summary>
                     replayHash: {preview.data?.document?.replayHash?.slice(0, 12)}… · template: {preview.data?.document?.template} · autor: {preview.data?.document?.author}
                   </details>
@@ -151,13 +151,13 @@ export default function OfficialDocumentPanel({ businessDomain, origin, title = 
       ))}
     </ul>
   );
-  const btn = "rounded border border-input px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
+  const btn = "rounded border border-input px-2 py-1 text-2xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        <span className="text-[11px] text-muted-foreground">Pipeline único · DOCX + PDF · versionado</span>
+        <span className="text-2xs text-muted-foreground">Pipeline único · DOCX + PDF · versionado</span>
       </div>
 
       {!enabled ? (

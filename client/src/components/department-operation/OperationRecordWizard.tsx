@@ -51,21 +51,21 @@ export default function OperationRecordWizard({ onCreated }: OperationRecordWiza
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-xs font-medium text-foreground">Tipo
-          <select value={recordType} onChange={(e) => setRecordType(e.target.value as typeof recordType)} className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none">
+          <select value={recordType} onChange={(e) => setRecordType(e.target.value as typeof recordType)} className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
             {TYPES.map((t) => <option key={t} value={t}>{RECORD_TYPE_LABELS[t]}</option>)}
           </select>
         </label>
         <label className="block text-xs font-medium text-foreground">Origem
-          <select value={origin} onChange={(e) => setOrigin(e.target.value as "interna" | "externa")} className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none">
+          <select value={origin} onChange={(e) => setOrigin(e.target.value as "interna" | "externa")} className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
             <option value="externa">Externa</option>
             <option value="interna">Interna</option>
           </select>
         </label>
-        <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Número" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-        <input value={modality} onChange={(e) => setModality(e.target.value)} placeholder="Modalidade" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+        <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Número" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        <input value={modality} onChange={(e) => setModality(e.target.value)} placeholder="Modalidade" className="rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
       </div>
-      <input value={object} onChange={(e) => setObject(e.target.value)} placeholder="Objeto" className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
-      <input value={currentStage} onChange={(e) => setCurrentStage(e.target.value)} placeholder="Etapa atual (opcional)" className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
+      <input value={object} onChange={(e) => setObject(e.target.value)} placeholder="Objeto" className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+      <input value={currentStage} onChange={(e) => setCurrentStage(e.target.value)} placeholder="Etapa atual (opcional)" className="w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="block text-xs font-medium text-foreground">Data do evento (opcional)
@@ -89,7 +89,7 @@ export default function OperationRecordWizard({ onCreated }: OperationRecordWiza
 
       {create.isSuccess && <p className="text-xs text-green-700 dark:text-green-300">Registro criado.</p>}
       {create.isError && <p role="alert" className="text-xs text-destructive">Não foi possível criar o registro: {create.error.message}</p>}
-      <button type="submit" disabled={create.isPending} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+      <button type="submit" disabled={create.isPending} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
         {create.isPending ? "Salvando…" : "Criar registro"}
       </button>
     </form>

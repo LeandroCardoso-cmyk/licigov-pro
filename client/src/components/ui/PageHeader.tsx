@@ -36,7 +36,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <header className={`border-b border-border bg-card ${className}`}>
-      <div className="container py-5">
+      <div className="container py-6">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <Breadcrumbs items={breadcrumbs} className="mb-2.5" />
         )}
@@ -44,7 +44,7 @@ export function PageHeader({
           <div className="flex min-w-0 items-start gap-3">
             {showBack && <BackToDashboard variant="ghost" size="sm" className="-ml-2 mt-0.5 shrink-0" />}
             {Icon && (
-              <span className="mt-0.5 hidden shrink-0 rounded-lg bg-primary/10 p-2 text-primary sm:inline-flex">
+              <span className="mt-0.5 hidden shrink-0 rounded-lg bg-primary/10 p-2.5 text-primary ring-1 ring-inset ring-primary/15 sm:inline-flex">
                 <Icon className="h-5 w-5" />
               </span>
             )}
@@ -54,7 +54,7 @@ export function PageHeader({
                 {status}
               </div>
               {description && (
-                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>
+                <p className="mt-1 max-w-[80ch] text-sm text-muted-foreground">{description}</p>
               )}
             </div>
           </div>
@@ -73,9 +73,9 @@ export function PageShell({
   children, ...header
 }: PageHeaderProps & { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-full">
       <PageHeader {...header} />
-      <div className="container py-6">{children}</div>
+      <div className="container py-7">{children}</div>
     </div>
   );
 }

@@ -119,7 +119,7 @@ export default function NewContract() {
   })();
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="page-canvas min-h-screen">
       <div className="border-b bg-card">
         <div className="container py-6">
           <div className="flex items-center gap-4">

@@ -136,14 +136,14 @@ export default function Usuarios() {
   //    (O backend já retorna FORBIDDEN; isto é a experiência correta no frontend.)
   if (roleLoading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-background">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
   if (!canManageUsers) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-background px-4">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
         <Card className="w-full max-w-md text-center">
           <CardHeader>
             <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
@@ -166,7 +166,7 @@ export default function Usuarios() {
   }
 
   return (
-    <div className="bg-background">
+    <div className="page-canvas min-h-full">
       <div className="border-b bg-card">
         <div className="container py-6">
           <Breadcrumbs items={[{ label: "Usuários" }]} className="mb-2" />
