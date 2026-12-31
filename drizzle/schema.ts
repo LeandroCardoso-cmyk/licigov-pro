@@ -7331,6 +7331,23 @@ export const mcpOrgPoliciesTable = mysqlTable("mcp_org_policies", {
 });
 export type McpOrgPolicyRow = typeof mcpOrgPoliciesTable.$inferSelect;
 
+/** 0333 — habilitação por órgão E aplicativo. Sem linha = aplicativo controlado desligado no órgão. */
+export const mcpOrgAppPoliciesTable = mysqlTable("mcp_org_app_policies", {
+  organizationId:  int("organization_id").notNull(),
+  clientId:        varchar("client_id", { length: 255 }).notNull(),
+  enabled:         boolean("enabled").notNull().default(false),
+  scopes:          json("scopes").notNull(),
+  /** Sobe a cada mudança e a cada invalidação: as conexões guardam a versão em que nasceram. */
+  rowVersion:      int("row_version").notNull().default(0),
+  /** Versão de `mcp_org_policies` em que a decisão foi tomada. Diferente da atual, a habilitação não vale. */
+  generalRowVersion: int("general_row_version").notNull().default(0),
+  updatedByUserId: int("updated_by_user_id").notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [primaryKey({ columns: [table.organizationId, table.clientId] })]);
+export type McpOrgAppPolicyRow = typeof mcpOrgAppPoliciesTable.$inferSelect;
+
 export const mcpConnectionsTable = mysqlTable("mcp_connections", {
   id:              varchar("id", { length: 36 }).primaryKey(),
   organizationId:  int("organization_id").notNull(),
@@ -7350,6 +7367,8 @@ export const mcpConnectionsTable = mysqlTable("mcp_connections", {
   revokedByUserId: int("revoked_by_user_id"),
   revokedReason:   varchar("revoked_reason", { length: 64 }),
   correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  /** 0333 — só para aplicativo controlado: resumo da habilitação e do vínculo no momento do consentimento. */
+  grantKey:        char("grant_key", { length: 64 }),
 }, (table) => [
   index("idx_mcp_connections_org").on(table.organizationId, table.status),
   index("idx_mcp_connections_user").on(table.userId, table.status),

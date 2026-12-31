@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Copy, Plug } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AppPolicies } from "./AppPolicies";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +15,7 @@ import { activityLabel, OUTCOME_LABEL, summarizeActivity } from "./activity";
 import { mcpTrpc, useMcpUtils, type McpOutputs } from "./mcpTrpc";
 
 type Connection = McpOutputs["overview"]["connections"][number];
-const STATUS: Record<Connection["status"], string> = { active: "Ativa", expired: "Vencida", revoked: "Desconectada", pending: "Pendente" };
+const STATUS: Record<Connection["status"], string> = { active: "Ativa", expired: "Vencida", revoked: "Desconectada", pending: "Pendente", reauthorize: "Exige nova autorização" };
 const DATE_TIME = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const when = (d: Date | null): string => (d ? DATE_TIME.format(d) : "nunca");
 
@@ -25,9 +26,9 @@ export default function ConnectionsPage() {
   const d = overview.data;
   return (
     <div>
-      <PageHeader icon={Plug} title="Assistentes conectados" description="Use o Claude para consultar processos e preparar rascunhos com o seu acesso." />
+      <PageHeader icon={Plug} title="Assistentes conectados" description="Consulte processos e prepare rascunhos por um assistente, com o seu acesso." />
       <div className="container space-y-6 py-6">
-        {d.availability === "available" ? <HowToConnect serverUrl={d.serverUrl} clients={d.clients} /> : (
+        {d.availability === "available" ? <HowToConnect serverUrl={d.serverUrl} clients={d.clients.filter((c) => c.available)} /> : (
           <Card><CardHeader>
             <CardTitle className="text-base">Conexão indisponível</CardTitle>
             <CardDescription>
@@ -37,7 +38,8 @@ export default function ConnectionsPage() {
           </CardHeader></Card>
         )}
         <ConnectionList title="Minhas conexões" connections={d.connections} mode="own" />
-        {d.canManage && d.availability !== "flag_off" && <Policy policy={d.policy} />}
+        {d.canManage && d.availability !== "flag_off" && <Policy policy={d.policy} appsOn={d.apps.filter((a) => a.policy.enabled).map((a) => a.name)} />}
+        {d.canManage && (d.availability !== "flag_off" || d.apps.some((a) => a.policy.enabled)) && <AppPolicies apps={d.apps} organizationId={d.organizationId} organizationName={d.organizationName} canEnable={d.availability === "available"} />}
         {d.canManage && <OrganizationConnections />}
         <Activity canManage={d.canManage} />
       </div>
@@ -50,7 +52,7 @@ function HowToConnect({ serverUrl, clients }: { serverUrl: string; clients: McpO
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Conectar</CardTitle>
-        <CardDescription>No Claude, adicione um conector personalizado com o endereço abaixo e autorize na tela que se abre.</CardDescription>
+        <CardDescription>No assistente, adicione um conector personalizado com o endereço abaixo e autorize na tela que se abre.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -88,7 +90,7 @@ function ConnectionList({ title, connections, mode }: { title: string; connectio
                   <p className="text-xs text-muted-foreground">{c.scopes.map((s) => s.label).join(" · ")}</p>
                   <p className="text-xs text-muted-foreground">Último uso: {when(c.lastUsedAt)}. {c.status === "revoked" ? `Desconectada em ${when(c.revokedAt)}.` : `Vence em ${when(c.expiresAt)}.`}</p>
                 </div>
-                {c.status === "active" && <Button size="sm" variant="outline" onClick={() => setTarget(c)}>Desconectar</Button>}
+                {(c.status === "active" || c.status === "reauthorize") && <Button size="sm" variant="outline" onClick={() => setTarget(c)}>Desconectar</Button>}
               </li>
             ))}
           </ul>
@@ -115,7 +117,7 @@ function OrganizationConnections() {
   return q.data ? <ConnectionList title="Conexões do órgão" connections={q.data.connections} mode="organization" /> : null;
 }
 
-function Policy({ policy }: { policy: McpOutputs["overview"]["policy"] }) {
+function Policy({ policy, appsOn }: { policy: McpOutputs["overview"]["policy"]; appsOn: readonly string[] }) {
   const utils = useMcpUtils();
   const save = mcpTrpc.setPolicy.useMutation({ onSuccess: () => { toast.success("Política registrada."); void utils.invalidate(); }, onError: (e) => { toast.error(e.message); void utils.invalidate(); } });
   const set = (enabled: boolean, writeEnabled: boolean) => save.mutate({ enabled, writeEnabled, expectedRowVersion: policy.rowVersion });
@@ -130,6 +132,7 @@ function Policy({ policy }: { policy: McpOutputs["overview"]["policy"] }) {
           <Switch id="mcp-enabled" checked={policy.enabled} disabled={save.isPending} onCheckedChange={(v) => set(v, false)} />
           <Label htmlFor="mcp-enabled">Permitir que as pessoas do órgão conectem assistentes</Label>
         </div>
+        {policy.enabled && appsOn.length > 0 && <p className="text-xs text-muted-foreground">Desligar também desliga {appsOn.map((n) => `o ${n}`).join(" e ")} e encerra as conexões correspondentes. Para voltar, será preciso habilitar e autorizar de novo.</p>}
         <div className="flex items-center gap-3">
           <Switch id="mcp-write" checked={policy.writeEnabled} disabled={save.isPending || !policy.enabled} onCheckedChange={(v) => set(true, v)} />
           <Label htmlFor="mcp-write">Permitir também criar tarefas e preparar rascunhos</Label>

@@ -8,6 +8,7 @@ const TABLES = [
   "mcp_org_policies", "mcp_connections", "mcp_authorization_codes", "mcp_tokens", "mcp_access_log", // 0330
   "platform_expenses", "platform_fx_premises", // 0331
   "judgment_workspaces", "judgment_documents", "judgment_document_pages", "judgment_records", // 0332
+  "mcp_org_app_policies", // 0333 (a coluna `grant_key` fica em mcp_connections, já listada acima)
 ];
 /** 0331, anuláveis: linha antiga do medidor fica NULL. */
 export const LATER_AI_USAGE_COLUMNS = ["execution_key", "module_code", "process_ref", "latency_ms", "outcome", "attempts"];

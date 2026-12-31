@@ -11,6 +11,8 @@ import { MCP_CLIENTS } from "../domain/mcp/clients";
 import { MCP_SCOPE_INFO, MCP_SCOPES, roleAllowsScope } from "../domain/mcp/scopes";
 import type { McpConnection } from "../domain/mcp/store";
 import { getOrganizationById, getOrganizationMemberNames } from "../db";
+import { getAllMembersOfOrg } from "../db/organizations";
+import { describeApps, setAppPolicy, staleConnectionIds } from "../services/mcp/appPolicyService";
 import {
   approveAuthorization, defaultMcpAuthDeps as deps, denyAuthorization, describeAuthorization, organizationAvailability, resourceUrl,
 } from "../services/mcp/authorizationService";
@@ -23,9 +25,10 @@ const AUTHORIZATION = z.object({
 
 async function connectionViews(rows: readonly McpConnection[], organizationId: number, now: Date) {
   const names = await getOrganizationMemberNames(organizationId, [...new Set(rows.map((r) => r.userId))]).catch(() => new Map<number, string>());
+  const stale = await staleConnectionIds(deps, organizationId, rows, () => getAllMembersOfOrg(organizationId));
   return rows.map((c) => ({
     id: c.id, clientName: c.clientName, userId: c.userId, userName: names.get(c.userId) ?? null,
-    status: c.status === "active" && c.expiresAt <= now ? "expired" as const : c.status,
+    status: c.status === "active" && c.expiresAt <= now ? "expired" as const : stale.has(c.id) ? "reauthorize" as const : c.status,
     scopes: c.scopes.map((s) => ({ scope: s, label: MCP_SCOPE_INFO[s].label, write: MCP_SCOPE_INFO[s].write })),
     createdAt: c.createdAt, lastUsedAt: c.lastUsedAt, expiresAt: c.expiresAt, revokedAt: c.revokedAt,
   }));
@@ -53,14 +56,21 @@ export const mcpConnectionsRouter = router({
   /** Estado da integração no órgão e as conexões da própria pessoa. */
   overview: tenantProcedure.query(async ({ ctx }) => {
     const now = new Date();
-    const [availability, policy, own] = await Promise.all([
+    const [availability, policy, own, apps, organization] = await Promise.all([
       organizationAvailability(deps, ctx.organizationId), deps.store.getPolicy(ctx.organizationId), deps.store.listConnections(ctx.organizationId, ctx.user.id),
+      describeApps(deps, ctx.organizationId), getOrganizationById(ctx.organizationId),
     ]);
     return {
       availability: availability.state, serverUrl: resourceUrl(deps),
       policy: { enabled: policy?.enabled ?? false, writeEnabled: policy?.writeEnabled ?? false, rowVersion: policy?.rowVersion ?? 0 },
       canManage: ctx.orgMembership.role === "admin" || ctx.orgMembership.role === "owner",
-      clients: MCP_CLIENTS.map((c) => ({ clientId: c.clientId, name: c.name, available: c.available, note: c.note })),
+      organizationId: ctx.organizationId, organizationName: organization?.nome ?? "",
+      // `available`: utilizável NESTE órgão agora, e não só reconhecido no catálogo.
+      clients: MCP_CLIENTS.map((c) => ({
+        clientId: c.clientId, name: c.name, note: c.note,
+        available: c.available && availability.state === "available" && (!c.control || apps.find((a) => a.clientId === c.clientId)?.state === "available"),
+      })),
+      apps,
       scopes: MCP_SCOPES.map((s) => ({ scope: s, ...MCP_SCOPE_INFO[s], allowedForRole: roleAllowsScope(ctx.orgMembership.role, s) })),
       connections: await connectionViews(own, ctx.organizationId, now),
     };
@@ -93,10 +103,23 @@ export const mcpConnectionsRouter = router({
       const saved = await deps.store.savePolicy({
         organizationId: ctx.organizationId, enabled: input.enabled, writeEnabled: input.enabled && input.writeEnabled,
         expectedRowVersion: input.expectedRowVersion, userId: ctx.user.id, correlationId: ctx.correlationId,
+        actor: { name: ctx.user.name ?? null, email: ctx.user.email ?? null, role: ctx.institutionalAuthority.role },
       });
       await finish(saved ? "ok" : "denied");
       if (!saved) throw new TRPCError({ code: "CONFLICT", message: "A política foi alterada por outra pessoa. Recarregue a página." });
       return { success: true };
+    }),
+
+  /** Habilita ou desliga UM aplicativo controlado no órgão. Desligar vale na hora e encerra as conexões dele neste órgão. */
+  setAppPolicy: institutionalProcedure("admin")
+    // `screenOrganizationId` só confirma o que a pessoa viu; o órgão da operação é sempre o da sessão.
+    .input(z.object({ screenOrganizationId: z.number().int().positive(), clientId: param(255), enabled: z.boolean(), scopes: z.array(z.enum(MCP_SCOPES)).max(MCP_SCOPES.length), expectedRowVersion: z.number().int().nonnegative() }))
+    .mutation(({ ctx, input: { screenOrganizationId, ...change } }) => {
+      if (screenOrganizationId !== ctx.organizationId) throw new TRPCError({ code: "CONFLICT", message: "O órgão ativo mudou em outra aba. Recarregue esta página e confira o órgão." });
+      return setAppPolicy(deps, {
+        ...change, organizationId: ctx.organizationId, correlationId: ctx.correlationId,
+        actor: { userId: ctx.user.id, name: ctx.user.name ?? null, email: ctx.user.email ?? null, role: ctx.institutionalAuthority.role },
+      });
     }),
 
   /** Registro de uso: a pessoa vê o próprio; quem administra o órgão vê o do órgão. */

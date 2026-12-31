@@ -11,7 +11,20 @@
  * ChatGPT: identidade e retorno ESTÁVEIS de https://developers.openai.com/plugins/build/auth (consulta de 28/12/2026). Só valem porque
  * toda resposta de autorização leva `iss` igual ao emissor publicado (RFC 9207). Os endereços por conexão (`/connector/oauth/{id}` e
  * `/oauth/{id}/client.json`) NÃO são aceitos. Ver docs/architecture/MCP_CHATGPT_COMPATIBILITY.md.
+ *
+ * Estar no catálogo é ser RECONHECIDO, não autorizado. Aplicativo com `control` só funciona no órgão em que as duas decisões existem: a
+ * liberação da plataforma (flag do próprio órgão, sem valor global) e a habilitação pela administração do órgão. Ver
+ * docs/architecture/MCP_APP_TENANT_CONTROL.md.
  */
+import { MCP_READ_SCOPES, type McpScope } from "./scopes";
+
+export interface McpClientControl {
+  /** Flag de `tenant_feature_flags`, lida SEM valor global, sem percentual e sem cache. */
+  readonly tenantFlag: string;
+  /** Teto do aplicativo em qualquer órgão: nenhuma configuração passa daqui. */
+  readonly maxScopes: readonly McpScope[];
+}
+
 export interface McpClient {
   readonly clientId: string;
   readonly name: string;
@@ -21,6 +34,8 @@ export interface McpClient {
   readonly loopbackPaths: readonly string[];
   /** `false` ⇒ recusado em qualquer órgão: consentimento, troca, renovação e uso, inclusive de conexão já existente. */
   readonly available: boolean;
+  /** `null` ⇒ valem só a flag geral e a política do órgão (Claude e Claude Code). */
+  readonly control: McpClientControl | null;
   readonly note: string;
 }
 
@@ -29,22 +44,23 @@ export const MCP_CLIENTS: readonly McpClient[] = [
     clientId: "https://claude.ai/oauth/mcp-oauth-client-metadata",
     name: "Claude",
     redirectUris: ["https://claude.ai/api/mcp/auth_callback"],
-    allowLoopback: false, loopbackPaths: [], available: true,
+    allowLoopback: false, loopbackPaths: [], available: true, control: null,
     note: "Web, computador e celular: adicione o endereço do servidor como conector personalizado.",
   },
   {
     clientId: "https://claude.ai/oauth/claude-code-client-metadata",
     name: "Claude Code",
-    redirectUris: [], allowLoopback: true, loopbackPaths: ["/callback"], available: true,
+    redirectUris: [], allowLoopback: true, loopbackPaths: ["/callback"], available: true, control: null,
     note: "Uso no terminal: o retorno acontece no próprio computador.",
   },
   {
     clientId: "https://chatgpt.com/oauth/client.json",
     name: "ChatGPT",
     redirectUris: ["https://chatgpt.com/connector_platform_oauth_redirect"],
-    // Desligado em TODOS os órgãos até homologação própria: a flag e a política são por órgão e não separam aplicativos.
-    allowLoopback: false, loopbackPaths: [], available: false,
-    note: "Ainda não disponível. Aguarde a liberação.",
+    allowLoopback: false, loopbackPaths: [], available: true,
+    // Desligado em TODOS os órgãos até as duas decisões por órgão. Só consulta.
+    control: { tenantFlag: "FF_MCP_APP_CHATGPT", maxScopes: MCP_READ_SCOPES },
+    note: "Só consultas. Adicione o endereço do servidor como conector.",
   },
 ];
 
@@ -52,6 +68,8 @@ export function findMcpClient(clientId: string | null | undefined): McpClient | 
   const found = MCP_CLIENTS.find((c) => c.clientId === clientId);
   return found && found.available ? found : null;
 }
+
+export const CONTROLLED_MCP_CLIENTS = MCP_CLIENTS.filter((c): c is McpClient & { control: McpClientControl } => c.control !== null);
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["127.0.0.1", "localhost"]);
 

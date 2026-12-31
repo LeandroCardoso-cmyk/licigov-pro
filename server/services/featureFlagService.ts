@@ -85,6 +85,22 @@ export async function isFeatureEnabled(
 }
 
 /**
+ * Liberação EXPLÍCITA do próprio órgão, para controles que não podem herdar nada: ignora o valor global, o percentual parcial e o
+ * registro vencido, e não usa cache. Sem linha do órgão ⇒ `false`.
+ */
+export async function isExplicitlyEnabledForTenant(flagName: string, organizationId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const [row] = await db.select().from(tenantFeatureFlags)
+    .where(and(eq(tenantFeatureFlags.organizationId, organizationId), eq(tenantFeatureFlags.flagName, flagName))).limit(1);
+  return isExplicitTenantGrant(row ?? null, new Date());
+}
+
+export function isExplicitTenantGrant(row: { enabled: boolean; percentage: number | null; expiresAt: Date | null } | null, now: Date): boolean {
+  return !!row && row.enabled && (row.percentage ?? 100) >= 100 && (!row.expiresAt || row.expiresAt > now);
+}
+
+/**
  * Invalida cache de feature flags.
  *
  * - invalidateFlagCache()                → limpa todo o cache

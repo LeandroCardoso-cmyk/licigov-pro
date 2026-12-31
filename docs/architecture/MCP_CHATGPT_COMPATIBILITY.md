@@ -3,20 +3,19 @@
 **Situação:** `COMPATIBILITY_LOCAL_PASS` · `CONNECTION_REAL_NOT_VERIFIED` · **desligado em todos os órgãos**
 
 O ChatGPT consta do catálogo fechado de aplicativos (`server/domain/mcp/clients.ts`) com a identidade e o endereço de retorno estáveis
-publicados pela OpenAI, mas com `available: false`. A compatibilidade foi provada por testes locais, que o ligam só na memória do teste.
-Nenhuma conta real foi conectada.
+publicados pela OpenAI. Estar no catálogo não autoriza: ele só funciona no órgão em que a plataforma o liberou **e** a administração do
+órgão o habilitou, e só para consulta. Regras, armazenamento e forma de ligar e desligar:
+[MCP_APP_TENANT_CONTROL.md](MCP_APP_TENANT_CONTROL.md).
 
-Desligado, o ChatGPT é recusado em qualquer órgão, sejam quais forem a flag e a política: tela de consentimento, autorização, recusa, troca
-do código, renovação e uso, inclusive de conexão que já existisse. Só a revogação continua possível.
-
-**Por que no catálogo:** a flag `FF_MCP_GATEWAY` e a política valem para o órgão, não para um aplicativo. Sem este bloqueio, todo órgão
-habilitado para o Claude aceitaria também o ChatGPT. Ligar o ChatGPT muda o código, passa por revisão e exige homologação própria.
+A compatibilidade foi provada por testes locais. Nenhuma conta real foi conectada.
 
 ## Fonte e valores
 
 Fonte: [OpenAI — Authentication](https://developers.openai.com/plugins/build/auth), consultada em 28/12/2026 e transcrita no mandato da
-missão. O ambiente de desenvolvimento não acessa `developers.openai.com` nem `chatgpt.com`: a página e o documento do cliente não foram relidos
-durante a implementação.
+missão. O ambiente de desenvolvimento não acessa `developers.openai.com` nem `chatgpt.com`: a página e o documento do cliente não foram relidos.
+Em 30/12/2026, uma busca restrita aos domínios da OpenAI trouxe resumos dessa documentação: o servidor que publica o emissor e devolve `iss`
+recebe o retorno estável da tabela, e `https://chatgpt.com/oauth/client.json` aparece como identificador em um exemplo. É indício, não leitura
+direta. A conferência definitiva é na tela de gerenciamento do ChatGPT, antes de autorizar.
 
 | Campo | Valor do catálogo, por comparação exata |
 |---|---|
@@ -51,7 +50,7 @@ Se a tela de gerenciamento do ChatGPT mostrar valores diferentes dos desta pági
 ## Como repetir a prova
 
 ```bash
-pnpm exec vitest run exp-v21-b
+pnpm exec vitest run exp-v21-b mcp-app-tenant-control
 # Com MySQL descartável, já migrado (pnpm db:migrate:release):
 DATABASE_URL=... pnpm exec vitest run server/__tests__/integration/exp-v21-b-gateway-mysql-smoke.test.ts
 ```
@@ -60,22 +59,6 @@ DATABASE_URL=... pnpm exec vitest run server/__tests__/integration/exp-v21-b-gat
 Identificador, retorno e método `none` vêm da fonte acima. `client_name`, `grant_types`, `response_types` e a preferência singular
 `private_key_jwt` são hipóteses do teste.
 
-## Roteiro da homologação real (não executado)
+## Homologação real (não executada)
 
-Exige autorização própria, versão publicada em staging e um único órgão sintético. Só consulta.
-
-Antes de tudo, uma mudança revisada liga o ChatGPT no catálogo (`available: true`). Ela alcança **todo** órgão com flag e política ligadas:
-conferir quais são, ou definir antes uma autorização por aplicativo e órgão.
-
-1. Registrar a versão publicada e conferir que `/.well-known/oauth-authorization-server` e `/.well-known/oauth-protected-resource/mcp` mostram o mesmo emissor.
-2. Uma pessoa autorizada liga a flag no órgão sintético. A administração do órgão liga a política **somente para consulta**.
-3. Criar o conector no ChatGPT com o endereço `/mcp`. **Antes de autorizar**, comparar na tela de gerenciamento o identificador e o retorno com a tabela acima. Se diferirem, parar.
-   Se a criação já falhar com 403 e a mensagem "Origem não permitida.", o ChatGPT enviou o cabeçalho `Origin`: parar e registrar. Essa recusa vem antes da autenticação e não aparece na trilha do LiciGov.
-4. Uma pessoa lê a tela de consentimento, confere o nome "ChatGPT", o retorno `chatgpt.com` e o órgão sintético, e autoriza. Nenhuma automação faz isso.
-5. Pedir uma consulta simples e conferir o resultado com a tela do LiciGov. Conferir a trilha de uso.
-6. Pedir uma alteração. As ferramentas de escrita não devem aparecer para o ChatGPT, e nada pode ter mudado no LiciGov.
-7. Aguardar mais de 30 minutos e repetir a consulta, para provar a renovação.
-8. Desconectar no LiciGov e confirmar que a consulta seguinte falha.
-9. Remover o conector no ChatGPT, desligar a política e a flag, e conferir as duas.
-
-Um 403 com `access_denied` tem outra causa: flag, política ou vínculo da pessoa. Liberar uma origem exige decisão própria.
+Exige autorização própria. Roteiro: [HOM-MCP-CHATGPT-01](../ops/HOM_MCP_CHATGPT_01.md).

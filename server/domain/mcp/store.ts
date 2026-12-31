@@ -13,6 +13,28 @@ export interface McpOrgPolicy {
   readonly rowVersion: number;
 }
 
+/** Decisão do órgão sobre UM aplicativo controlado. Sem linha = desligado. */
+export interface McpAppPolicy {
+  readonly enabled: boolean;
+  readonly scopes: readonly McpScope[];
+  /** Sobe a cada mudança e a cada invalidação; entra na chave das conexões. */
+  readonly rowVersion: number;
+}
+
+export interface McpAppPolicyChange {
+  readonly organizationId: number;
+  readonly clientId: string;
+  readonly enabled: boolean;
+  readonly scopes: readonly McpScope[];
+  readonly expectedRowVersion: number;
+  readonly actor: { readonly userId: number; readonly name: string | null; readonly email: string | null; readonly role: string };
+  readonly correlationId: string;
+  readonly now: Date;
+}
+
+/** `general_off`: a política geral do órgão está desligada, então nenhum aplicativo pode ser ligado. */
+export type McpAppPolicyOutcome = "saved" | "unchanged" | "conflict" | "general_off";
+
 export type McpConnectionStatus = "pending" | "active" | "revoked";
 
 export interface McpConnection {
@@ -25,6 +47,8 @@ export interface McpConnection {
   readonly resource: string;
   readonly sessionAmr: "pwd" | "mfa" | null;
   readonly tokenVersion: number;
+  /** Só em aplicativo controlado: habilitação e vínculo vigentes no consentimento. Mudou um deles, a conexão não vale mais. */
+  readonly grantKey: string | null;
   readonly status: McpConnectionStatus;
   readonly createdAt: Date;
   readonly expiresAt: Date;
@@ -73,8 +97,15 @@ export interface McpStoredLogEntry extends McpAccessLogEntry { readonly createdA
 
 export interface McpStore {
   getPolicy(organizationId: number): Promise<McpOrgPolicy | null>;
-  /** CAS por `expectedRowVersion` (0 = ainda sem linha). `false` ⇒ outra pessoa alterou antes. */
-  savePolicy(p: { organizationId: number; enabled: boolean; writeEnabled: boolean; expectedRowVersion: number; userId: number; correlationId: string }): Promise<boolean>;
+  /**
+   * CAS por `expectedRowVersion` (0 = ainda sem linha). `false` ⇒ outra pessoa alterou antes. Desligar também desliga os aplicativos
+   * controlados e encerra as conexões deles, na mesma transação; religar não os traz de volta.
+   */
+  savePolicy(p: { organizationId: number; enabled: boolean; writeEnabled: boolean; expectedRowVersion: number; userId: number; actor?: { name: string | null; email: string | null; role: string }; correlationId: string }): Promise<boolean>;
+  /** `enabled` só vem ligado se a política geral ainda for a da decisão: alteração feita por build anterior desliga o aplicativo. */
+  getAppPolicy(organizationId: number, clientId: string): Promise<McpAppPolicy | null>;
+  /** CAS. Mudança, fim das conexões anteriores do aplicativo no órgão e trilha: tudo ou nada. */
+  saveAppPolicy(p: McpAppPolicyChange): Promise<McpAppPolicyOutcome>;
   /** Conexão pendente e código nascem juntos (tudo ou nada). */
   createConnectionWithCode(connection: Omit<McpConnection, "status" | "lastUsedAt" | "revokedAt" | "revokedReason"> & { correlationId: string },
     code: Omit<McpAuthorizationCode, "consumedAt" | "connectionId" | "organizationId" | "clientId">): Promise<void>;
