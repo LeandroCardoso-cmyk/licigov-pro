@@ -49,10 +49,10 @@ export default function ComposedTermAdoption({ contractId, addendumId, apostille
   const adopt = isAddendum ? adoptAddendum : isApostille ? adoptApostille : instrument === "rescisao" ? adoptExtinction : adoptContract;
 
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="text-[11px] font-medium text-indigo-700 underline dark:text-indigo-300">Minuta composta por modelo</button>;
+    return <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-primary underline">Minuta composta por modelo</button>;
   }
-  if (view.isLoading) return <p className="text-[11px] text-muted-foreground">Carregando minuta…</p>;
-  if (view.error) return <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">{view.error.message}</p>;
+  if (view.isLoading) return <p className="text-2xs text-muted-foreground">Carregando minuta…</p>;
+  if (view.error) return <p role="alert" className="text-2xs text-red-700 dark:text-red-300">{view.error.message}</p>;
   const data = view.data;
   if (!data) return null;
   const state = adoptionState(data, hasInstitutionalRole("manager"), instrument);
@@ -62,7 +62,7 @@ export default function ComposedTermAdoption({ contractId, addendumId, apostille
 
   const subjectKey = `contract:${contractId}${isAddendum ? `:addendum:${addendumId ?? ""}` : isApostille ? `:apostille:${apostilleId ?? ""}` : ""}`;
   return (
-    <div className={`mt-1 space-y-1 rounded-md border border-border p-2 text-left text-[11px] ${showSlots ? "w-[26rem] max-w-full" : "w-80"}`} data-testid="composed-term-adoption">
+    <div className={`mt-1 space-y-1 rounded-md border border-border p-2 text-left text-2xs ${showSlots ? "w-[26rem] max-w-full" : "w-80"}`} data-testid="composed-term-adoption">
       <p className="font-medium text-foreground">Termo vigente: {data.currentTerm ? `versão ${data.currentTerm.version}` : "nenhum"}{data.currentTerm?.composedFrom ? ` (minuta ${shortHash(data.currentTerm.composedFrom.contentHash)})` : ""}</p>
       {data.draft && (
         <p className="text-muted-foreground" data-testid="composed-term-pin">
@@ -93,7 +93,7 @@ export default function ComposedTermAdoption({ contractId, addendumId, apostille
             else if (instrument === "rescisao") adoptExtinction.mutate(pin);
             else adoptContract.mutate(pin);
           }}
-          className="w-full rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
+          className="w-full rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
         >
           {adopt.isPending ? "Adotando…" : `Adotar a minuta ${shortHash(data.draft.contentHash)} como nova versão do termo`}
         </button>

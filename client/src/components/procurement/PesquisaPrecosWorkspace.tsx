@@ -109,7 +109,7 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
           onChange={(e) => setText(e.target.value)}
           rows={8}
           placeholder="Cole aqui as cotações / itens da pesquisa de preços..."
-          className="rounded-lg border border-input px-3 py-2 font-mono text-xs focus-visible:ring-2 focus-visible:ring-ring focus:outline-none"
+          className="rounded-lg border border-input px-3 py-2 font-mono text-sm focus-visible:ring-2 focus-visible:ring-ring focus:outline-none"
         />
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -131,7 +131,7 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
         </button>
       </div>
       {!processId && (
-        <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
           Selecione um processo para importar a pesquisa.
         </p>
       )}
@@ -139,7 +139,7 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
         <p className="mt-2 text-sm text-destructive" role="alert">{preview.error.message || "Falha ao conferir a pesquisa."}</p>
       )}
       {p && checkedText !== null && !previewCurrent && (
-        <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">O texto mudou desde a conferência — confira novamente antes de importar.</p>
+        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">O texto mudou desde a conferência — confira novamente antes de importar.</p>
       )}
       {p && previewCurrent && !importResearch.isSuccess && (
         <div className="mt-4 space-y-3 border-t border-border pt-4" data-testid="price-research-preview">

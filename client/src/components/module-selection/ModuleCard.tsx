@@ -62,7 +62,7 @@ export function ModuleCard({ module, alertCount, onClick }: Props) {
       <CardContent className="pt-0">
         <Button
           variant={module.available ? "default" : "outline"}
-          className={`w-full transition-all ${module.available ? "bg-gradient-to-r from-primary to-accent hover:opacity-90 shadow-md hover:shadow-lg" : ""}`}
+          className={`w-full transition-all ${module.available ? "bg-gradient-to-r from-primary to-brand hover:opacity-90 shadow-md hover:shadow-lg" : ""}`}
           disabled={!module.available}
         >
           {module.available ? (

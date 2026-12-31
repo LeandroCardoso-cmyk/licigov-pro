@@ -295,7 +295,7 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
           <div className="mt-4">
             <div className="mb-1 flex items-center justify-between">
               <span className="text-sm font-medium text-foreground">Conteúdo a emitir — {reviewSnapshot!.title}</span>
-              <span className="text-[11px] text-muted-foreground">atualizado em {formatDateTimeBR(reviewSnapshot!.updatedAt)}</span>
+              <span className="text-2xs text-muted-foreground">atualizado em {formatDateTimeBR(reviewSnapshot!.updatedAt)}</span>
             </div>
             {/* Visualização formatada (somente leitura) do MESMO texto que será emitido — o hash não muda. */}
             <div className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/40 p-3">
@@ -303,7 +303,7 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
             </div>
           </div>
         ) : (
-          <p className="mt-4 text-xs text-amber-600 dark:text-amber-400">
+          <p className="mt-4 text-xs text-amber-700 dark:text-amber-400">
             Gere/carregue o rascunho para revisar o conteúdo antes de emitir.
           </p>
         )}

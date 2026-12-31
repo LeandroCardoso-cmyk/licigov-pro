@@ -49,25 +49,25 @@ export default function ConductionWorkspace({ workspaceId, procedure, readOnly =
           <div className="flex gap-2" role="radiogroup" aria-label="Forma de condução">
             {(["eletronico", "presencial"] as const).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
-                className={`flex-1 rounded-md border px-3 py-2 text-xs font-medium transition ${mode === m ? "border-indigo-400 bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200" : "border-border text-foreground hover:border-indigo-300"}`}>{MODE_LABELS[m]}</button>
+                className={`flex-1 rounded-md border px-3 py-2 text-xs font-medium transition ${mode === m ? "border-indigo-400 bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200" : "border-border text-foreground hover:border-primary/40"}`}>{MODE_LABELS[m]}</button>
             ))}
           </div>
           {mode === "eletronico" ? (
             <label className="block text-xs font-medium text-foreground">Plataforma
-              <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm">
+              <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm">
                 {Object.entries(PLATFORM_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </label>
           ) : (
             <label className="block text-xs font-medium text-foreground">Recebimento das propostas
-              <select value={receipt} onChange={(e) => setReceipt(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm">
+              <select value={receipt} onChange={(e) => setReceipt(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm">
                 {Object.entries(RECEIPT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </label>
           )}
           {save.isError && <p className="text-xs text-red-600 dark:text-red-400">{save.error.message}</p>}
           <button type="submit" disabled={save.isPending || unchanged}
-            className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             {save.isPending ? "Salvando…" : unchanged ? "Configuração atual" : "Salvar forma de condução"}
           </button>
         </form>

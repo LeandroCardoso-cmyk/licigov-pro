@@ -34,7 +34,7 @@ export default function ImportedContracts({ onOpen }: ImportedContractsProps) {
                   <p className="text-sm font-medium text-foreground">{c.contractNumber}</p>
                   <p className="line-clamp-1 text-xs text-muted-foreground">{c.contractor || c.object} · {formatCurrency(c.value)} · {formatDate(c.updatedAt)}</p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${STATUS_CLASSES[c.status] ?? STATUS_CLASSES.vigente}`}>{statusLabel(c.status)}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${STATUS_CLASSES[c.status] ?? STATUS_CLASSES.vigente}`}>{statusLabel(c.status)}</span>
               </button>
             </li>
           ))}

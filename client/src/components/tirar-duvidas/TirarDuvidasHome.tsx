@@ -258,7 +258,7 @@ export default function TirarDuvidasHome() {
         {readOnly ? (
           <p className="mx-auto w-full max-w-3xl border-t border-border py-4 text-sm text-muted-foreground">Consulta anterior, com a resposta salva na época. Para continuar o assunto, abra uma nova conversa.</p>
         ) : (
-          <form className="sticky bottom-0 mx-auto w-full max-w-3xl bg-background pb-3 pt-1" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
+          <form className="sticky bottom-0 mx-auto w-full max-w-3xl bg-canvas pb-3 pt-1" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
             <div className="rounded-xl border border-input bg-card p-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
               {(attachments.length > 0 || uploading) && (
                 <ul className="mb-1 flex flex-wrap gap-2 px-1 pt-1">

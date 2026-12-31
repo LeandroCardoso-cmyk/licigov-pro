@@ -68,14 +68,14 @@ export default function AceitarConvite() {
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url(/bg-architecture.jpg)", filter: "brightness(0.3)" }}
       />
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-background/40 to-accent/20" />
+      <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-background/40 to-brand/20" />
 
       <Card className="w-full max-w-md mx-4 relative z-10 shadow-2xl border-primary/20">
         <CardHeader className="space-y-4 text-center pb-6">
           <div className="flex justify-center mb-2">
-            <img src={APP_LOGO} alt={APP_TITLE} className="h-32 sm:h-40 w-auto drop-shadow-2xl" />
+            <img src={APP_LOGO} alt={APP_TITLE} className="h-32 sm:h-40 w-auto" />
           </div>
-          <CardTitle className="text-3xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+          <CardTitle className="text-3xl font-bold bg-gradient-to-r from-primary to-brand bg-clip-text text-transparent">
             Convite institucional
           </CardTitle>
           {organizationName && view.kind !== "invalid" && (

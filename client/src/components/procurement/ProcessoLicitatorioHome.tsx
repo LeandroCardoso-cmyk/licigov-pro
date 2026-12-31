@@ -18,8 +18,8 @@ import { latestOfficialSummary, processStatusLabel, stageLabel } from "../../lib
 const PROCESS_STATUS_CLASSES: Record<string, string> = {
   rascunho: "bg-muted text-muted-foreground",
   em_andamento: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
-  em_revisao: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  emitido: "bg-green-500/15 text-green-600 dark:text-green-400",
+  em_revisao: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  emitido: "bg-green-500/15 text-green-700 dark:text-green-400",
   arquivado: "bg-muted text-muted-foreground",
 };
 
@@ -41,10 +41,10 @@ export default function ProcessoLicitatorioHome({
   });
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex items-center justify-between">
+    <div className="mx-auto max-w-[92rem] p-4 sm:p-6">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Processos Licitatórios
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -56,7 +56,7 @@ export default function ProcessoLicitatorioHome({
         <button
           type="button"
           onClick={onCreateProcess}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="shrink-0 self-start rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           + Novo Processo
         </button>
@@ -114,10 +114,10 @@ export default function ProcessoLicitatorioHome({
                 key={p.id}
                 type="button"
                 onClick={() => onOpenProcess?.(p.id)}
-                className="rounded-xl border border-border bg-card p-5 text-left shadow-sm transition hover:border-primary/40 hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-xl border border-border bg-card p-5 text-left shadow-xs transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="font-mono text-sm font-semibold text-foreground">
+                  <span className="text-base font-bold tabular-nums text-foreground">
                     {p.processNumber}
                   </span>
                   <span
@@ -129,7 +129,7 @@ export default function ProcessoLicitatorioHome({
                     {processStatusLabel(p.status)}
                   </span>
                 </div>
-                <p className="mb-4 line-clamp-2 text-sm text-muted-foreground">
+                <p className="mb-4 line-clamp-2 min-h-[3em] text-sm text-foreground/85">
                   {p.object}
                 </p>
                 <div className="flex items-center justify-between gap-2">

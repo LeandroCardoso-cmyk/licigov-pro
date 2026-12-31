@@ -29,7 +29,7 @@ export default function OperationalMonitoringPanel({ onOpen }: OperationalMonito
         </div>
         <div className="hidden gap-2 sm:flex">
           {Object.entries(SITUATION_LABELS).map(([k, label]) => (
-            <span key={k} className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${SITUATION_CLASSES[k]}`}>{label}</span>
+            <span key={k} className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${SITUATION_CLASSES[k]}`}>{label}</span>
           ))}
         </div>
       </div>
@@ -59,10 +59,10 @@ export default function OperationalMonitoringPanel({ onOpen }: OperationalMonito
                   <td className="px-4 py-3 text-xs text-muted-foreground">{ORIGIN_LABELS[r.origin] ?? RECORD_TYPE_LABELS[r.origin] ?? r.origin}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
                     <span>{operationalStageLabel(r.origin, r.currentStage)}</span>
-                    {documentProgressLabel(r.documentProgress) && <span className="block text-[11px]" data-testid="document-progress">Elaboração: {documentProgressLabel(r.documentProgress)}</span>}
+                    {documentProgressLabel(r.documentProgress) && <span className="block text-2xs" data-testid="document-progress">Elaboração: {documentProgressLabel(r.documentProgress)}</span>}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{r.eventDate ? `${formatDate(r.eventDate)}${r.eventEndDate ? ` a ${formatDate(r.eventEndDate)}` : ""} · ${r.eventTime || "Dia inteiro"}` : "—"}</td>
-                  <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${SITUATION_CLASSES[r.situation] ?? SITUATION_CLASSES.cinza}`}>{situationLabel(r.situation, r.documentProgress)}</span></td>
+                  <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${SITUATION_CLASSES[r.situation] ?? SITUATION_CLASSES.cinza}`}>{situationLabel(r.situation, r.documentProgress)}</span></td>
                 </tr>
               ))}
             </tbody>

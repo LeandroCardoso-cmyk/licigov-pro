@@ -208,7 +208,7 @@ export default function NewDirectContract() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800 p-6">
+    <div className="page-canvas min-h-screen p-6">
       <div className="max-w-4xl mx-auto">
         <div className="mb-8">
           <Button variant="ghost" onClick={() => setLocation("/direct-contracts")} className="mb-4">

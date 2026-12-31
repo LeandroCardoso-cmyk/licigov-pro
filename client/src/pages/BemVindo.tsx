@@ -44,12 +44,12 @@ export default function BemVindo() {
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url(/bg-architecture.jpg)", filter: "brightness(0.3)" }}
       />
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-background/40 to-accent/20" />
+      <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-background/40 to-brand/20" />
 
       <Card className="w-full max-w-md mx-4 relative z-10 shadow-2xl border-primary/20 text-center">
         <CardHeader className="space-y-4 pb-4">
           <div className="flex justify-center">
-            <img src={APP_LOGO} alt={APP_TITLE} className="h-24 sm:h-28 w-auto drop-shadow-2xl" />
+            <img src={APP_LOGO} alt={APP_TITLE} className="h-24 sm:h-28 w-auto" />
           </div>
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
             <CheckCircle2 className="h-7 w-7 text-primary" />

@@ -184,9 +184,9 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   };
 
   return (
-    <section aria-label={`Minuta pelo modelo institucional — ${label}`} className="mt-4 space-y-3 rounded-lg border border-border bg-card p-4" data-testid={`bound-template-${props.kind}`}>
+    <section aria-label={`Minuta pelo modelo institucional — ${label}`} className="mt-4 space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs" data-testid={`bound-template-${props.kind}`}>
       <header className="space-y-1">
-        <h3 className="text-sm font-semibold text-foreground">{label} — minuta pelo modelo institucional</h3>
+        <h3 className="text-base font-semibold text-foreground">{label} — minuta pelo modelo institucional</h3>
         {model.status === "BOUND" ? (
           <p className="text-xs text-muted-foreground" data-testid="bound-template-model">
             Modelo vinculado: <span className="font-medium text-foreground">{model.displayName}</span> — revisão {model.revision} · controle {shortHash(model.semanticHash)}
@@ -214,14 +214,14 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {assist?.available && (
             <button type="button" disabled={!canCompose} onClick={() => void doAssist()} data-testid={`${props.kind}-assisted-draft`}
-              className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
               {assisting ? "Elaborando com IA…" : assist.executionId ? "Refazer minuta assistida" : "Elaborar minuta assistida"}
             </button>
           )}
           <button type="button" disabled={!canCompose} onClick={() => void doCompose(false)}
             className={assist?.available
               ? "rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent disabled:pointer-events-none disabled:text-muted-foreground"
-              : "rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"}>
+              : "rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"}>
             {compose.isPending && !assisting ? "Elaborando…" : draft ? "Recompor minuta pelo modelo" : "Elaborar minuta pelo modelo"}
           </button>
           {(assist?.suggestions ?? 0) > 0 && (
@@ -233,7 +233,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
               <button type="button" onClick={() => void doCompose(true, pendingExecution.current)} className="ml-2 font-medium underline">Substituir e recompor</button>
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             {assist?.available ? "A minuta assistida faz uma chamada de IA: lê o documento importado e os dados do processo e marca cada sugestão para conferência. " : ""}
             Elaborar a minuta pelo modelo não emite, não publica, não altera a etapa e não usa IA.
           </p>
@@ -256,15 +256,15 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
 
       {draft && (
-        <div className="space-y-2 rounded-md border border-border p-2" data-testid="bound-template-current">
+        <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4" data-testid="bound-template-current">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
               {draft.title} · {draft.composedByTemplate ? "composta pelo modelo institucional" : "minuta de outra origem (sem vínculo de composição)"} · controle {shortHash(draft.contentHash)}
             </p>
             <span className="flex gap-2">
-              <button type="button" onClick={() => setExportOpen(true)} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Exportar PDF/DOCX</button>
+              <button type="button" onClick={() => setExportOpen(true)} className="rounded-md border border-input bg-card px-3 py-1.5 text-sm font-medium hover:bg-accent">Exportar PDF/DOCX</button>
               {canAuthor && SECTION_EDITABLE_KINDS.has(props.kind) && editing === null && draft.content !== null && (
-                <button type="button" onClick={() => { setEditing(draft.content); setEditBase({ hash: draft.contentHash, content: draft.content as string }); editKey.current = null; }} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Revisar texto</button>
+                <button type="button" onClick={() => { setEditing(draft.content); setEditBase({ hash: draft.contentHash, content: draft.content as string }); editKey.current = null; }} className="rounded-md border border-input bg-card px-3 py-1.5 text-sm font-medium hover:bg-accent">Revisar texto</button>
               )}
             </span>
           </div>
@@ -273,7 +273,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
               {review.unresolvedMarkers} trecho(s) [REVISAR] no texto — revisão humana obrigatória; a emissão é bloqueada enquanto existirem.
             </p>
           )}
-          {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && !fastKind && <p className="text-[11px] text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}
+          {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && !fastKind && <p className="text-2xs text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}
           {editing !== null ? (
             <div className="space-y-2">
               {editStale && (
@@ -282,18 +282,18 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
                   <button type="button" onClick={reloadEdit} className="ml-2 rounded-md border border-amber-400 px-2 py-0.5 font-medium hover:bg-amber-100 dark:hover:bg-amber-900">Carregar a nova versão (descarta minhas alterações)</button>
                 </div>
               )}
-              <textarea aria-label="Texto da minuta" value={editing} onChange={(e) => setEditing(e.target.value)} rows={16} className="w-full rounded-md border border-input bg-background p-2 font-mono text-xs" />
+              <textarea aria-label="Texto da minuta" value={editing} onChange={(e) => setEditing(e.target.value)} rows={16} className="w-full rounded-lg border border-input bg-card px-4 py-3 font-mono text-sm leading-7" />
               <div className="flex gap-2">
                 <button type="button" disabled={editStale || save.isPending || editing === (editBase?.content ?? draft.content) || !editing.trim()} onClick={() => void doSave()}
-                  className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">{save.isPending ? "Salvando…" : "Salvar alterações"}</button>
-                <button type="button" onClick={stopEdit} className="rounded-md border border-border px-3 py-1.5 text-xs">Cancelar</button>
+                  className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">{save.isPending ? "Salvando…" : "Salvar alterações"}</button>
+                <button type="button" onClick={stopEdit} className="rounded-md border border-input px-3 py-1.5 text-sm font-medium hover:bg-accent">Cancelar</button>
               </div>
             </div>
           ) : (SECTION_EDITABLE_KINDS.has(props.kind) || isContract) && draft.content ? (
-            <div className="max-h-[32rem] overflow-auto rounded-md border border-border p-3"><DocumentMarkdownView content={draft.content} ariaLabel="Minuta elaborada" /></div>
+            <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-card p-5 sm:p-8"><DocumentMarkdownView content={draft.content} ariaLabel="Minuta elaborada" /></div>
           ) : null}
           {/* No DFD, no ETP e no TR o aviso de revisão obrigatória já acompanha a minuta, logo abaixo. */}
-          {!fastKind && <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>}
+          {!fastKind && <p className="text-2xs text-muted-foreground">{view.reviewNotice}</p>}
         </div>
       )}
       {model.status === "BOUND" && references.length > 0 && (
@@ -303,7 +303,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
             <label key={r.kind} className="block text-xs text-foreground">
               <span className="font-medium">{REF_LABEL[r.kind]}{r.required ? "" : " (somente se elaborado)"}</span>
               {r.current ? (
-                <select className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" disabled={!canAuthor}
+                <select className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm" disabled={!canAuthor}
                   value={pins[r.kind] ? r.current.documentId : ""}
                   onChange={(e) => setChosen((c) => ({ ...c, [r.kind]: e.target.value && r.current ? { documentId: r.current.documentId, version: r.current.version, contentHash: r.current.contentHash } : undefined }))}>
                   <option value="">— selecione a versão oficial —</option>

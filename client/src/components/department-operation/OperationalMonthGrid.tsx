@@ -55,7 +55,7 @@ export default function OperationalMonthGrid<T extends OperationalCalendarItem>(
       <div role="group" aria-label={`Calendário de ${grid.label}`} className="overflow-hidden rounded-md border-l border-t border-border">
         <div aria-hidden="true" className="grid grid-cols-7">
           {WEEKDAY_LABELS.map((label) => (
-            <div key={label} className="border-b border-r border-border bg-muted px-1 py-1 text-center text-[11px] font-semibold uppercase text-muted-foreground">{label}</div>
+            <div key={label} className="border-b border-r border-border bg-muted px-1 py-1 text-center text-2xs font-semibold uppercase text-muted-foreground">{label}</div>
           ))}
         </div>
         {grid.weeks.map((week) => (
@@ -74,9 +74,9 @@ export default function OperationalMonthGrid<T extends OperationalCalendarItem>(
                   className={cellClasses(cell)}
                 >
                   <span className="flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between">
-                    <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${cell.isToday ? "bg-indigo-600 font-semibold text-white" : cell.inMonth ? "text-foreground" : "text-muted-foreground"}`}>{cell.dayOfMonth}</span>
+                    <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${cell.isToday ? "bg-primary font-semibold text-primary-foreground" : cell.inMonth ? "text-foreground" : "text-muted-foreground"}`}>{cell.dayOfMonth}</span>
                     {cell.items.length > 0 && (
-                      <span aria-hidden="true" className="rounded-full bg-indigo-100 px-1.5 text-[10px] font-semibold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200 sm:hidden">{cell.items.length}</span>
+                      <span aria-hidden="true" className="rounded-full bg-indigo-100 px-1.5 text-2xs font-semibold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200 sm:hidden">{cell.items.length}</span>
                     )}
                   </span>
                   <span className="hidden w-full flex-col gap-0.5 sm:flex">
@@ -85,13 +85,13 @@ export default function OperationalMonthGrid<T extends OperationalCalendarItem>(
                         key={item.id}
                         data-kind={kind}
                         title={itemTooltip(item, kind, timeLabel)}
-                        className={`block truncate rounded px-1 py-0.5 text-[11px] leading-tight transition-colors ${ITEM_KIND_CLASSES[kind]} ${ITEM_KIND_HOVER_CLASSES[kind]}`}
+                        className={`block truncate rounded px-1 py-0.5 text-2xs leading-tight transition-colors ${ITEM_KIND_CLASSES[kind]} ${ITEM_KIND_HOVER_CLASSES[kind]}`}
                       >
                         {kind !== "allDay" && <span className="mr-1 font-semibold tabular-nums">{timeLabel}</span>}
                         {item.title}
                       </span>
                     ))}
-                    {cell.overflow > 0 && <span className="px-1 text-[11px] font-medium text-muted-foreground">+{cell.overflow}</span>}
+                    {cell.overflow > 0 && <span className="px-1 text-2xs font-medium text-muted-foreground">+{cell.overflow}</span>}
                   </span>
                 </button>
               );
@@ -99,7 +99,7 @@ export default function OperationalMonthGrid<T extends OperationalCalendarItem>(
           </div>
         ))}
       </div>
-      <ul aria-label="Legenda do calendário" className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium text-foreground/80">
+      <ul aria-label="Legenda do calendário" className="flex flex-wrap gap-x-4 gap-y-1 text-2xs font-medium text-foreground/80">
         {(["allDay", "timed", "certame"] as const).map((kind) => (
           <li key={kind} className="flex items-center gap-1.5"><span aria-hidden="true" data-legend={kind} className={`inline-block h-3 w-4 rounded-sm ${ITEM_KIND_CLASSES[kind]}`} />{ITEM_KIND_LABELS[kind]}</li>
         ))}

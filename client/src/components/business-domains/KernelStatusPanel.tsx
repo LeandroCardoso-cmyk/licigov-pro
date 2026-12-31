@@ -41,7 +41,7 @@ export default function KernelStatusPanel({
             <span className="truncate font-mono text-xs text-gray-700">
               {s}
             </span>
-            <span className="inline-flex flex-shrink-0 items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-medium text-green-800">
+            <span className="inline-flex flex-shrink-0 items-center rounded-full bg-green-100 px-2 py-0.5 text-2xs font-medium text-green-800">
               Compartilhado
             </span>
           </div>

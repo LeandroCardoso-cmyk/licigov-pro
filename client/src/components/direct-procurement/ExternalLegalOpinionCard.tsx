@@ -85,7 +85,7 @@ export default function ExternalLegalOpinionCard({ target, readOnly = false }: {
       : { text: "Nenhum parecer externo registrado para este aditivo.", ok: false }) : null);
   const subject = isDirect ? "esta contratação na situação atual" : "a versão vigente do termo deste aditivo";
   const dispensa = outcome === "analise_dispensada";
-  const input = "w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none";
+  const input = "w-full rounded-md border border-input px-2 py-1.5 text-sm focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
   return (
     <div className="space-y-2 border-t border-border pt-3" data-testid="external-legal-opinion">
@@ -104,7 +104,7 @@ export default function ExternalLegalOpinionCard({ target, readOnly = false }: {
           </p>
           <p className={CORRESPONDENCE[ext.correspondence]?.cls}>{CORRESPONDENCE[ext.correspondence]?.label}</p>
           {ext.view.file && (
-            <button type="button" className="text-indigo-600 underline dark:text-indigo-300" onClick={() => setDownloadId(ext.id)}>
+            <button type="button" className="text-primary underline" onClick={() => setDownloadId(ext.id)}>
               Baixar {ext.view.file.name} (sha256 {ext.view.file.sha256.slice(0, 12)}…)
             </button>
           )}

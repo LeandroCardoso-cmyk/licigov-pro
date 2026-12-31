@@ -50,7 +50,7 @@ export default function RequestingUnitField({ processId, onRecorded }: { process
               className="w-full rounded-md border border-input bg-background px-2 py-1.5" />
           </label>
           <button type="button" disabled={record.isPending || (text ?? "").trim().length < 2 || (text ?? "").trim() === state.value} onClick={() => void save()}
-            className="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">{record.isPending ? "Registrando…" : "Registrar unidade"}</button>
+            className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">{record.isPending ? "Registrando…" : "Registrar unidade"}</button>
           {!missing && <button type="button" disabled={record.isPending} onClick={() => setText(null)} className="rounded-md border border-input px-3 py-1.5">Cancelar</button>}
         </div>
       )}

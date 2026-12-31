@@ -15,7 +15,7 @@ export interface StatusBadgeProps {
 export function StatusBadge({ label, tone = "neutral", className = "" }: StatusBadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${statusTone(tone)} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-2xs font-medium ${statusTone(tone)} ${className}`}
     >
       {label}
     </span>

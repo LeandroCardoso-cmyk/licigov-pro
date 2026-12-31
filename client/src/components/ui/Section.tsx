@@ -25,10 +25,10 @@ export interface SectionProps {
 export function Section({ title, description, action, children, className = "" }: SectionProps) {
   return (
     <section className={className}>
-      <div className="mb-4 flex items-end justify-between gap-3 border-b border-border pb-2">
+      <div className="mb-4 flex items-end justify-between gap-3 border-b border-border pb-2.5">
         <div className="min-w-0">
-          <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">{title}</h2>
-          {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+          <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>

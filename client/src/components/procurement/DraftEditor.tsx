@@ -111,7 +111,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
         </div>
       </div>
       {mode === "view" || !canAuthor ? (
-        <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-background p-4">
+        <div className="max-h-[75vh] overflow-auto rounded-xl border border-border bg-card p-5 shadow-xs sm:p-8">
           <DocumentMarkdownView content={text} ariaLabel="Visualização do rascunho" />
         </div>
       ) : (
@@ -126,7 +126,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={18}
-            className="rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-lg border border-input bg-card px-4 py-3 font-mono text-sm leading-7 text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       )}
@@ -140,7 +140,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
           {save.isPending ? "Salvando..." : "Salvar alterações"}
         </button>
         {save.isSuccess && !conflict && !dirty && (
-          <span className="text-sm text-green-600 dark:text-green-400">Alterações salvas.</span>
+          <span className="text-sm text-green-700 dark:text-green-400">Alterações salvas.</span>
         )}
         {save.isError && save.error?.data?.code !== "CONFLICT" && (
           <span className="text-sm text-destructive">{save.error?.message || "Falha ao salvar as alterações."}</span>
