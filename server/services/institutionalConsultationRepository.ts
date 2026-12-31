@@ -8,6 +8,7 @@
  */
 
 import { mysqlConsultationRepository } from "../db/institutionalConsultations";
+import { decideCostReservation, readCostGuard, type ConsultationCostGuard, type ConsultationCostLimits, type CostReservationOutcome } from "../domain/consultationCostGuard";
 import { canReadConsultation, type ConsultationRepository, type ConsultationRecord, type ConsultationSource, type ListOpts } from "../domain/institutionalConsultation";
 
 /**
@@ -18,6 +19,8 @@ import { canReadConsultation, type ConsultationRepository, type ConsultationReco
 export class InMemoryConsultationRepository implements ConsultationRepository {
   private readonly consultations = new Map<string, ConsultationRecord>();
   private readonly sources = new Map<string, ConsultationSource>();
+  /** Órgãos com o limite temporário ligado (no banco: a flag por órgão). */
+  readonly temporaryLimitOrgs = new Set<number>();
 
   async createConsultation(rec: ConsultationRecord): Promise<ConsultationRecord> {
     this.consultations.set(rec.id, rec);
@@ -65,6 +68,19 @@ export class InMemoryConsultationRepository implements ConsultationRepository {
   async verifyTenantOwnership(tenantId: number, id: string): Promise<boolean> {
     const r = this.consultations.get(id);
     return !!r && r.tenantId === tenantId;
+  }
+  /** Sem `await` entre leitura e gravação: atômico neste double, como a transação travada no banco. */
+  async reserveCost(tenantId: number, id: string, limits: ConsultationCostLimits, at: Date): Promise<CostReservationOutcome> {
+    const own = this.consultations.get(id);
+    if (!own || own.tenantId !== tenantId) throw new Error("Consulta não encontrada para reservar o custo.");
+    const others = [...this.consultations.values()].filter(r => r.tenantId === tenantId && r.id !== id).map(r => readCostGuard(r.contextSnapshot));
+    const outcome = decideCostReservation(readCostGuard(own.contextSnapshot), others, limits, at, this.temporaryLimitOrgs.has(tenantId));
+    if (outcome.status === "granted") this.consultations.set(id, { ...own, contextSnapshot: JSON.stringify({ costGuard: outcome.guard }) });
+    return outcome;
+  }
+  async settleCost(tenantId: number, id: string, guard: ConsultationCostGuard): Promise<void> {
+    const r = this.consultations.get(id);
+    if (r && r.tenantId === tenantId) this.consultations.set(id, { ...r, contextSnapshot: JSON.stringify({ costGuard: guard }) });
   }
 }
 

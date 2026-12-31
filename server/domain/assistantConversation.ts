@@ -6,6 +6,7 @@
  * de recuperação de um follow-up, profundidade da resposta, conferência de citações e o que se guarda para reabrir sem reexecutar.
  */
 import { createHash } from "crypto";
+import { CONSULTATION_COST_REFUSED } from "./consultationCostGuard";
 import type { ConsultationRecord, ConsultationSource, EvidenceSufficiency } from "./institutionalConsultation";
 import type { HandoffDecision } from "./assistantHandoff";
 
@@ -298,8 +299,10 @@ export function toTurnView(rec: ConsultationRecord, sources: readonly Consultati
   const open = rec.status === "pending" || rec.status === "processing";
   const stale = open && now - Date.parse(rec.updatedAt || rec.createdAt) > TURN_STALE_MS;
   const state = rec.status === "failed" || stale ? "failed" : open ? "processing" : "answered";
+  // Recusa por limite de custo tem texto próprio, escrito para a pessoa; qualquer outra falha segue com a mensagem genérica.
+  const failure = rec.status === "failed" && rec.errorCode === CONSULTATION_COST_REFUSED && rec.errorMessage ? rec.errorMessage : FAILED_MESSAGE;
   return {
-    id: rec.id, turn: rec.conversationTurn ?? 1, question: rec.question, answer: state === "failed" ? FAILED_MESSAGE : rec.answer, state,
+    id: rec.id, turn: rec.conversationTurn ?? 1, question: rec.question, answer: state === "failed" ? failure : rec.answer, state,
     kind: p?.kind ?? "answer",
     // Consulta anterior a esta versão: o selo de 3 estados não foi guardado; sem base é o único que se sabe com certeza.
     evidenceSufficiency: p ? p.evidenceSufficiency : rec.status === "limited" ? "insuficiente" : null,
