@@ -204,15 +204,15 @@ export interface AnswerConsultationParams {
 }
 
 /** Valores em reais escritos pelo modelo que não vieram de ficha vigente: o texto da lei traz os de 2021 (atualização anual, art. 182). */
-function quotesStaleStatutoryValue(a: InstitutionalConsultationAnswer): boolean {
-  const current = a.passages.filter((p) => KNOWLEDGE_FICHAS.some((f) => `ficha:${f.id}` === p.documentId)).map((p) => p.text).join(" ");
+function quotesStaleStatutoryValue(a: InstitutionalConsultationAnswer, year: number): boolean {
+  const current = a.passages.filter((p) => KNOWLEDGE_FICHAS.some((f) => `ficha:${f.id}` === p.documentId && (!f.validFrom || f.validFrom.startsWith(String(year))))).map((p) => p.text).join(" ");
   const quoted = a.answer.match(/R\$\s?\d[\d.,]*\d|\d[\d.,]*\s*(?:mil|milh(?:ão|ões))\s*(?:de\s+)?reais/gi) ?? [];
   return quoted.some((v) => !current.includes(v.replace(/R\$\s?/i, "R$ "))) && a.passages.some((p) => /R\$\s?\d/.test(p.text) && a.documents.some((d) => d.documentId === p.documentId && /14\.?133/.test(d.title)));
 }
 
 /** Consulta avulsa: valor de 2021 repetido na resposta também baixa o selo (o aviso já está nas limitações). */
 function reviewValues(a: InstitutionalConsultationAnswer, year: number | null): InstitutionalConsultationAnswer {
-  return year !== null && a.evidenceSufficiency === "fundamentada" && quotesStaleStatutoryValue(a) ? { ...a, evidenceSufficiency: "parcial" } : a;
+  return year !== null && a.evidenceSufficiency === "fundamentada" && quotesStaleStatutoryValue(a, year) ? { ...a, evidenceSufficiency: "parcial" } : a;
 }
 
 /**
@@ -243,7 +243,7 @@ function reviewTurnAnswer(a: InstitutionalConsultationAnswer, turn: Consultation
     }
     if (declaresInsufficiency(a.answer)) evidenceSufficiency = "insuficiente";
     const valuesNote = ctx.valuesYear === null ? null : annualValuesNotice(ctx.valuesYear);
-    if (valuesNote && quotesStaleStatutoryValue(a)) {
+    if (valuesNote && ctx.valuesYear !== null && quotesStaleStatutoryValue(a, ctx.valuesYear)) {
       if (evidenceSufficiency === "fundamentada") evidenceSufficiency = "parcial";
       if (!limitations.some((l) => l.includes(valuesNote))) notices.push(valuesNote);
     }

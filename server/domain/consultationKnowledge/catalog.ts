@@ -5,7 +5,7 @@
  * falta nele, com órgão, endereço oficial, vigência e forma de conferência. Nenhuma ficha é transcrição: o texto diz que é resumo.
  * Mudou tema, ficha ou situação de fonte ⇒ muda a versão abaixo (ela entra no hash de contexto de cada resposta).
  */
-export const CONSULTATION_KNOWLEDGE_VERSION = "2027-01-01.v3";
+export const CONSULTATION_KNOWLEDGE_VERSION = "2027-01-01.v4";
 
 export const LEI_14133 = "lei-14133-2021";
 export const LC_123 = "lc-123-2006";
@@ -138,7 +138,7 @@ export const KNOWLEDGE_TOPICS: readonly KnowledgeTopic[] = [
 ];
 
 // ── Fichas ───────────────────────────────────────────────────────────────────
-/** Como a ficha foi conferida. Nenhuma foi confrontada com o arquivo do Diário Oficial nesta versão. */
+/** Como a ficha foi conferida. `texto_oficial`: lida no Planalto ou no Diário Oficial (endereço em `url`). */
 export type FichaVerification = "texto_oficial" | "pagina_oficial_em_busca";
 
 export interface KnowledgeFicha {
@@ -206,7 +206,7 @@ export const KNOWLEDGE_FICHAS: readonly KnowledgeFicha[] = [
 // ── Valores anuais (art. 182) ────────────────────────────────────────────────
 const ANNUAL = "Os valores em reais da Lei nº 14.133/2021 são atualizados todo 1º de janeiro (art. 182).";
 export function annualValuesNotice(year: number): string {
-  if (year <= 2026) return `${ANNUAL} Para 2026 valem os do Decreto nº 12.807/2025, não os do texto original da lei: confirme no PNCP antes de usar.`;
+  if (year === 2026) return `${ANNUAL} Para 2026 valem os do Decreto nº 12.807/2025, não os do texto original da lei: confirme no PNCP antes de usar.`;
   if (year === 2027) return `${ANNUAL} Para 2027 valem os da Portaria MGI nº 10.379/2026, não os do texto original da lei nem os de 2026: confirme no PNCP antes de usar.`;
   return `${ANNUAL} Os de ${year} não estão no acervo consultado: confirme no PNCP antes de usar.`;
 }

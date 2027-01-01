@@ -1,6 +1,6 @@
 # Tira-Dúvidas — curadoria do conhecimento
 
-> Curadoria `2027-01-01.v3`. Mapeia o que o Tira-Dúvidas lê, de onde vem, o que foi conferido e o que falta. Conferir fonte aqui é
+> Curadoria `2027-01-01.v4`. Mapeia o que o Tira-Dúvidas lê, de onde vem, o que foi conferido e o que falta. Conferir fonte aqui é
 > trabalho de engenharia, não validação jurídica: o gabarito ainda depende do Owner e, quando preciso, de profissional jurídico.
 
 ## Como funciona
@@ -49,7 +49,8 @@ proteção autoral (Lei nº 9.610/1998, art. 8º, IV).
 ### Valores anuais
 
 O Decreto nº 12.807/2025 delegou as atualizações seguintes à autoridade máxima do Ministério da Gestão. A **Portaria MGI nº 10.379/2026** (DOU de
-31/12/2026, seção 1, p. 290) traz os valores em vigor desde 1º/01/2027. Só entra na resposta a ficha do ano da pergunta. Sem ficha do ano, o selo
+31/12/2026, seção 1, p. 290) traz os valores em vigor desde 1º/01/2027. Só entra como vigente a ficha do ano em que se pergunta. Ficha de
+outro ano, citada pelo nome ou pelo ano ("em 2026"), entra identificada como fora da vigência, com a do ano ao lado, aviso e selo mais baixo. Sem ficha do ano, o selo
 baixa e o aviso manda conferir no PNCP. Todo fim de ano: conferir o ato no DOU, acrescentar a ficha em `ANNUAL_VALUES_FICHAS` e o aviso do ano.
 
 ## Banco de avaliação

@@ -30,7 +30,7 @@ const AMENDS_OTHER_LAW = /^(?:177|178|179|180|337(?:-[A-Z])?)$/;
 const CITATION_WORDS = new Set(["art", "artigo", "artigos", "lei", "133", "14133", "inciso", "paragrafo", "caput", "complementar", "decreto", "sobre", "voce", "nessa", "nesse"]);
 
 export type KnowledgeNoticeCode =
-  | "valores_anuais" | "norma_fora_do_acervo" | "lei_revogada" | "artigo_inexistente" | "redacao_desatualizada" | "trecho_incompleto" | "manual_tce_antigo" | "sem_acervo_tcu" | "lc238_vigente" | "lei_especial" | "orgao_presumido" | "fora_da_materia";
+  | "valores_anuais" | "valores_de_outro_ano" | "norma_fora_do_acervo" | "lei_revogada" | "artigo_inexistente" | "redacao_desatualizada" | "trecho_incompleto" | "manual_tce_antigo" | "sem_acervo_tcu" | "lc238_vigente" | "lei_especial" | "orgao_presumido" | "fora_da_materia";
 export interface KnowledgeNotice { readonly code: KnowledgeNoticeCode; readonly text: string; /** Impede o selo de maior confiança. */ readonly lowersSeal: boolean }
 /** Fica em `metadata.consultationKnowledge`: entra no hash do contexto e no registro da resposta. */
 export interface ConsultationKnowledgeAudit {
@@ -132,7 +132,7 @@ export function resolveConsultationKnowledge(shared: OfficialCorpusBuildResult, 
   const pushRef = (r: KnowledgeRef, score: number): void => {
     if ("ficha" in r) {
       const f = KNOWLEDGE_FICHAS.find((x) => x.id === r.ficha)!;
-      if (isFichaCurrent(f, asOf) && !entries.some((e) => e.doc.normId === f.normId)) entries.push(fichaEntry(f, score));
+      if (isFichaCurrent(f, asOf) && !entries.some((e) => e.doc.normId === f.normId)) entries.push(fichaEntry(f, score, asOf));
       // Pediu uma norma só: o tema não traz outra por conta própria.
     } else if (requestedOnly.size === 0 || requestedOnly.has(r.norm)) pushArticle(r.norm, r.art, r.parts ?? [], score);
   };
@@ -143,7 +143,7 @@ export function resolveConsultationKnowledge(shared: OfficialCorpusBuildResult, 
       if (byNorm.has(a.norm)) notices.push({ code: "artigo_inexistente", lowersSeal: true, text: `Não localizei o art. ${a.art} em ${byNorm.get(a.norm)!.official.title} no texto do acervo. Confira o número.` });
     }
   }
-  for (const f of KNOWLEDGE_FICHAS) if (cited.known.includes(f.normId) && !entries.some((e) => e.doc.normId === f.normId)) entries.push(fichaEntry(f, 1));
+  for (const f of KNOWLEDGE_FICHAS) if (cited.known.includes(f.normId) && !entries.some((e) => e.doc.normId === f.normId)) entries.push(fichaEntry(f, 1, asOf));
   // Norma local citada sem artigo: a busca dentro dela vem antes das leis gerais.
   for (const norm of cited.known) {
     const d = byNorm.get(norm);
@@ -158,7 +158,12 @@ export function resolveConsultationKnowledge(shared: OfficialCorpusBuildResult, 
   // Trecho fixado com valor em reais da lei nunca vai sozinho: a ficha do ano entra junto, e o aviso sai abaixo.
   const showsLegalValue = (e: Entry): boolean => (e.doc.normId === LEI_14133 && /R\$\s?\d/.test(e.passage.text)) || (year >= 2027 && e.doc.normId === LC_123 && e.art === "48");
   const ofYear = KNOWLEDGE_FICHAS.find((f) => ANNUAL_VALUES_FICHAS.includes(f.id) && isFichaCurrent(f, asOf));
-  if (ofYear && entries.some(showsLegalValue) && !entries.some((e) => e.doc.normId === ofYear.normId)) entries.push(fichaEntry(ofYear, 0.5));
+  // Ano escrito na pergunta ("limite em 2026"): a ficha daquele ano entra identificada, ao lado da vigente e nunca no lugar dela.
+  const isAnnual = (e: Entry): boolean => KNOWLEDGE_FICHAS.some((f) => f.normId === e.doc.normId && ANNUAL_VALUES_FICHAS.includes(f.id));
+  const otherYears = entries.some((e) => showsLegalValue(e) || isAnnual(e)) ? [...new Set([...question.matchAll(OTHER_YEAR)].map((m) => Number(m[1])))].filter((y) => y !== year) : [];
+  for (const f of KNOWLEDGE_FICHAS) if (ANNUAL_VALUES_FICHAS.includes(f.id) && otherYears.includes(Number(f.validFrom?.slice(0, 4))) && !entries.some((e) => e.doc.normId === f.normId)) entries.push(fichaEntry(f, 0.6, asOf));
+  const pastValues = entries.filter((e) => isAnnual(e) && e.doc.status !== "vigente");
+  if (ofYear && (entries.some(showsLegalValue) || pastValues.length > 0) && !entries.some((e) => e.doc.normId === ofYear.normId)) entries.push(fichaEntry(ofYear, 0.5, asOf));
 
   // 3. O que a busca por palavras trouxe, sem as fontes alheias à pergunta.
   const outside = dropOutsideDomain && !pinned && isOutsideDomain(question, params.query);
@@ -203,6 +208,14 @@ export function resolveConsultationKnowledge(shared: OfficialCorpusBuildResult, 
   if (incomplete) notices.push({ code: "trecho_incompleto", lowersSeal: true, text: "Nem tudo o que a pergunta alcança coube nos trechos lidos. Abra a fonte oficial para ver os dispositivos por inteiro, ou pergunte um por vez." });
   if (year >= 2027 && entries.some((e) => e.doc.normId === LC_123 && (e.art === "48" || e.art === "49"))) notices.push({ code: "lc238_vigente", lowersSeal: false, text: "Desde 1º/01/2027 o teto da licitação exclusiva para ME/EPP é o valor do art. 75, I, da Lei nº 14.133/2021 (Lei Complementar nº 238/2026), e não mais R$ 80.000,00. A mesma lei admite licitação só para MEI até a metade do valor do art. 75, II. Para processo iniciado antes, confirme a regra de transição." });
   if (entries.some(showsLegalValue)) notices.push({ code: "valores_anuais", lowersSeal: !ofYear, text: annualValuesNotice(year) });
+  if (pastValues.length > 0 || otherYears.length > 0) {
+    const missing = otherYears.filter((y) => !pastValues.some((e) => KNOWLEDGE_FICHAS.some((f) => f.normId === e.doc.normId && f.validFrom?.startsWith(String(y)))));
+    notices.push({ code: "valores_de_outro_ano", lowersSeal: true, text: [
+      ...pastValues.map((e) => `${e.doc.title}: ${e.passage.identifier.replace(" (ficha)", "")}, que não valem em ${year}.`),
+      ...(missing.length > 0 ? [`Os valores de ${missing.join(" e ")} não estão no acervo consultado.`] : []),
+      "Confira na fonte oficial qual ano se aplica ao seu processo.",
+    ].join(" ") });
+  }
   if (outside) notices.push({ code: "fora_da_materia", lowersSeal: true, text: "A pergunta parece estar fora de licitações e contratos públicos, que é a matéria do Tira-Dúvidas. Se houver relação, diga qual é a contratação." });
 
   // 5. Mesmo contrato de contexto, refeito: o hash cobre versão da curadoria, trechos e avisos.
@@ -240,14 +253,16 @@ function entryOf(d: IngestedDocument, blockId: string, title: string, identifier
   };
 }
 
-function fichaEntry(f: KnowledgeFicha, score: number): Entry {
+/** Anos civis escritos por extenso; número de norma ("14.133/2021", "10.379, de 30 de dezembro de 2026") não é ano de referência. */
+const OTHER_YEAR = /(?<![\d/.])(?<!\d,? de )(?<!\b(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro) de )(20\d{2})(?![\d/]|\.\d)/gi;
+function fichaEntry(f: KnowledgeFicha, score: number, asOf: string): Entry {
   const documentId = `ficha:${f.id}`;
   const version = `ficha v${f.version}`;
   const common = { documentId, authority: f.authority, version, jurisdiction: f.jurisdiction, bindingLevel: f.bindingLevel };
   const lineageId = createHash("sha256").update(JSON.stringify(f)).digest("hex").slice(0, 32);
   return {
     art: null, paths: [], passage: { documentId, normId: f.normId, blockId: `${documentId}@${f.version}:${lineageId.slice(0, 8)}`, identifier: f.identifier, text: f.text, score },
-    doc: { ...common, normId: f.normId, title: f.title, status: "vigente" },
+    doc: { ...common, normId: f.normId, title: f.title, status: isFichaCurrent(f, asOf) ? "vigente" : "fora_da_vigencia" },
     citation: { ...common, reference: `${f.title} — ${f.identifier}`, lineageId },
     explain: { ...common, reason: "Ficha curada do Tira-Dúvidas, com endereço oficial e data de conferência.", lineageId },
   };

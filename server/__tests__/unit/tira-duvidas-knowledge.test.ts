@@ -187,6 +187,29 @@ describe("avisos com data", () => {
     expect(annualValuesNotice(2028)).toContain("Os de 2028 não estão no acervo");
   });
 
+  it("valor de um ano nunca sai como vigente em outro", () => {
+    const look = (q: string, askedAt: string) => {
+      const pkg = resolve(q, askedAt);
+      return { status: Object.fromEntries(pkg.documents.filter((d) => /12807|10379/.test(d.normId)).map((d) => [d.normId, d.status])), notice: readKnowledgeAudit(pkg)!.notices.find((x) => x.code === "valores_de_outro_ano") };
+    };
+    const both = { "decreto-12807-2025": "fora_da_vigencia", "portaria-mgi-10379-2026": "vigente" };
+    // Ficha vencida citada pelo nome e pergunta que nomeia o ano anterior: entram identificadas, com a do ano ao lado.
+    for (const q of ["Quais os valores do Decreto nº 12.807/2025?", "Qual era o limite de dispensa para compras em 2026?"]) {
+      const r = look(q, "2027-01-04T12:00:00.000Z");
+      expect(r.status).toEqual(both);
+      expect(r.notice).toMatchObject({ lowersSeal: true, text: expect.stringContaining("Valores de 2026, que não valem em 2027") });
+    }
+    // Ano sem ficha: diz que falta, sem oferecer o de outro ano.
+    const y24 = look("Qual o limite de valor para dispensa de compras em 2024?", "2027-01-04T12:00:00.000Z");
+    expect(y24.status).toEqual({ "portaria-mgi-10379-2026": "vigente" });
+    expect(y24.notice).toMatchObject({ lowersSeal: true, text: expect.stringContaining("Os valores de 2024 não estão no acervo") });
+    // Ano corrente, número e data de norma não são outro ano.
+    for (const q of ["Qual o limite de valor para dispensa de compras em 2027?", "Qual o limite de valor do art. 75 da Lei nº 14.133/2021?", "Qual o limite de valor da dispensa na Lei nº 14.133 de 2021?", "Quais os valores da Portaria MGI nº 10.379, de 30 de dezembro de 2026?"]) expect(look(q, "2027-01-04T12:00:00.000Z").notice).toBeUndefined();
+    expect(annualValuesNotice(2025)).toContain("Os de 2025 não estão no acervo");
+    expect(annualValuesNotice(2025)).not.toContain("12.807");
+    expect(annualValuesNotice(2026)).toContain("12.807");
+  });
+
   it("avisa norma ausente, artigo inexistente, lei revogada, redação desatualizada e falta do TCU", () => {
     expect(codes("O que diz o Acórdão 1234/2020 do TCU?")).toEqual(["norma_fora_do_acervo", "sem_acervo_tcu"]);
     expect(codes("O art. 300 da Lei 14.133 trata de quê?")).toContain("artigo_inexistente");
@@ -275,6 +298,15 @@ describe("conversa", () => {
     expect(turn.limitations.filter((l) => l.includes("atualizados todo 1º de janeiro"))).toHaveLength(1);
     expect(turn.evidenceSufficiency).toBe("parcial");
     expect(ai.calls[0]!.user).toContain("[Avisos do sistema sobre as fontes");
+  });
+
+  it("valor do ano anterior na resposta não passa por vigente", async () => {
+    const at = async (reply: string, correlationId: string) => {
+      ai.reply = reply;
+      return (await answerConsultation({ organizationId: ORG, userId: 1, question: "Qual o limite de valor da dispensa para compras?", correlationId, createdAt: () => "2027-01-04T12:00:00.000Z" })).evidenceSufficiency;
+    };
+    expect(await at("O limite é R$ 68.817,19 (art. 75, II, da Lei nº 14.133/2021).", "ano-1")).toBe("fundamentada");
+    expect(await at("O limite é R$ 65.492,11 (art. 75, II, da Lei nº 14.133/2021).", "ano-2")).toBe("parcial");
   });
 
   it("conversa nova não herda o assunto da anterior", async () => {
