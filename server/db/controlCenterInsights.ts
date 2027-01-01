@@ -263,8 +263,8 @@ export async function getAlertSnapshot(now: Date = new Date()): Promise<AlertSna
  */
 export async function getAiUsageSummary(now: Date = new Date(), monthsBack = 6) {
   const db = await requireControlCenterDb();
-  const today = calendarDateInSaoPaulo(now);
-  const months = lastMonths(today, monthsBack);
+  // O medidor grava e agrupa em UTC: pelo mês de São Paulo, as chamadas das três últimas horas do mês sumiam da série.
+  const months = lastMonths(now.toISOString().slice(0, 10), monthsBack);
   const since = `${months[0]}-01 00:00:00.000`;
   const L = aiUsageLedgerTable;
   const monthExpr = sql<string>`DATE_FORMAT(${L.createdAt}, '%Y-%m')`;

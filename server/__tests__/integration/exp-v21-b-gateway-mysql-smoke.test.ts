@@ -20,6 +20,8 @@ import { registerMcpGateway } from "../../mcp/gateway";
 import { invalidateFlagCache } from "../../services/featureFlagService";
 import { MCP_TOOLS } from "../../mcp/tools";
 import { resolveTenantFlag, setTenantFlag } from "../../services/featureFlagAdminService";
+import { CONSULTATION_TEMPORARY_LIMIT_FLAG, CONSULTATION_TEMPORARY_LIMIT_MICRO_USD } from "../../domain/consultationCostGuard";
+import { mysqlConsultationRepository } from "../../db/institutionalConsultations";
 import { CHATGPT_CLIENT_ID, CHATGPT_FLAG } from "../helpers/mcpChatgptCatalog";
 
 const A = 998431;
@@ -433,6 +435,87 @@ describe.skipIf(!process.env.DATABASE_URL)("MCP Gateway — banco e procedures r
         await api.setPolicy({ enabled: true, writeEnabled, expectedRowVersion: (await api.overview()).policy.rowVersion });
         expect((await rpc(t.access, "tools/list")).body.result.tools).toHaveLength(11);
       }
+    });
+
+    // OPS-RELIABILITY-RELEASE-01 — as duas famílias de controle moram na MESMA tabela e passam pelo MESMO serviço: mudar uma não pode mexer na outra.
+    describe("limite temporário de custo do Tira-Dúvidas × controles do MCP", () => {
+      const COST = CONSULTATION_TEMPORARY_LIMIT_FLAG;
+      const cost = (enabled: boolean, org = A) => setTenantFlag({ organizationId: org, flagName: COST, enabled, reason: "teste sintético", idempotencyKey: key(), actorUserId: users[`${A}:admin`], correlationId: key() });
+      const MCP_STATE: Array<[string, string]> = [["mcp_org_policies", "organization_id"], ["mcp_org_app_policies", "organization_id"], ["mcp_connections", "organization_id"], ["mcp_tokens", "organization_id"], ["mcp_authorization_codes", "organization_id"]];
+      /** Tudo o que decide o acesso do MCP nos dois órgãos, mais as flags dos dois órgãos e as globais, sem as linhas de `except`. */
+      const state = async (except: string, mcp = true) => JSON.stringify([
+        ...(mcp ? await Promise.all(MCP_STATE.map(([t, c]) => rows(`SELECT * FROM ${t} WHERE ${c} IN (?, ?) ORDER BY 1, 2`, [A, B]))) : []),
+        await rows("SELECT * FROM tenant_feature_flags WHERE organizationId IN (?, ?) AND flagName <> ? ORDER BY 1, 2", [A, B, except]), await rows("SELECT * FROM feature_flags ORDER BY name"),
+      ]);
+      const costRows = () => rows("SELECT * FROM tenant_feature_flags WHERE flagName = ? AND organizationId IN (?, ?) ORDER BY organizationId", [COST, A, B]);
+      /** Limite aplicado a uma reserva REAL do órgão (transação no banco, sem IA): valor do limite temporário, ou null se ele não vale. */
+      const limitInForce = async (org: number): Promise<number | null> => {
+        const id = `cx${++seq}-${run}`;
+        await conn.execute("INSERT INTO institutional_consultations (id, organization_id, user_id, question) VALUES (?, ?, ?, 'Pergunta sintética')", [id, org, users[`${org}:operator`]]);
+        try {
+          const r = await mysqlConsultationRepository.reserveCost(org, id, { messageMicroUsd: 1_000, orgWindowMicroUsd: 1_000_000 }, new Date());
+          expect(r.status).toBe("granted");
+          return r.status === "granted" ? r.guard.temporaryLimitMicroUsd ?? null : null;
+        } finally { await conn.execute("DELETE FROM institutional_consultations WHERE id = ?", [id]); }
+      };
+      afterAll(async () => { await conn.execute("DELETE FROM tenant_feature_flags WHERE flagName = ? AND organizationId IN (?, ?)", [COST, A, B]); });
+
+      it("ligar, desligar e religar o limite preserva políticas, conexões, código pendente e flags do MCP nos dois órgãos", async () => {
+        const apps = [await connect("operator"), await connect("operator", A, READ, CHATGPT), await connect("operator", B)];
+        const pending = await authorize("operator", A, READ, CHATGPT);
+        const usable = async () => { for (const t of apps) expect((await rpc(t.access, "tools/list")).status).toBe(200); };
+        await usable();
+        const before = await state(COST);
+        expect([await limitInForce(A), await limitInForce(B)]).toEqual([null, null]);
+        for (const on of [true, false, true, false]) {
+          await cost(on);
+          expect(await state(COST)).toBe(before);
+          expect([await limitInForce(A), await limitInForce(B)]).toEqual([on ? CONSULTATION_TEMPORARY_LIMIT_MICRO_USD : null, null]);
+          const [log] = await rows("SELECT action, details FROM activity_logs WHERE organizationId = ? AND entityType = 'feature_flag' ORDER BY id DESC LIMIT 1", [A]);
+          expect([log.action, JSON.parse(log.details).flagName]).toEqual([on ? "feature_flag_enabled" : "feature_flag_disabled", COST]);
+          expect(JSON.parse(log.details)).not.toHaveProperty("mcpApps"); // nenhuma conexão encerrada por tabela
+        }
+        await usable();
+        expect((await token(pending)).status).toBe(200);
+        expect((await refresh(apps[1].refresh)).status).toBe(200);
+        expect((await costRows()).map((r) => [r.organizationId, r.enabled])).toEqual([[A, 0]]); // nenhuma linha criada no outro órgão
+      });
+
+      it.each([[true, CONSULTATION_TEMPORARY_LIMIT_MICRO_USD], [false, null]] as const)("com o limite em %s, desligar e religar cada controle do MCP não muda o limite em nenhum órgão", async (on, expected) => {
+        await cost(on);
+        const before = await costRows();
+        const global = JSON.stringify(await rows("SELECT * FROM feature_flags ORDER BY name"));
+        const other = JSON.stringify(await rows("SELECT * FROM tenant_feature_flags WHERE organizationId = ? ORDER BY flagName", [B]));
+        const general = async (enabled: boolean) => { const api = (await screen("admin")).mcpConnections; return api.setPolicy({ enabled, writeEnabled: enabled, expectedRowVersion: (await api.overview()).policy.rowVersion }); };
+        for (const [what, change] of [["liberação do ChatGPT", (v: boolean) => release(A, v)], ["flag geral", (v: boolean) => release(A, v, "FF_MCP_GATEWAY")], ["política geral", general], ["aplicativo no órgão", (v: boolean) => decide(v)]] as const) {
+          for (const v of [false, true]) {
+            await change(v);
+            expect(await costRows(), `${what}: ${v}`).toEqual(before);
+            expect([await limitInForce(A), await limitInForce(B)], `${what}: ${v}`).toEqual([expected, null]);
+            expect((await resolveTenantFlag(COST, A)).effectiveValue, `${what}: ${v}`).toBe(on);
+          }
+        }
+        expect(JSON.stringify(await rows("SELECT * FROM feature_flags ORDER BY name"))).toBe(global);
+        expect(JSON.stringify(await rows("SELECT * FROM tenant_feature_flags WHERE organizationId = ? ORDER BY flagName", [B]))).toBe(other);
+        expect(await app()).toMatchObject({ state: "available" });
+      });
+
+      it("valor GLOBAL de uma família não liga a outra, nem a própria, em órgão nenhum", async () => {
+        await cost(false);
+        const before = [await state(COST, true), await costRows()];
+        await conn.execute("INSERT INTO feature_flags (name, enabled) VALUES (?, 1)", [COST]);
+        try {
+          expect([await limitInForce(A), await limitInForce(B)]).toEqual([null, null]);
+          expect(await app(B)).toMatchObject({ released: false, state: "app_not_released" });
+        } finally { await conn.execute("DELETE FROM feature_flags WHERE name = ?", [COST]); }
+        const mcp = ["FF_MCP_GATEWAY", "FF_MCP_APP_CHATGPT"];
+        for (const name of mcp) await conn.execute("INSERT INTO feature_flags (name, enabled) VALUES (?, 1)", [name]);
+        try {
+          expect([await limitInForce(A), await limitInForce(B)]).toEqual([null, null]);
+          expect(await app(B)).toMatchObject({ released: false, state: "app_not_released" });
+        } finally { await conn.execute("DELETE FROM feature_flags WHERE name IN (?, ?)", mcp); }
+        expect([await state(COST, true), await costRows()]).toEqual(before);
+      });
     });
 
     it("flag geral só no valor GLOBAL, ou ainda no cache de outra instância, não serve ao ChatGPT", async () => {

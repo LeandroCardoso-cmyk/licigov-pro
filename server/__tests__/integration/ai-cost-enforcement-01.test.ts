@@ -86,7 +86,12 @@ const taskInput = (over: Partial<Parameters<typeof executeCognitiveTask>[0]> = {
   query: "Analisar cláusulas obrigatórias de um contrato sintético.", businessDomain: "contratos", maxOutputTokens: 2000, ...over,
 });
 
-afterEach(() => { setActiveProvider(null); meterState.fail = false; });
+/** Orçamentos anteriores a 01/01/2027 (HOM-FAST-01). Literais: o histórico não pode acompanhar o padrão vigente. */
+const BUDGETS_2026 = { document: 0.5, contract: 1 } as const;
+/** Fixa só a data (os temporizadores seguem reais): a tarifa tem vigência, e o valor esperado não pode depender do dia em que o teste roda. */
+const onDate = (iso: string | Date) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(iso) });
+
+afterEach(() => { vi.useRealTimers(); setActiveProvider(null); meterState.fail = false; });
 
 // ─── CA-AIC01 — modelo e tarifa aplicáveis ─────────────────────────────────────────
 describe("CA-AIC01 — modelo efetivo e tarifa versionada", () => {
@@ -252,10 +257,11 @@ describe("CA-AIC05 — orçamento agregado entre os três copilotos concorrentes
     expect(res.perCopilot.every((p) => p.execution.status === "failed" && p.execution.errorCode === "CognitiveBudgetRefusedError")).toBe(true);
     expect(b.refusals).toHaveLength(3);
   });
-  it("orquestrador com o orçamento oficial da operação (US$ 1,00): 3 chamadas, total reservado ≤ orçamento", async () => {
+  it("orquestrador com o orçamento de 2026 (US$ 1,00) na tarifa de 2026: 3 chamadas, total reservado ≤ orçamento", async () => {
+    onDate(DEC_15);
     const { provider, calls } = fakeProvider({});
     setActiveProvider(provider);
-    const b = openCognitiveBudget({ tenantId: 3, operation: "contract_document_generation:contrato", correlationId: "c", limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation });
+    const b = openCognitiveBudget({ tenantId: 3, operation: "contract_document_generation:contrato", correlationId: "c", limitUsd: BUDGETS_2026.contract });
     const res = await orchestrateMultiCopilot({
       organizationId: 3, request: "Elaborar minuta de contrato sintético", copilotTypes: CONTRACT_DOMAIN_COPILOTS, correlationId: "aic-mco2", costBudget: b,
     });
@@ -265,6 +271,24 @@ describe("CA-AIC05 — orçamento agregado entre os três copilotos concorrentes
     expect(s.executions).toBe(3);
     expect(s.consumedConservativeMicroUsd).toBeLessThanOrEqual(usdToMicroUsd(1));
     expect(s.confirmedMicroUsd).toBeNull();
+  });
+  it("na tarifa de 01/01/2027 o teto antigo (US$ 1,00) NÃO cobre os 3 copilotos: o orquestrador isolado recusa o excedente e o serviço de contrato recusa tudo antes da 1ª chamada; o padrão vigente cobre", async () => {
+    onDate("2027-01-01T00:00:00Z");
+    const generate = async (limitUsd: number) => {
+      const { provider, calls } = fakeProvider({});
+      setActiveProvider(provider);
+      const costBudget = openCognitiveBudget({ tenantId: 3, operation: "contract_document_generation:contrato", correlationId: "c", limitUsd });
+      const res = await orchestrateMultiCopilot({ organizationId: 3, request: "Elaborar minuta de contrato sintético", copilotTypes: CONTRACT_DOMAIN_COPILOTS, correlationId: `aic-2027-${limitUsd}`, costBudget });
+      return { calls: calls.length, refused: res.perCopilot.filter((p) => p.execution.status === "failed" && p.execution.errorCode === "CognitiveBudgetRefusedError").length };
+    };
+    expect(await generate(BUDGETS_2026.contract)).toEqual({ calls: 1, refused: 2 });
+    expect(await generate(DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation)).toEqual({ calls: 3, refused: 0 });
+    // Viabilidade conferida por `contractService` antes de qualquer chamada: a geração real nem começa com US$ 1,00.
+    const feasible = (limitUsd: number) => () => assertBudgetFeasible(
+      openCognitiveBudget({ tenantId: 3, operation: "contract_document_generation:contrato", correlationId: "c", limitUsd }),
+      plannedOutputCostFloorMicroUsd(CONTRACT_DOMAIN_COPILOTS.map((c) => COPILOT_TASK[c])), "contract_document_generation");
+    expect(feasible(BUDGETS_2026.contract)).toThrow(COGNITIVE_BUDGET_EXCEEDED);
+    expect(feasible(DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation)).not.toThrow();
   });
   it("piso planejado (só saída) dos 3 copilotos com o pipeline efetivo e recusa antecipada quando inviável", () => {
     const { provider } = fakeProvider({});
@@ -369,6 +393,7 @@ describe("CA-AIC09/10 — motor existente preservado; sem orçamento o comportam
     expect(exec.stages.map((s) => s.stage)).not.toContain("cost_guard");
   });
   it("com costBudget as etapas oficiais e os parâmetros enviados ao provedor não mudam (mesmo maxTokens/mensagens)", async () => {
+    onDate(DEC_15);
     const { provider, calls } = fakeProvider({});
     setActiveProvider(provider);
     const without = await executeCognitiveTask(taskInput());
@@ -380,7 +405,7 @@ describe("CA-AIC09/10 — motor existente preservado; sem orçamento o comportam
     expect(exec.costGuard?.enforced).toBe(true);
     expect(exec.costGuard?.estimatedMicroUsd).toBe(Math.ceil((400 * 750 + 50 * 3750) / 1000));
   });
-  it("ETP pelo motor existente (mock offline) gera normalmente dentro do orçamento oficial de US$ 0,50", async () => {
+  it("ETP pelo motor existente (mock offline) gera normalmente dentro do orçamento oficial da operação", async () => {
     const corpus = buildOfficialKnowledgeCorpus({ correlationId: "aic-corpus-ok" });
     const b = openCognitiveBudget({ tenantId: 3, operation: "document_authoring:etp", correlationId: "c", limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.document_authoring });
     // Sem provider configurado em teste ⇒ MockAIProvider (custo zero, AI-015 autoriza só em dev/test).
@@ -389,9 +414,10 @@ describe("CA-AIC09/10 — motor existente preservado; sem orçamento o comportam
     expect(b.reservations).toHaveLength(1);
     expect(buildMockProviderAuthoring).toBeTypeOf("function");
   });
-  it("orçamentos das operações da HOM-FAST-01 somam US$ 2,00 (ETP + TR + Contrato)", () => {
-    const total = COGNITIVE_OPERATION_BUDGETS_USD.document_authoring * 2 + COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation;
-    expect(usdToMicroUsd(total)).toBe(2_000_000);
+  it("orçamentos padrão de ETP + TR + Contrato somam US$ 4,00 desde 01/01/2027 (eram US$ 2,00 na HOM-FAST-01)", () => {
+    const d = DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD;
+    expect(usdToMicroUsd(d.document_authoring * 2 + d.contract_document_generation)).toBe(4_000_000);
+    expect(usdToMicroUsd(BUDGETS_2026.document * 2 + BUDGETS_2026.contract)).toBe(2_000_000);
   });
 });
 
@@ -399,21 +425,42 @@ describe("CA-AIC09/10 — motor existente preservado; sem orçamento o comportam
 import { resolveCognitiveOperationBudgetsUsd, DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD } from "../../config/ai";
 describe("Auditoria P1-1 — mudança de tarifa (01/01/2027) é recusada antes da IA e o orçamento é decisão explícita", () => {
   const etpLike = { ...BASE, maxOutputTokens: 32_000, maxAttempts: 2, messages: [{ content: "x".repeat(24_000) }] };
-  it("com a tarifa de 2027 e o orçamento padrão (US$ 0,50) o ETP é recusado ANTES da chamada (nunca subestimado)", () => {
+  it("com a tarifa de 2027 o teto antigo (US$ 0,50) recusa o ETP ANTES da chamada; o padrão vigente (US$ 1,00) cobre", () => {
     const c = computeExecutionCostCeiling({ ...etpLike, at: new Date("2027-01-02T12:00:00Z") });
     if (!c.provable) throw new Error("esperado demonstrável");
     expect(c.priceVersionEntry).toMatchObject({ inputMicroUsdPerKTok: 1500, outputMicroUsdPerKTok: 7500 });
-    const b = openCognitiveBudget({ tenantId: 3, operation: "document_authoring:etp", correlationId: "c", limitUsd: DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.document_authoring });
+    const b = openCognitiveBudget({ tenantId: 3, operation: "document_authoring:etp", correlationId: "c", limitUsd: BUDGETS_2026.document });
     expect(() => reserveExecution(b, { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling: c })).toThrow(COGNITIVE_BUDGET_EXCEEDED);
-    const raised = openCognitiveBudget({ tenantId: 3, operation: "document_authoring:etp", correlationId: "c", limitUsd: 1 });
+    const raised = openCognitiveBudget({ tenantId: 3, operation: "document_authoring:etp", correlationId: "c", limitUsd: DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.document_authoring });
     expect(() => reserveExecution(raised, { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling: c })).not.toThrow();
   });
-  it("orçamentos: defaults da HOM-FAST-01; ENV válido sobrescreve; inválido/negativo/acima de US$ 10 ⇒ default", () => {
-    expect(resolveCognitiveOperationBudgetsUsd({})).toEqual({ document_authoring: 0.5, contract_document_generation: 1, direct_justification_suggestion: 0.5 });
+  it("a virada é em UTC: no último segundo de 2026 o teto antigo ainda cobre o ETP; à meia-noite já não", () => {
+    const reserve = (at: string) => () => {
+      const ceiling = computeExecutionCostCeiling({ ...etpLike, windowMs: 0, at: new Date(at) });
+      if (!ceiling.provable) throw new Error("esperado demonstrável");
+      return reserveExecution(openCognitiveBudget({ tenantId: 3, operation: "document_authoring:etp", correlationId: "c", limitUsd: BUDGETS_2026.document }), { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling });
+    };
+    expect(reserve("2026-12-31T23:59:59Z")).not.toThrow();
+    expect(reserve("2027-01-01T00:00:00Z")).toThrow(COGNITIVE_BUDGET_EXCEEDED);
+  });
+  it("o padrão vigente segue sendo TETO: segunda execução, mais tentativas ou entrada maior que não cabem são recusadas antes da IA", () => {
+    const at = new Date("2027-01-02T12:00:00Z");
+    const open = () => openCognitiveBudget({ tenantId: 3, operation: "document_authoring:tr", correlationId: "c", limitUsd: DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.document_authoring });
+    const ceiling = (over: Partial<typeof etpLike>) => { const c = computeExecutionCostCeiling({ ...etpLike, at, ...over }); if (!c.provable) throw new Error("esperado demonstrável"); return c; };
+    const b = open();
+    reserveExecution(b, { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling: ceiling({}) });
+    expect(() => reserveExecution(b, { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling: ceiling({}) })).toThrow(COGNITIVE_BUDGET_EXCEEDED);
+    for (const over of [{ maxAttempts: 5 }, { messages: [{ content: "x".repeat(400_000) }] }]) {
+      expect(() => reserveExecution(open(), { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling: ceiling(over) })).toThrow(COGNITIVE_BUDGET_EXCEEDED);
+    }
+  });
+  it("orçamentos: defaults de 01/01/2027; ENV válido sobrescreve; inválido/negativo/acima de US$ 10 ⇒ default", () => {
+    expect(resolveCognitiveOperationBudgetsUsd({})).toEqual({ document_authoring: 1, contract_document_generation: 2, direct_justification_suggestion: 0.5 });
     expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_DOCUMENT_AUTHORING_USD: "1.2", AI_BUDGET_CONTRACT_GENERATION_USD: "2.5", AI_BUDGET_DIRECT_JUSTIFICATION_USD: "0.3" }))
       .toEqual({ document_authoring: 1.2, contract_document_generation: 2.5, direct_justification_suggestion: 0.3 });
     for (const bad of ["abc", "-1", "0", "11", "1e3", " "]) {
-      expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_DOCUMENT_AUTHORING_USD: bad }).document_authoring).toBe(0.5);
+      expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_DOCUMENT_AUTHORING_USD: bad }).document_authoring).toBe(1);
+      expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_CONTRACT_GENERATION_USD: bad }).contract_document_generation).toBe(2);
     }
     expect(COGNITIVE_OPERATION_BUDGETS_USD).toEqual(resolveCognitiveOperationBudgetsUsd({
       AI_BUDGET_DOCUMENT_AUTHORING_USD: process.env.AI_BUDGET_DOCUMENT_AUTHORING_USD,

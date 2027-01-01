@@ -18,10 +18,10 @@ Resolve o impedimento **HF-R03-COST-01** da HOM-FAST-01: não havia limite super
 | `server/domain/aiCostCeiling.ts` | Calcula o teto conservador **puro** de uma execução. Usa o modelo efetivo (`provider.modelId`) e a tarifa do cronograma versionado (`aiCostMethodology`): entre a vigente e a da janela da execução, vale a **maior**. A entrada é limitada pelos bytes UTF-8 de system, user e `responseSchema`, mais uma sobrecarga fixa. A saída é limitada por `maxOutputTokens`. O total é multiplicado pelo número máximo de tentativas. Quando não é demonstrável, a execução é recusada (fail-closed). |
 | `server/services/cognitiveCostBudget.ts` | Envelope vinculante por operação. A reserva é **síncrona** e acontece antes da chamada. Na liquidação, cada tentativa iniciada conta com o teto integral; só as tentativas nunca iniciadas devolvem saldo. Se a premissa for violada, o envelope bloqueia novas chamadas. O envelope separa reservado, consumido (conservador), estimado e confirmado (este último não é integrado e fica sempre `null`). |
 | `executeCognitiveCore` | Recebe `costBudget?` como parâmetro opcional. Com ele, reserva antes de `resilientAiCall`, conta as tentativas iniciadas e liquida **antes** do medidor. Sem ele, o comportamento é idêntico ao anterior: o teto é só exposto em `costGuard`. |
-| ETP/TR (`generateStructuredAuthoring`) | Abre um envelope de **US$ 0,50**. Se o orçamento recusar, retorna `PRECONDITION_FAILED` sem chamar a IA. |
-| Contrato (`generateContractDocument`) | Abre um envelope de **US$ 1,00**, compartilhado pelos 3 copilotos. Um piso de saída das 3 execuções planejadas é checado antes da primeira chamada. Qualquer recusa resulta em `PRECONDITION_FAILED`, e nenhuma minuta parcial é gerada. |
+| ETP/TR (`generateStructuredAuthoring`) | Abre um envelope de **US$ 1,00** (US$ 0,50 até 31/12/2026). Se o orçamento recusar, retorna `PRECONDITION_FAILED` sem chamar a IA. |
+| Contrato (`generateContractDocument`) | Abre um envelope de **US$ 2,00** (US$ 1,00 até 31/12/2026), compartilhado pelos 3 copilotos. Um piso de saída das 3 execuções planejadas é checado antes da primeira chamada. Qualquer recusa resulta em `PRECONDITION_FAILED`, e nenhuma minuta parcial é gerada. |
 
-As operações autorizadas na HOM-FAST-01 somam US$ 0,50 + 0,50 + 1,00 = **US$ 2,00**.
+Na HOM-FAST-01, as operações autorizadas somavam US$ 0,50 + 0,50 + 1,00 = **US$ 2,00**. Com os padrões de 2027, somam US$ 4,00. É teto de reserva, não gasto esperado.
 
 ## Condições da garantia (declaradas, não presumidas)
 
@@ -36,19 +36,18 @@ As operações autorizadas na HOM-FAST-01 somam US$ 0,50 + 0,50 + 1,00 = **US$ 2
 - Políticas (`maxCost`, `maxContext`, modelos) inalteradas. A ordem oficial das etapas do pipeline também é preservada (não há estágio novo).
 - Outros consumidores cognitivos, sem `costBudget`, seguem como antes. Aplicar `maxCost` globalmente mudaria esse comportamento: com `AI_MAX_ATTEMPTS ≥ 5`, toda GENERATE_DOCUMENT seria recusada, e o mesmo aconteceria com qualquer `AI_MODEL` fora do cronograma. Por isso a aplicação global fica no backlog, como decisão explícita.
 
-## Auditoria independente (achado P1-1) e decisão pendente
+## Auditoria independente (achado P1-1) e decisão de 01/01/2027
 
-Os valores **já cadastrados** no cronograma dobram a tarifa do `gemini-3.8-flash` a partir de 01/01/2027. Com `maxOutputTokens = 32.000` e 2 tentativas, o teto por execução passa a ≈ US$ 0,55 (ETP). Com isso, os orçamentos padrão recusam ETP, TR e Contrato antes de qualquer chamada. A recusa é governada: `PRECONDITION_FAILED`, sem cobrança.
+Os valores **já cadastrados** no cronograma dobram a tarifa do `gemini-3.8-flash` a partir de 01/01/2027. Com `maxOutputTokens = 32.000` e 2 tentativas, o teto por execução passa a ≈ US$ 0,55 (ETP). Com isso, os orçamentos da HOM-FAST-01 recusavam ETP, TR e Contrato antes de qualquer chamada. A recusa é governada: `PRECONDITION_FAILED`, sem cobrança.
 
 O teto de saída **não** foi reduzido silenciosamente, porque isso poderia afetar a qualidade documental. Em vez disso, os orçamentos passaram a ser configuráveis em `server/config/ai.ts`:
 
 - `AI_BUDGET_DOCUMENT_AUTHORING_USD`
 - `AI_BUDGET_CONTRACT_GENERATION_USD`
 
-Os defaults continuam os da HOM-FAST-01. Antes de 01/01/2027, o Owner precisa decidir entre duas opções:
+**Decisão do Owner (01/01/2027):** elevar os tetos para US$ 1,00 por documento (ETP e TR) e US$ 2,00 por minuta contratual, por ENV nos ambientes e, em seguida, como padrão do código. Um ambiente sem a variável passa a ter o mesmo teto. A justificativa da contratação direta (US$ 0,50), o Tira-Dúvidas, a tabela de tarifas e o mecanismo de recusa não mudaram. Um `maxOutputTokens` por operação continua possível, mas não foi adotado.
 
-- **(a)** elevar os orçamentos por ENV;
-- **(b)** definir um `maxOutputTokens` por operação, validado quanto à qualidade.
+O teto por documento também é o usado pelas sugestões de campo da minuta e pela análise assistida da Central de Julgamento, que leem o mesmo valor.
 
 **Backlog (P2):**
 - reserva em duas fases dos 3 copilotos, para não haver gasto com recusa parcial;

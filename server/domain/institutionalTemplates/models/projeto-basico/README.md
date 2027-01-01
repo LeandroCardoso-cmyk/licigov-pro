@@ -9,7 +9,7 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 - Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `e975453883fb1a0800ab0723a89023c76ae8625946fd333fe574c541f3d3cea7`.
 - Entradas: 84 (dataTable 2, variable 82); condições: 16; notas do sistema renderizadas: 0.
 - Catálogo `projeto-basico/1.0.0-draft.c3`: 96 variáveis por fonte — BUDGET 2, ETP 1, IDENTITY 4, ITEMS 1, LIFECYCLE 2, NORMATIVE 2, POLICY 1, PROCESS 46, TR 37.
-- Regras governadas: 0.
+- Regras governadas: 1 (`R_PB_ENGENHARIA_NAO_APLICA_A_BENS_E_SERVICOS`: só obra e serviço comum/especial de engenharia).
 
 ## Fontes que dependem de extensão ou decisão
 
