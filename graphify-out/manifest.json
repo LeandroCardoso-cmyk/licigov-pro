@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1798845639.2548437,
-    "ast_hash": "6b3e48f44456652e963f4deb17013ee8",
+    "mtime": 1798847343.5746098,
+    "ast_hash": "9503b8194d390457015d27ad3c1826c1",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -14275,8 +14275,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedSourceService.ts": {
-    "mtime": 1798846456.8471203,
-    "ast_hash": "d53702cb34b9470ddc5b75add10c7959",
+    "mtime": 1798847343.5751436,
+    "ast_hash": "6c0e065cd2778a013f156f3bdf623223",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/modelPackages.ts": {
@@ -14410,8 +14410,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-operator-flow-mysql-smoke.test.ts": {
-    "mtime": 1798845799.4387693,
-    "ast_hash": "1a31d8ca46f01c24396eca79b5827024",
+    "mtime": 1798847343.5765288,
+    "ast_hash": "6fe370ad6248e4b94a0da66745e3af8e",
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-structural-deviation-status.test.ts": {
@@ -14490,8 +14490,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/contextReuseHelpers.ts": {
-    "mtime": 1798845174.8498256,
-    "ast_hash": "b0b0945bfaeb753121216a9b3542ca49",
+    "mtime": 1798847343.5768328,
+    "ast_hash": "dfe48bb9dc4352a0a724002ecaca5bc7",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-context-reuse-mysql-smoke.test.ts": {
@@ -14545,8 +14545,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/ItemsParticipationCard.tsx": {
-    "mtime": 1798846456.8483799,
-    "ast_hash": "4f5b88f9cb0c87103624e0084e8471ca",
+    "mtime": 1798847343.5757155,
+    "ast_hash": "70318db989ebdc63dc6b34af865a2fd0",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-certame-config-mysql-smoke.test.ts": {
@@ -14975,8 +14975,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-governed-electronic-authority-router.test.ts": {
-    "mtime": 1798845694.5807264,
-    "ast_hash": "d2070be998d6792074d14d11ae1fc256",
+    "mtime": 1798847343.5774488,
+    "ast_hash": "c1a49f86cbc824bdb8d476e07c6f6662",
     "semantic_hash": ""
   },
   "server/__tests__/unit/m8-price-research-parser.test.ts": {
@@ -17230,8 +17230,8 @@
     "semantic_hash": ""
   },
   "server/domain/legalReference/lc123Exclusivity.ts": {
-    "mtime": 1798845174.964729,
-    "ast_hash": "ce0e480fb350fe1af6874da88af1a3b2",
+    "mtime": 1798847343.573289,
+    "ast_hash": "187e021cd8b937c2d97a15335d1035c9",
     "semantic_hash": ""
   },
   "server/domain/legalReference/legacyDispensaValue.ts": {
@@ -17290,8 +17290,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-lc238-precision.test.ts": {
-    "mtime": 1798845174.896907,
-    "ast_hash": "69b960da51680bef95403835bb0c688a",
+    "mtime": 1798847343.5736814,
+    "ast_hash": "bd410c43f4077a419bfb1850d437750f",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-template-merge3.test.ts": {
@@ -20385,7 +20385,7 @@
     "semantic_hash": ""
   },
   "docs/audits/model-portfolio-readiness-03/matrix.json": {
-    "mtime": 1798846961.9944649,
+    "mtime": 1798847714.1705096,
     "ast_hash": "4a6609fbf9a32afd778dd7c80b9a8cf6",
     "semantic_hash": ""
   },
@@ -20410,7 +20410,7 @@
     "semantic_hash": ""
   },
   "docs/audits/model-portfolio-readiness-03/MATRIX.md": {
-    "mtime": 1798846961.9944649,
+    "mtime": 1798847714.1705096,
     "ast_hash": "d9a9dd2c983b5ff796c7f49359c98dbf",
     "semantic_hash": ""
   },
@@ -20745,8 +20745,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/mei-doc-journey-01-mysql-smoke.test.ts": {
-    "mtime": 1798845936.4530375,
-    "ast_hash": "9bd7a92e123ce81c835524c43cfc4dc5",
+    "mtime": 1798847343.5762184,
+    "ast_hash": "5a41c2680ddf1290b2055cd8d7820597",
     "semantic_hash": ""
   },
   "server/__tests__/unit/mei-doc-journey-01.test.ts": {
@@ -20775,8 +20775,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/participation-governance-closure-01.test.ts": {
-    "mtime": 1798846456.8487868,
-    "ast_hash": "a625506d3b3ac4d5ad4d51eedfb92d08",
+    "mtime": 1798847343.5772612,
+    "ast_hash": "868e0e648b76296cef92f49f32ea4990",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/participationGovernance.ts": {
@@ -20785,8 +20785,8 @@
     "semantic_hash": ""
   },
   "docs/audits/PARTICIPATION_GOVERNANCE_CLOSURE_01.md": {
-    "mtime": 1798846983.412116,
-    "ast_hash": "e7e0cce7bc0ad548bcafed48a93fff02",
+    "mtime": 1798847343.5776722,
+    "ast_hash": "be54c90e21104952a450874ba8d35f03",
     "semantic_hash": ""
   }
 }

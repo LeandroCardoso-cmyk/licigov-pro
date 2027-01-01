@@ -168,10 +168,10 @@ async function setField(p: P, name: string, value: unknown): Promise<void> {
   await savePlan(p, st, { [section.source]: { [f.path]: toFormValue(f, value as any) } });
 }
 const state = (p: P, role = "manager"): Promise<any> => proc(p.org, role).itemsParticipation({ processId: p.processId, ...p.ws } as any);
-async function record(p: P, participation: Record<string, unknown>, o: { note?: string; role?: string; org?: number; revision?: number; idem?: string } = {}): Promise<any> {
+async function record(p: P, participation: Record<string, unknown>, o: { note?: string; role?: string; org?: number; revision?: number; idem?: string; extra?: object } = {}): Promise<any> {
   const st = await state(p);
   return tpl(o.org ?? p.org, o.role).governed.recordItemsParticipation({
-    confirm: true, idempotencyKey: o.idem ?? key("part"), expectedRevision: o.revision ?? st.revision, catalogVersion: st.catalogVersion, processId: p.processId, participation, ...(o.note === undefined ? {} : { note: o.note }),
+    confirm: true, idempotencyKey: o.idem ?? key("part"), expectedRevision: o.revision ?? st.revision, catalogVersion: st.catalogVersion, processId: p.processId, participation, ...(o.note === undefined ? {} : { note: o.note, rationale: o.note }), ...(o.extra ?? {}),
   } as any);
 }
 /** Compõe; havendo minuta, RECOMPÕE com o hash exato do texto visto (como a tela faz). */
@@ -454,6 +454,8 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
     expect(await emit(p)).toMatch(/PRECONDITION_FAILED/);
     const same = { default: OPEN, byItem: { [await itemKey(p, 1)]: MEEPP } };
     await expect(record(p, same)).rejects.toThrow(/art\. 49/);
+    await expect(record(p, same, { extra: { note: "Observação comum com mais de vinte caracteres." } })).rejects.toThrow(/art\. 49/);
+    await expect(record(p, same, { extra: { decision: decision({ reason: "Registro conforme despacho administrativo sintético." }) } })).rejects.toThrow(/art\. 49/);
     await record(p, same, { note: WHY });
     const ok = await state(p);
     expect(ok.review).toMatchObject({ issues: [], rationale: WHY });
@@ -468,7 +470,7 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
     const st = await state(p), before = (await rawRecord(p)).revision;
     const base = () => ({ confirm: true as const, idempotencyKey: key("forja"), expectedRevision: before, processId: p.processId, note: WHY });
     for (const v of [BLL.catalog.version, "catalogo-inexistente"]) {
-      await expect(tpl(p.org).governed.recordItemsParticipation({ ...base(), catalogVersion: v, participation: { default: OPEN } } as any), v).rejects.toThrow(/EDITAL_MODEL_MISMATCH/);
+      await expect(tpl(p.org).governed.recordItemsParticipation({ ...base(), catalogVersion: v, participation: { default: OPEN }, rationale: WHY } as any), v).rejects.toThrow(/EDITAL_MODEL_MISMATCH/);
     }
     const generic = (extra: object) => tpl(p.org).governed.recordProcessFields({ ...base(), catalogVersion: st.catalogVersion, decision: decision(), source: "ITEMS", fields: {}, ...extra } as any);
     await expect(generic({ participation: { default: OPEN } })).rejects.toThrow();

@@ -369,7 +369,7 @@ export class GovernedSourceService {
    * contratação, no mesmo registro do processo; as seções existentes são preservadas integralmente.
    */
   async recordItemsParticipation(ctx: WorkflowContext, input: DecisionActInput & { processId: string; catalogVersion: string; expectedRevision: number; participation: unknown;
-    /** Justificativa ESCRITA pela pessoa (observação ou justificativa do ato); nunca o texto automático do registro eletrônico. */
+    /** Fundamento ESCRITO pela pessoa no campo próprio; nunca a observação, a justificativa do ato formal ou o texto automático. */
     rationale?: string | null }): Promise<RecordedDecision> {
     assertHumanActor(ctx.actor);
     requireConfirmed(input, "registrar o regime de participação dos itens");
@@ -430,7 +430,7 @@ export class GovernedSourceService {
       refuse(mei.state === "OK"
         ? `explique por que reservar a MEI (a exclusividade do art. 48, IV, é opcional)${exceptions.length ? ` e por que não aplicar a exclusividade de ME/EPP (art. 49 da LC nº 123/2006) em ${exceptions.map((u) => u.label).slice(0, 10).join(", ")}` : ""}`
         : `explique por que não aplicar a exclusividade de ME/EPP (art. 49 da LC nº 123/2006): ${exceptions.map((u) => u.label).slice(0, 10).join(", ")}`,
-        [{ code: "PARTICIPATION_RATIONALE_REQUIRED", path: "note", message: `fundamento com ao menos ${MIN_RATIONALE} caracteres` }]);
+        [{ code: "PARTICIPATION_RATIONALE_REQUIRED", path: "rationale", message: `fundamento com ao menos ${MIN_RATIONALE} caracteres` }]);
     }
     return {
       participation: mei.state === "OK" ? { ...p, meiBasis: mei.basis } : p,

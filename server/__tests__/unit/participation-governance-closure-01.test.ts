@@ -53,7 +53,7 @@ describe("limites de ME/EPP por unidade de disputa", () => {
   it("sem data, sem valor ou com quantidade que não fecha em centavos: exclusividade fica pendente; disputa aberta só recebe aviso", async () => {
     expect(issues({ default: MEEPP }, await facts([{ cents: 100 }], { date: null }))).toEqual(["PARTICIPATION_LIMIT_UNVERIFIED"]);
     expect(issues({ default: OPEN }, await facts([{ cents: 100 }], { date: null }))).toEqual([]);
-    for (const item of [{ cents: null }, { cents: 100, qty: null }, { cents: 1, qty: 0.3333 }]) {
+    for (const item of [{ cents: null }, { cents: 100, qty: null }, { cents: 1, qty: 0.3333 }]) {   // quantidade do processo tem até 3 casas
       const f = await facts([item]);
       if (f.itemAssessments[0].valueCents !== null) throw new Error(`esperava valor não verificável: ${JSON.stringify(item)} ${f.itemAssessments[0].valueCents}`);
       expect(issues({ default: MEEPP }, f)).toEqual(["PARTICIPATION_LIMIT_UNVERIFIED:k1"]);

@@ -15,11 +15,15 @@ tratamento diferenciado (`decisao.beneficioAfastado`), este com aviso quando con
 ## 2. Limites e conferência
 
 - Limite e data vêm da referência normativa vigente na data do edital (divulgação prevista ou sessão). Sem data, valor ou referência, o limite fica
-  **não verificado**; valor de outro ano nunca é usado. Comparação em centavos, inclusiva; por lote, a soma do lote.
+  **não verificado**; valor de outro ano nunca é usado. Comparação em centavos, inclusiva, sobre o mesmo total do quadro
+  de itens (preço × quantidade, arredondado uma vez ao centavo); por lote, a soma do lote.
 - No registro, o servidor confere valor, limite, unidade e fundamento e guarda o que conferiu junto da decisão (`conferenciaParticipacao`, seção ITEMS
   do registro do processo). Nenhum modelo declara esse caminho, então nenhum cliente o escreve e ele não aparece em documentos.
+- O fundamento tem campo próprio. Observação do registro e justificativa de ato formal não valem como fundamento do art. 49.
+- ETP, TR e Projeto Básico mostram o regime registrado; quem confere a decisão antes do ato oficial é o Edital.
+- Na contratação direta não há Edital vinculado: o registro confere órgão, papel, limite e fundamento, mas não a versão do modelo.
 
-| Situação | Registro | Minuta e exportação | Emissão |
+| Situação | Registro | Minuta e exportação | Emissão do Edital |
 |---|---|---|---|
 | Exclusiva de ME/EPP acima do limite | Recusado; a decisão anterior permanece | Saem com a lacuna marcada | Barrada |
 | Exclusiva de ME/EPP com limite não verificado | Aceito | Saem com a lacuna marcada | Barrada até verificar |
@@ -31,7 +35,8 @@ tratamento diferenciado (`decisao.beneficioAfastado`), este com aviso quando con
 
 Pede: item ou lote que passou a caber no limite e está aberto sem fundamento; valor de unidade exclusiva ou de exceção fundamentada; item incluído
 depois; mudança da forma de disputa; mudança do limite ou da sua fonte; exclusiva que passou do limite. **Não pede:** mudança de valor em unidade
-aberta que continua acima do limite, mudança de data que mantém o mesmo limite, alterações em outros dados do processo. Quando a escolha ainda
+aberta que continua acima do limite, mudança de data que mantém o mesmo limite, alterações em outros dados do processo, nem valor ou item novo quando a
+escolha foi registrada antes de haver data (não havia valor conferido com que comparar; o limite atual sempre é aplicado). Quando a escolha ainda
 cabe, a mesma opção pode ser registrada de novo, com o fundamento anterior à mão.
 
 ## 4. Registros antigos, versões e reversão
@@ -39,6 +44,7 @@ cabe, a mesma opção pode ser registrada de novo, com o fundamento anterior à 
 - Marcações antigas do certame são preservadas no histórico e não têm mais efeito. Se divergem do regime dos Itens, nenhuma é escolhida: a minuta
   sai com a lacuna e a emissão espera a decisão em Itens. Se coincidem, nada é pedido.
 - Registro antigo com `decisao.beneficioAfastado` verdadeiro vale como exceção já decidida até haver nova decisão em Itens.
+  O campo segue no certame, então marcá-lo depois também encerra essa pendência no registro antigo (ver PART-01).
 - Documentos emitidos não mudam. Uma minuta antiga pode aparecer desatualizada uma vez, porque o alcance da exclusividade passa a ter redação derivada.
 - Nenhum texto, regra ou catálogo de modelo mudou: a origem das três variáveis é resolvida pelo motor, igual em todos os Editais. Por isso **não há
   versão candidata nova** e os hashes, inclusive da BLL 1.0.1 distribuída e das candidatas `.mei1` e `.port04`, são os mesmos.

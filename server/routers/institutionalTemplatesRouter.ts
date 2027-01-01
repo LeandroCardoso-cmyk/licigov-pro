@@ -257,7 +257,9 @@ const profileDefaultsInput = z.object({
   officialPins: EDITAL_OFFICIAL_PINS, preliminaryPins: PRELIMINARY_PINS,
   ...actBase,
 }).strict();
-const participationInput = z.object({ processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), participation: z.unknown(), ...actBase }).strict();
+const participationInput = z.object({ processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), participation: z.unknown(),
+  /** Fundamento ESCRITO pela pessoa para a opção por MEI ou a exceção do art. 49. Campo próprio: observação e justificativa do ato não valem como ele. */
+  rationale: z.string().trim().max(1500).optional(), ...actBase }).strict();
 const budgetInput = z.object({ processId: z.string().min(1).max(20), disclosure: z.enum(["publico", "sigiloso"]), ...actBase }).strict();
 /** LICIGOV-FAST PR-2 — dados orçamentários do processo (texto livre declarado; `null` remove; ausente = não altera). */
 const budgetAllocationText = z.string().trim().min(1).max(500).nullable().optional();
@@ -727,11 +729,11 @@ export const institutionalTemplatesRouter = router({
       })),
     /** Regime de participação dos Itens (item > lote > padrão): a configuração canônica da qual o Edital DERIVA o regime. */
     recordItemsParticipation: templatesProcedure("govern").input(participationInput)
-      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
+      .mutation(({ ctx, input: { note, decision, rationale, ...rest } }) => guarded(async () => {
         const { kind } = await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
         // O modelo é o do vínculo real do processo, nunca só o que o cliente informa.
         if (kind === "licitacao") await assertBoundEditalCatalog({ ports: templateCompositionPortsConfigured() ? getTemplateCompositionPorts() : null, now: () => new Date().toISOString() }, ctx.wctx.organizationId, await editalBoundaryParams(ctx.wctx.organizationId, rest.processId, {}), rest.catalogVersion);
-        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordItemsParticipation(ctx.wctx, { ...rest, rationale: decision ? decision.reason : note ?? null, decision: authorityOf(ctx, "Registro do regime de participação dos itens", decision, note) });
+        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordItemsParticipation(ctx.wctx, { ...rest, rationale: rationale || null, decision: authorityOf(ctx, "Registro do regime de participação dos itens", decision, note) });
       })),
     recordOrganizationFields: templatesProcedure("govern").input(orgFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordOrganizationFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados institucionais do órgão", decision, note) }))),

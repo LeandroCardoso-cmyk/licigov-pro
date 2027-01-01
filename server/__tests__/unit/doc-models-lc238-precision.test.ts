@@ -4,6 +4,7 @@
  * valores "SINTÉTICO-2027" não são oficiais (nenhum valor de 2027 foi publicado por ato oficial até esta data).
  */
 import { describe, expect, it, vi } from "vitest";
+import { multiplyQuantityCents } from "../../domain/money";
 import { assessLc123Exclusivity, itemEstimatedCents, lc123LegalDateFrom, type ResolvedArt75Limit } from "../../domain/legalReference/lc123Exclusivity";
 import { assessLc123ForProcessItems } from "../../services/lc123ExclusivityService";
 import type { NormativeLimit } from "../../services/legalFrameworkAssistant";
@@ -55,10 +56,15 @@ describe("data juridicamente relevante e valor do item", () => {
     expect(lc123LegalDateFrom({ dataDivulgacaoPrevista: "20/12/2026" })).toBeNull();
     expect(lc123LegalDateFrom({})).toBeNull();
   });
-  it("itemEstimatedCents: só centavos inteiros", () => {
+  it("itemEstimatedCents: o mesmo total do quadro, exato e arredondado uma vez ao centavo; formato inválido ⇒ null", () => {
     expect(itemEstimatedCents(1250, 4)).toBe(5000);
     expect(itemEstimatedCents(1250, 0.5)).toBe(625);
-    expect(itemEstimatedCents(1251, 0.5)).toBeNull();
+    for (const [price, qty, total] of [[700, 1.1, 770], [100, 0.57, 57], [1000, 1.001, 1001], [1251, 0.5, 626], [633, 1234.5, 781_439]] as const) {
+      expect(itemEstimatedCents(price, qty)).toBe(total);
+      expect(itemEstimatedCents(price, qty)).toBe(multiplyQuantityCents(qty, price));
+    }
+    expect(itemEstimatedCents(100, 0.3333)).toBeNull();   // mais casas do que a quantidade do processo admite
+    expect(itemEstimatedCents(-100, 2)).toBeNull();
     expect(itemEstimatedCents(null, 3)).toBeNull();
     expect(itemEstimatedCents(100, null)).toBeNull();
     expect(itemEstimatedCents(10.5, 2)).toBeNull();

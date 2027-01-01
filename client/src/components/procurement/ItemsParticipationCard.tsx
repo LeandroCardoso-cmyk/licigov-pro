@@ -64,12 +64,11 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
     try {
       key.current ??= crypto.randomUUID();
       const act = decisionPayload(decision);
-      const note = copy ? rationale.trim() : "";
+      const reason = copy ? rationale.trim() : "";
       await record.mutateAsync({
         confirm: true, idempotencyKey: key.current, expectedRevision: data.revision, catalogVersion: data.catalogVersion, processId, participation: participationPayload(data, current),
-        // O fundamento vai no MESMO registro: na observação ou, havendo ato formal, na justificativa do ato.
-        ...(act.decision && note ? { decision: { ...act.decision, reason: `${note}\n${act.decision.reason}` } } : act),
-        ...(note && !formalDecisionUsed(decision) ? { note } : {}),
+        // O fundamento tem campo próprio; sem ato formal, aparece também como motivo no histórico do registro.
+        ...act, ...(reason ? { rationale: reason } : {}), ...(reason && !formalDecisionUsed(decision) ? { note: reason } : {}),
       });
       key.current = null; setDraft(null); setReviewing(false); setDecision((d) => ({ ...d, confirmed: false })); setRationale("");
       setNotice({ kind: "ok", text: "Regime de participação registrado. O Edital passa a derivá-lo daqui." });
@@ -94,6 +93,7 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
           <p className="font-medium">O regime registrado precisa de nova conferência antes da emissão do Edital. A minuta pode ser gerada.</p>
           <ul className="mt-1 list-disc space-y-1 pl-4">{data.review.issues.slice(0, 5).map((i) => <li key={i}>{i}</li>)}{data.review.issues.length > 5 && <li>E mais {data.review.issues.length - 5}.</li>}</ul>
         </div>)}
+      {data.review.issues.length === 0 && data.review.warnings.length > 0 && !dirty && <p className="text-xs text-muted-foreground" data-testid="participacao-aviso">{data.review.warnings[0]}{data.review.warnings.length > 1 ? ` E mais ${data.review.warnings.length - 1}.` : ""}</p>}
       {data.dispute.unit === null && data.dispute.reason && data.itemCount > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">Defina se a disputa é por item ou por lote: {data.dispute.reason}</p>}
       {data.lc123 && data.lc123.status !== "SEM_DATA" && <p className="text-xs text-muted-foreground" data-testid="lc123-limites"><strong>Limites na data considerada:</strong> {lc123LimitsLabel(data.lc123.parameters)}</p>}
       {canRegister ? (
