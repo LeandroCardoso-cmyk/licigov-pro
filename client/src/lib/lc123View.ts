@@ -32,3 +32,15 @@ export function brlFromCents(cents: number | null): string {
   if (cents == null) return "valor não disponível";
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
+
+/** AAAA-MM-DD → dd/mm/aaaa (texto fora do formato volta como veio). */
+export const lc123DateLabel = (iso: string | null): string => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso ?? "");
+
+type Parameter = { readonly status: string; readonly valueCents?: number; readonly source?: string } | null;
+
+/** Limites usados na avaliação, com o ato de origem; parâmetro não verificado nunca aparece como valor. */
+export function lc123LimitsLabel(p: { readonly meEpp: Parameter; readonly mei: Parameter }): string {
+  const one = (name: string, x: Parameter): string | null =>
+    !x ? null : x.valueCents == null ? `${name}: limite não verificado` : `${name}: até ${brlFromCents(x.valueCents)} (${x.source ?? "fonte não informada"})`;
+  return [one("ME/EPP", p.meEpp), one("MEI", p.mei)].filter(Boolean).join(" · ");
+}

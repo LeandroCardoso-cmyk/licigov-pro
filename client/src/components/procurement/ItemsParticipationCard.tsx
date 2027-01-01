@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { trpc } from "../../lib/trpc";
 import DecisionFieldset from "./DecisionFieldset";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
-import { brlFromCents, lc123MeEppLabel, lc123MeiLabel, lc123RegimeLabel } from "@/lib/lc123View";
+import { brlFromCents, lc123DateLabel, lc123LimitsLabel, lc123MeEppLabel, lc123MeiLabel, lc123RegimeLabel } from "@/lib/lc123View";
 import { decisionPayload, emptyDecisionForm, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
 
 const SELECT = "rounded-lg border border-input bg-background px-3 py-2 text-sm";
@@ -87,7 +87,8 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
           <summary className="cursor-pointer font-medium">Tratamento diferenciado ME/EPP/MEI (LC 123, arts. 48 e 49) — apoio à decisão</summary>
           {data.lc123.status === "SEM_DATA" ? <p className="mt-2 text-muted-foreground">{data.lc123.dateNote}</p> : (
             <div className="mt-2 space-y-2">
-              <p className="text-xs text-muted-foreground">{lc123RegimeLabel(data.lc123.regime)} · data considerada {data.lc123.legalDate} · {data.lc123.dateNote}</p>
+              <p className="text-xs text-muted-foreground">{lc123RegimeLabel(data.lc123.regime)} · data considerada {lc123DateLabel(data.lc123.legalDate)} · {data.lc123.dateNote}</p>
+              <p className="text-xs" data-testid="lc123-limites"><strong>Limites aplicados:</strong> {lc123LimitsLabel(data.lc123.parameters)}</p>
               <ul className="space-y-1" aria-label="Avaliação por item">
                 {data.lc123.items.map((it) => (
                   <li key={it.key} className="text-xs">
@@ -96,6 +97,23 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
                   </li>
                 ))}
               </ul>
+              {data.lc123.lots.length > 0 && (
+                <div className="space-y-1" data-testid="lc123-lotes">
+                  <p className="text-xs">Se a disputa for por lote, vale o valor do lote:</p>
+                  <ul className="space-y-1" aria-label="Avaliação por lote">
+                    {data.lc123.lots.map((l) => (
+                      <li key={l.code} className="text-xs">
+                        <strong>Lote {l.code}</strong> (itens {l.itemOrdinals.join(", ")}; {brlFromCents(l.valueCents)}): {lc123MeEppLabel(l.meEpp)}; {lc123MeiLabel(l.mei)}
+                        {l.reasons.length > 0 && <span className="block text-amber-700 dark:text-amber-300">{l.reasons.join(" ")}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground" aria-label="Pontos a conferir">
+                {data.lc123.reviewPoints.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+              {data.lc123.parameters.mei && <p className="text-xs text-muted-foreground">Os modelos de edital atuais têm cláusula de exclusividade para ME/EPP, que inclui o MEI. Ainda não há cláusula própria para itens exclusivos de MEI (art. 48, IV): se essa for a decisão, o texto precisa ser redigido e revisado.</p>}
               <p className="text-xs text-muted-foreground">Exceções (art. 49, II, III e IV) e a opção pela exclusividade de MEI são decisões humanas fundamentadas no processo. Nada é aplicado automaticamente.</p>
             </div>
           )}

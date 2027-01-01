@@ -103,7 +103,7 @@ sem `CONTRACT`, `LEGAL_OPINION` e `PRICE_RESEARCH`; `DocRefKind2` sem `ATA`.
   - A ativação de um conjunto normativo substituía todos os ativos.
   - Agora `referenceSetSupersession.ts` recusa (`LEGAL_REFERENCE_HISTORY_GAP`) um conjunto novo que não cubra a vigência e não contenha,
     idênticos, os valores dos conjuntos substituídos.
-  - A atualização anual entra como nova janela de override: 2026 fechada em 31/12/2026, 2027 aberta.
+  - A atualização anual entra como nova janela de override: 2026 com fim exclusivo em 01/01/2027, 2027 aberta.
 - **Contratação direta legada:**
   - Antes, `article.includes("75, I")` casava também os incisos III e IV, e os limites eram nominais de 2021. Isso recusava casos
     legítimos (ex.: emergência do inciso VIII limitada a R$ 50 mil) e aceitava valores acima do limite vigente.
@@ -145,8 +145,12 @@ sem `CONTRACT`, `LEGAL_OPINION` e `PRICE_RESEARCH`; `DocRefKind2` sem `ATA`.
 
 ### 4.2 Mecanismo versionado para o valor de 2027 (preparado, não executado)
 
+> Atualização de 01/01/2027: o candidato existe (`manifestV2.ts`, Portaria MGI nº 10.379/2026), não instalado nem ativado. As janelas são
+> semiabertas: 2026 fecha com `effectiveTo = 2027-01-01`, e não 31/12/2026, que deixaria um dia sem valor. Roteiro:
+> `docs/ops/legal-reference/LEGAL_REFERENCE_V2_2027_ACTIVATION.md`.
+
 1. Publicado o ato oficial (decreto de atualização do art. 182), criar `manifestV2.ts` com as entradas do V1, a janela de 2026 **fechada**
-   em 31/12/2026 e os overrides de 2027 com fonte, identificador, data de publicação e URL oficiais.
+   com fim exclusivo em 01/01/2027 e os overrides de 2027 com fonte, identificador, data de publicação e URL oficiais.
 2. Generalizar o installer para o manifesto informado (hoje fixo no V1) e fixar os hashes do V2 em teste.
 3. Instalar como **draft** (installer nunca ativa). A ativação continua sendo `pnpm db:reference:approve`, ato humano, e a regra de
    supersessão (`LEGAL_REFERENCE_HISTORY_GAP`) recusa um conjunto que não preserve, idênticos, os valores de 2026.

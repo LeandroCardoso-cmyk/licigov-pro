@@ -20,6 +20,7 @@ import { loadContextReuse } from "./editalContextReuse";
 import { describeVariable } from "./editalPreparationService";
 import { isDeferredPublication } from "../../domain/institutionalTemplates/variableCatalog2";
 import { budgetAllocationView, equivalentBudgetDigests, renderBudgetAllocationBlock, type BudgetAllocationView } from "../../domain/institutionalTemplates/budgetAllocation";
+import { brasiliaDateIso } from "../../domain/brazilianDateTime";
 import { assessLc123ForProcessItems, type ProcessLc123State } from "../lc123ExclusivityService";
 import { projectPublicationSchedule, type PublicationReadiness, type PublicationScheduleProjection } from "../../domain/institutionalTemplates/publicationSchedule";
 import { resolveProcurementContext } from "../canonicalContextService";
@@ -120,12 +121,14 @@ async function processLc123(
 ): Promise<ProcessLc123State> {
   const cfg = await getCertameConfigState(deps, organizationId, processId, params);
   const schedule = cfg.status === "READY" ? cfg.publication.schedule : { dataDivulgacaoPrevista: null, dataSessao: null };
+  const lotCode = new Map(ctx.lots.map((l) => [l.id, l.code] as const));
   return assessLc123ForProcessItems({
-    schedule,
+    schedule, provisionalDate: brasiliaDateIso(),
     items: ctx.items.map((it) => ({
       key: it.key, ordinal: it.ordinal, description: it.description.value ?? null,
       unitPriceCents: it.priceContext.priceAmbiguous || it.priceContext.priceBlockedReason ? null : it.priceContext.unitReferencePriceCents,
       quantity: it.plannedQuantity.value ?? null,
+      lotCode: it.lotId ? lotCode.get(it.lotId) ?? null : null,
     })),
   });
 }

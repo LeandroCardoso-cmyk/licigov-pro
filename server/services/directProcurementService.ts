@@ -16,6 +16,7 @@ import { assertDirectInstructionWritable, assertDirectInstructionWritableTx, get
 import { DIRECT_INSTRUCTION_PROTECTED } from "../domain/directInstructionGovernance";
 import { findHypothesis, hypothesesFor, planChecklistSync, type DirectLegalHypothesis } from "../domain/directLegalBasisCatalog";
 import { resolveNormativeLimit, type NormativeLimit } from "./legalFrameworkAssistant";
+import { lastDayOfWindow } from "../domain/legalReference/readiness";
 import { getCurrentDecision, listDecisions } from "../db/institutionalDecisions";
 import {
   DIRECT_LEGAL_RECORD_SUBJECT, assessExternalBinding, evaluateLegalOpinionCompliance, parseExternalLegalEvidence,
@@ -928,7 +929,7 @@ const todayIso = (): string => brasiliaDateIso();
 /** Texto do parâmetro normativo verificado: valor, dispositivo, ato de origem, vigência e data de referência. */
 export function describeNormativeLimit(l: NormativeLimit): string {
   if (l.status === "verificado") {
-    return `${formatReais(l.valueCents / 100)} — limite de ${l.display} vigente em ${formatIsoDate(l.asOfDate)} (${l.sourceIdentifier}; vigência desde ${formatIsoDate(l.effectiveFrom)}${l.effectiveTo ? ` até ${formatIsoDate(l.effectiveTo)}` : ""})`;
+    return `${formatReais(l.valueCents / 100)} — limite de ${l.display} vigente em ${formatIsoDate(l.asOfDate)} (${l.sourceIdentifier}; vigência desde ${formatIsoDate(l.effectiveFrom)}${l.effectiveTo ? ` até ${formatIsoDate(lastDayOfWindow(l.effectiveTo))}` : ""})`;
   }
   if (l.status === "sem_limite") return `${l.display}: sem limite de valor aplicável`;
   return `limite legal vigente em ${formatIsoDate(l.asOfDate)} NÃO VERIFICADO (${l.reason})`;
@@ -942,9 +943,10 @@ export function compareWithNormativeLimit(l: NormativeLimit, value: number | nul
   const limitText = describeNormativeLimit(l);
   if (value === null) return { status: "sem_valor", message: `Parâmetro normativo: ${limitText}. Sem valor de referência válido registrado: a conferência será feita após a justificativa de preço.` };
   const cents = Math.round(value * 100);
-  return cents > l.valueCents
-    ? { status: "acima", message: `Valor de referência registrado (${formatReais(value)}) acima do limite: ${limitText}.` }
-    : { status: "dentro", message: `Valor de referência registrado (${formatReais(value)}) dentro do limite: ${limitText}.` };
+  // Art. 75, I e II: "valores INFERIORES a" — igualdade não enquadra (mesma regra de `assessArt75Value`).
+  return cents >= l.valueCents
+    ? { status: "acima", message: `Valor de referência registrado (${formatReais(value)}) não é inferior ao limite: ${limitText}.` }
+    : { status: "dentro", message: `Valor de referência registrado (${formatReais(value)}) inferior ao limite: ${limitText}. Falta conferir o somatório do exercício (art. 75, § 1º).` };
 }
 
 /**

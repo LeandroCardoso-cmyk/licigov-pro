@@ -102,6 +102,9 @@ ativar**: o set entra como `draft` — a ativação é aprovação humana separa
 > migrar de `pnpm db:migrate:release` para `pnpm db:release:predeploy` para que o reference set passe
 > a ser instalado (como `draft`) de forma determinística junto do release. A ativação permanece manual.
 
+> **V2 (valores de 2027) não entra pelo predeploy.** O passo (2) instala só o V1. O V2 exige `pnpm db:install:reference --version 2`, escrita
+> GLOBAL com autorização expressa; ver `legal-reference/LEGAL_REFERENCE_V2_2027_ACTIVATION.md`.
+
 ### A3-RD1 — sequência controlada de instalação e aprovação (INSTALL ≠ APPROVE)
 
 **Instalar não é aprovar.** A instalação deixa o reference set em `draft`; a **ativação** é um ato

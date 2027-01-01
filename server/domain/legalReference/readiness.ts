@@ -20,7 +20,9 @@ export type LegalReferenceCode =
   | "LEGAL_REFERENCE_SOURCE_UNVERIFIED"
   | "LEGAL_REFERENCE_CONTENT_HASH_INVALID"
   /** DOC-MODELS §5 — a ativação substituiria conjuntos sem preservar suas vigências/valores (datas históricas deixariam de resolver). */
-  | "LEGAL_REFERENCE_HISTORY_GAP";
+  | "LEGAL_REFERENCE_HISTORY_GAP"
+  /** LEGAL-READINESS-2027-01 — o valor governado é de exercício anterior ao da data consultada (art. 182): não vale como atual. */
+  | "ANNUAL_UPDATE_NOT_CONFIRMED";
 
 /** Erro governado fail-closed carregando o código diagnóstico. */
 export class LegalReferenceError extends Error {
@@ -63,9 +65,40 @@ export function resolveExactlyOne<T extends TemporalWindow>(
   return matches[0];
 }
 
+/** Último dia coberto por uma janela semiaberta (para exibição: "até 31/12/2026" quando `effectiveTo` é 2027-01-01). */
+export function lastDayOfWindow(effectiveTo: IsoDate): IsoDate {
+  const d = new Date(`${effectiveTo}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Atualização ANUAL (art. 182 da Lei 14.133): os valores são fixados por ato do Poder Executivo para cada exercício. Um valor governado só é
+ * atual para datas do exercício em que sua vigência começou; janela aberta não autoriza usá-lo no exercício seguinte. Devolve o motivo ou null.
+ * É a regra única de todos os consumidores de valor (dispensa, LC 123, justificativa, catálogo do assistente).
+ */
+export function annualValueIssue(o: { readonly effectiveFrom: IsoDate; readonly sourceIdentifier: string }, asOf: IsoDate): string | null {
+  const [from, year] = [o.effectiveFrom.slice(0, 4), asOf.slice(0, 4)];
+  return from === year ? null
+    : `o único valor governado é do exercício ${from} (${o.sourceIdentifier}); a atualização para ${year} (art. 182 da Lei 14.133) não foi confirmada — nenhum valor foi presumido`;
+}
+
+/** Valor de dispositivo que não é hipótese de contratação direta (ex.: art. 95, § 2º), selado no coverageManifest do conjunto. */
+export interface CoverageReferenceValue extends TemporalWindow {
+  readonly canonicalLocator: string;
+  readonly display: string;
+  readonly meaning: string;
+  readonly valueCents: number;
+  readonly sourceAuthority: string;
+  readonly sourceIdentifier: string;
+  readonly sourceUrl: string;
+  readonly publicationDate: string;
+}
+
 /** Formato mínimo do coverageManifest persistido no set. */
 export interface CoverageManifestShape {
   readonly supportedLocators?: readonly string[];
+  readonly referenceValues?: readonly CoverageReferenceValue[];
   readonly temporal?: { readonly effectiveFrom?: string; readonly effectiveTo?: string | null };
 }
 

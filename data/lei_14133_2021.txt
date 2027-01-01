@@ -22,7 +22,7 @@ Regulamento
 
 (Vide Decreto nº 12.174, de 2024)
 
-(Vide Decreto nº 12.343, de 2024)    Vigência
+(Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 (Vide Lei nº 15.210, de 2025)   Vigência
 
@@ -182,7 +182,7 @@ a) serviço comum de engenharia: todo serviço de engenharia que tem por objeto 
 
 b) serviço especial de engenharia: aquele que, por sua alta heterogeneidade ou complexidade, não pode se enquadrar na definição constante da alínea “a” deste inciso;
 
-XXII - obras, serviços e fornecimentos de grande vulto: aqueles cujo valor estimado supera R$ 200.000.000,00 (duzentos milhões de reais);        (Vide Decreto nº 10.922, de 2021)      (Vigência)     (Vide Decreto nº 11.317, de 2022)       Vigência     (Vide Decreto nº 11.871, de 2023)     Vigência     (Vide Decreto nº 12.343, de 2024)    Vigência
+XXII - obras, serviços e fornecimentos de grande vulto: aqueles cujo valor estimado supera R$ 200.000.000,00 (duzentos milhões de reais);        (Vide Decreto nº 10.922, de 2021)      (Vigência)     (Vide Decreto nº 11.317, de 2022)       Vigência     (Vide Decreto nº 11.871, de 2023)     Vigência     (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 XXIII - termo de referência: documento necessário para a contratação de bens e serviços, que deve conter os seguintes parâmetros e elementos descritivos:
 
@@ -908,7 +908,7 @@ II - profissionais contratados por conhecimento técnico, experiência ou renome
 
 § 2º (VETADO).
 
-§ 2º  Ressalvados os casos de inexigibilidade de licitação, na licitação para contratação dos serviços técnicos especializados de natureza predominantemente intelectual previstos nas alíneas “a”, “d” e “h” do inciso XVIII do caput do art. 6º desta Lei cujo valor estimado da contratação seja superior a R$ 300.000,00 (trezentos mil reais), o julgamento será por:       (Promulgação partes vetadas)        (Vide Decreto nº 10.922, de 2021)      (Vigência)    (Vide Decreto nº 11.317, de 2022)       Vigência     (Vide Decreto nº 11.871, de 2023)     Vigência   (Vide Decreto nº 12.343, de 2024)    Vigência
+§ 2º  Ressalvados os casos de inexigibilidade de licitação, na licitação para contratação dos serviços técnicos especializados de natureza predominantemente intelectual previstos nas alíneas “a”, “d” e “h” do inciso XVIII do caput do art. 6º desta Lei cujo valor estimado da contratação seja superior a R$ 300.000,00 (trezentos mil reais), o julgamento será por:       (Promulgação partes vetadas)        (Vide Decreto nº 10.922, de 2021)      (Vigência)    (Vide Decreto nº 11.317, de 2022)       Vigência     (Vide Decreto nº 11.871, de 2023)     Vigência   (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 I - melhor técnica; ou
 
@@ -1037,6 +1037,18 @@ III - síntese da justificativa e descrição sucinta do padrão definido, divul
 § 2º As contratações de soluções baseadas em software de uso disseminado serão disciplinadas em regulamento que defina processo de gestão estratégica das contratações desse tipo de solução.
 
 Art. 44. Quando houver a possibilidade de compra ou de locação de bens, o estudo técnico preliminar deverá considerar os custos e os benefícios de cada opção, com indicação da alternativa mais vantajosa.
+
+Art. 44-A. O processo licitatório para compra de equipamento destinado a procedimento diagnóstico ou terapêutico no âmbito do Sistema Único de Saúde (SUS) que tenha valor superior ao previsto no inciso II do art. 75 desta Lei deve levar em consideração o seu adequado aproveitamento ao longo de sua vida útil. (Incluído pela Lei nº 15.210, de 2025) Vigência
+
+§ 1º No edital de licitação, deve constar a demonstração da capacidade instalada para operação do equipamento ou o plano de atendimento aos requisitos necessários à operação. (Incluído pela Lei nº 15.210, de 2025) Vigência
+
+§ 2º (VETADO). (Incluído pela Lei nº 15.210, de 2025) Vigência
+
+§ 3º (VETADO). (Incluído pela Lei nº 15.210, de 2025) Vigência
+
+§ 4º (VETADO). (Incluído pela Lei nº 15.210, de 2025) Vigência
+
+§ 5º (VETADO). (Incluído pela Lei nº 15.210, de 2025) Vigência
 
 Subseção II
 
@@ -1466,7 +1478,7 @@ I - apresentada em original, por cópia ou por qualquer outro meio expressamente
 
 II - substituída por registro cadastral emitido por órgão ou entidade pública, desde que previsto no edital e que o registro tenha sido feito em obediência ao disposto nesta Lei;
 
-III - dispensada, total ou parcialmente, nas contratações para entrega imediata, nas contratações em valores inferiores a 1/4 (um quarto) do limite para dispensa de licitação para compras em geral e nas contratações de produto para pesquisa e desenvolvimento até o valor de R$ 300.000,00 (trezentos mil reais).        (Vide Decreto nº 10.922, de 2021)      (Vigência)      (Vide Decreto nº 11.317, de 2022)       Vigência     (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência
+III - dispensada, total ou parcialmente, nas contratações para entrega imediata, nas contratações em valores inferiores a 1/4 (um quarto) do limite para dispensa de licitação para compras em geral e nas contratações de produto para pesquisa e desenvolvimento até o valor de R$ 300.000,00 (trezentos mil reais).        (Vide Decreto nº 10.922, de 2021)      (Vigência)      (Vide Decreto nº 11.317, de 2022)       Vigência     (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 Parágrafo único. As empresas estrangeiras que não funcionem no País deverão apresentar documentos equivalentes, na forma de regulamento emitido pelo Poder Executivo federal.
 
@@ -1576,9 +1588,9 @@ Da Dispensa de Licitação
 
 Art. 75. É dispensável a licitação:
 
-I - para contratação que envolva valores inferiores a R$ 100.000,00 (cem mil reais), no caso de obras e serviços de engenharia ou de serviços de manutenção de veículos automotores;        (Vide Decreto nº 10.922, de 2021)      (Vigência)      (Vide Decreto nº 11.317, de 2022)       Vigência     (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência
+I - para contratação que envolva valores inferiores a R$ 100.000,00 (cem mil reais), no caso de obras e serviços de engenharia ou de serviços de manutenção de veículos automotores;        (Vide Decreto nº 10.922, de 2021)      (Vigência)      (Vide Decreto nº 11.317, de 2022)       Vigência     (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
-II - para contratação que envolva valores inferiores a R$ 50.000,00 (cinquenta mil reais), no caso de outros serviços e compras;        (Vide Decreto nº 10.922, de 2021)      (Vigência)       (Vide Decreto nº 11.317, de 2022)       Vigência      (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência
+II - para contratação que envolva valores inferiores a R$ 50.000,00 (cinquenta mil reais), no caso de outros serviços e compras;        (Vide Decreto nº 10.922, de 2021)      (Vigência)       (Vide Decreto nº 11.317, de 2022)       Vigência      (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 III - para contratação que mantenha todas as condições definidas em edital de licitação realizada há menos de 1 (um) ano, quando se verificar que naquela licitação:
 
@@ -1592,7 +1604,7 @@ a) bens, componentes ou peças de origem nacional ou estrangeira necessários à
 
 b) bens, serviços, alienações ou obras, nos termos de acordo internacional específico aprovado pelo Congresso Nacional, quando as condições ofertadas forem manifestamente vantajosas para a Administração;
 
-c) produtos para pesquisa e desenvolvimento, limitada a contratação, no caso de obras e serviços de engenharia, ao valor de R$ 300.000,00 (trezentos mil reais);        (Vide Decreto nº 10.922, de 2021)      (Vigência)      (Vide Decreto nº 11.317, de 2022)       Vigência      (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência
+c) produtos para pesquisa e desenvolvimento, limitada a contratação, no caso de obras e serviços de engenharia, ao valor de R$ 300.000,00 (trezentos mil reais);        (Vide Decreto nº 10.922, de 2021)      (Vigência)      (Vide Decreto nº 11.317, de 2022)       Vigência      (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 d) transferência de tecnologia ou licenciamento de direito de uso ou de exploração de criação protegida, nas contratações realizadas por instituição científica, tecnológica e de inovação (ICT) pública ou por agência de fomento, desde que demonstrada vantagem para a Administração;
 
@@ -1642,6 +1654,8 @@ XVI - para aquisição, por pessoa jurídica de direito público interno, de ins
 
 XVI - para aquisição, por pessoa jurídica de direito público interno, de insumos estratégicos para a saúde produzidos por fundação que, regimental ou estatutariamente, tenha por finalidade apoiar órgão da Administração Pública direta, sua autarquia ou fundação em projetos de ensino, pesquisa, extensão, desenvolvimento institucional, científico e tecnológico e de estímulo à inovação, inclusive na gestão administrativa e financeira necessária à execução desses projetos, ou em parcerias que envolvam transferência de tecnologia de produtos estratégicos para o SUS, nos termos do inciso XII deste caput, e que tenha sido criada para esse fim específico em data anterior à entrada em vigor desta Lei, desde que o preço contratado seja compatível com o praticado no mercado;    (Redação dada pela Lei nº 14.628, de 2023)
 
+XVI - para aquisição, por pessoa jurídica de direito público interno, de produtos estratégicos para a saúde fornecidos por produtores públicos por intermédio de fundação que, regimental ou estatutariamente, tenha por finalidade apoiar órgão da Administração Pública direta, sua autarquia ou fundação em projetos de ensino, pesquisa, extensão, desenvolvimento institucional, científico e tecnológico e de estímulo à inovação, inclusive na gestão administrativa e financeira necessária à execução desses projetos, ou em parcerias que envolvam transferência de tecnologia de produtos estratégicos para o SUS, nos termos do inciso XII deste caput, e que tenha sido criada para esse fim específico em data anterior à entrada em vigor desta Lei, desde que o preço contratado seja compatível com o praticado no mercado; (Redação dada pela Lei nº 15.471, de 2026)
+
 XVII - para a contratação de entidades privadas sem ﬁns lucrativos para a implementação de cisternas ou outras tecnologias sociais de acesso à água para consumo humano e produção de alimentos, para beneﬁciar as famílias rurais de baixa renda atingidas pela seca ou pela falta regular de água.      (Incluído pela Medida Provisória nº 1.166, de 2023)
 
 XVII - para contratação de entidades privadas sem fins lucrativos para a implementação de cisternas ou outras tecnologias sociais de acesso à água para consumo humano e produção de alimentos, a fim de beneficiar as famílias rurais de baixa renda atingidas pela seca ou pela falta regular de água; e       (Incluído pela Lei nº 14.628, de 2023)
@@ -1664,7 +1678,7 @@ II - o somatório da despesa realizada com objetos de mesma natureza, entendidos
 
 § 6º Para os fins do inciso VIII do caput deste artigo, considera-se emergencial a contratação por dispensa com objetivo de manter a continuidade do serviço público, e deverão ser observados os valores praticados pelo mercado na forma do art. 23 desta Lei e adotadas as providências necessárias para a conclusão do processo licitatório, sem prejuízo de apuração de responsabilidade dos agentes públicos que deram causa à situação emergencial.
 
-§ 7º Não se aplica o disposto no § 1º deste artigo às contratações de até R$ 8.000,00 (oito mil reais) de serviços de manutenção de veículos automotores de propriedade do órgão ou entidade contratante, incluído o fornecimento de peças.        (Vide Decreto nº 10.922, de 2021)      (Vigência)      (Vide Decreto nº 11.317, de 2022)       Vigência      (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência
+§ 7º Não se aplica o disposto no § 1º deste artigo às contratações de até R$ 8.000,00 (oito mil reais) de serviços de manutenção de veículos automotores de propriedade do órgão ou entidade contratante, incluído o fornecimento de peças.        (Vide Decreto nº 10.922, de 2021)      (Vigência)      (Vide Decreto nº 11.317, de 2022)       Vigência      (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 CAPÍTULO IX
 
@@ -1782,7 +1796,9 @@ II - com seleção a critério de terceiros: caso em que a seleção do contrata
 
 III - em mercados fluidos: caso em que a flutuação constante do valor da prestação e das condições de contratação inviabiliza a seleção de agente por meio de processo de licitação.
 
-Parágrafo único. Os procedimentos de credenciamento serão definidos em regulamento, observadas as seguintes regras:
+IV - comércio eletrônico: caso em que a Administração visa a contratar bens e serviços comuns padronizados ofertados no Sistema de Compras Expressas (Sicx). (Incluído pela Lei nº 15.266, de 2025) Regulamento Vigência
+
+§ 1º Os procedimentos de credenciamento serão definidos em regulamento, observadas as seguintes regras: (Redação dada pela Lei nº 15.266, de 2025)
 
 I - a Administração deverá divulgar e manter à disposição do público, em sítio eletrônico oficial, edital de chamamento de interessados, de modo a permitir o cadastramento permanente de novos interessados;
 
@@ -1795,6 +1811,22 @@ IV - na hipótese do inciso III do caput deste artigo, a Administração deverá
 V - não será permitido o cometimento a terceiros do objeto contratado sem autorização expressa da Administração;
 
 VI - será admitida a denúncia por qualquer das partes nos prazos fixados no edital.
+
+VII - na hipótese do inciso IV do caput deste artigo, regulamento do Poder Executivo federal disporá sobre: (Incluído pela Lei nº 15.266, de 2025)
+
+a) as condições de admissão e de permanência dos fornecedores, observado o disposto no art. 87 desta Lei; (Incluído pela Lei nº 15.266, de 2025)
+
+b) as regras para inclusão de bens e serviços e para formação e alteração dos preços; (Incluído pela Lei nº 15.266, de 2025)
+
+c) os prazos e os métodos para entrega e recebimento dos bens e serviços; (Incluído pela Lei nº 15.266, de 2025)
+
+d) as regras de instrução processual e de uso da plataforma; (Incluído pela Lei nº 15.266, de 2025)
+
+e) as condições de pagamento, com prazo não superior a 30 (trinta) dias, contado do recebimento do bem ou serviço; (Incluído pela Lei nº 15.266, de 2025)
+
+f) as sanções aplicáveis ao responsável por infrações, observado o disposto nos arts. 155 a 163 desta Lei. (Incluído pela Lei nº 15.266, de 2025)
+
+§ 2º O Sicx poderá ser disponibilizado para os órgãos e entidades de que trata o caput do art. 1º desta Lei, para empresas públicas, para sociedades de economia mista e suas subsidiárias e para entidades privadas sem fins lucrativos. (Incluído pela Lei nº 15.266, de 2025)
 
 Seção III
 
@@ -1968,7 +2000,7 @@ Seção VI
 
 Do Registro Cadastral
 
-Art. 87. Para os fins desta Lei, os órgãos e entidades da Administração Pública deverão utilizar o sistema de registro cadastral unificado disponível no Portal Nacional de Contratações Públicas (PNCP), para efeito de cadastro unificado de licitantes, na forma disposta em regulamento.
+Art. 87. Para os fins desta Lei, os órgãos e entidades da Administração Pública deverão utilizar o sistema de registro cadastral unificado disponível no Portal Nacional de Contratações Públicas (PNCP), para efeito de cadastro unificado de licitantes e de contratados, na forma estabelecida em regulamento do Poder Executivo federal. (Incluído pela Lei nº 15.266, de 2025)
 
 § 1º O sistema de registro cadastral unificado será público e deverá ser amplamente divulgado e estar permanentemente aberto aos interessados, e será obrigatória a realização de chamamento público pela internet, no mínimo anualmente, para atualização dos registros existentes e para ingresso de novos interessados.
 
@@ -2136,7 +2168,7 @@ II - compras com entrega imediata e integral dos bens adquiridos e dos quais nã
 
 § 1º Às hipóteses de substituição do instrumento de contrato, aplica-se, no que couber, o disposto no art. 92 desta Lei.
 
-§ 2º É nulo e de nenhum efeito o contrato verbal com a Administração, salvo o de pequenas compras ou o de prestação de serviços de pronto pagamento, assim entendidos aqueles de valor não superior a R$ 10.000,00 (dez mil reais).        (Vide Decreto nº 10.922, de 2021)      (Vigência)    (Vide Decreto nº 11.317, de 2022)       Vigência      (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência
+§ 2º É nulo e de nenhum efeito o contrato verbal com a Administração, salvo o de pequenas compras ou o de prestação de serviços de pronto pagamento, assim entendidos aqueles de valor não superior a R$ 10.000,00 (dez mil reais).        (Vide Decreto nº 10.922, de 2021)      (Vigência)    (Vide Decreto nº 11.317, de 2022)       Vigência      (Vide Decreto nº 11.871, de 2023)     Vigência    (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 CAPÍTULO II
 
@@ -2966,6 +2998,10 @@ c) comunicação entre a população e representantes da Administração e do co
 
 d) divulgação, na forma de regulamento, de relatório final com informações sobre a consecução dos objetivos que tenham justificado a contratação e eventuais condutas a serem adotadas para o aprimoramento das atividades da Administração.
 
+VII – o Sicx. (Incluído pela Lei nº 15.266, de 2025)
+
+§ 3º-A. As funcionalidades a que se refere o § 3º deste artigo serão os sistemas adotados e oferecidos pelo Poder Executivo federal. (Incluído pela Lei nº 15.266, de 2025)
+
 § 4º O PNCP adotará o formato de dados abertos e observará as exigências previstas na Lei nº 12.527, de 18 de novembro de 2011.
 
 § 5º (VETADO).
@@ -2973,6 +3009,8 @@ d) divulgação, na forma de regulamento, de relatório final com informações 
 Art. 175. Sem prejuízo do disposto no art. 174 desta Lei, os entes federativos poderão instituir sítio eletrônico oficial para divulgação complementar e realização das respectivas contratações.
 
 § 1º Desde que mantida a integração com o PNCP, as contratações poderão ser realizadas por meio de sistema eletrônico fornecido por pessoa jurídica de direito privado, na forma de regulamento.
+
+§ 1º Desde que mantida a integração com o PNCP, as contratações poderão ser realizadas por meio de sistema eletrônico fornecido por pessoa jurídica de direito público ou privado, na forma de regulamento do Poder Executivo federal. (Redação dada pela Lei nº 15.266, de 2025)
 
 § 2º (VETADO).
 
@@ -3170,7 +3208,7 @@ III - quando se tratar de obra, seja mantido o que foi pactuado quanto a suas ca
 
 § 4º Os saldos remanescentes e os rendimentos financeiros auferidos na forma do § 1º deste artigo serão obrigatoriamente computados a crédito do convênio e aplicados no objeto de sua finalidade e na ampliação de meta, quando possível, sem prejuízo da funcionalidade do objeto pactuado, devendo constar de demonstrativo específico que integrará as prestações de contas do ajuste.    (Incluído pela Lei nº 14.770, de 2023)
 
-Art. 184-A. À celebração, à execução, ao acompanhamento e à prestação de contas dos convênios, contratos de repasse e instrumentos congêneres em que for parte a União, com valor global de até R$ 1.500.000,00 (um milhão e quinhentos mil reais), aplicar-se-á o seguinte regime simplificado:   (Incluído pela Lei nº 14.770, de 2023)     (Vide Decreto nº 12.343, de 2024)    Vigência
+Art. 184-A. À celebração, à execução, ao acompanhamento e à prestação de contas dos convênios, contratos de repasse e instrumentos congêneres em que for parte a União, com valor global de até R$ 1.500.000,00 (um milhão e quinhentos mil reais), aplicar-se-á o seguinte regime simplificado:   (Incluído pela Lei nº 14.770, de 2023)     (Vide Decreto nº 12.343, de 2024)    Vigência    (Vide Decreto nº 12.807, de 2025)    Vigência
 
 I - o plano de trabalho aprovado conterá parâmetros objetivos para caracterizar o cumprimento do objeto;   (Incluído pela Lei nº 14.770, de 2023)
 

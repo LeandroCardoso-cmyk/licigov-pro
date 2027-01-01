@@ -60,6 +60,9 @@ describe("afirmação sem registro", () => {
     const v = (total: number) => ({ "cd.somatorioExercicio": 100, "cd.valorContratacao": 300, "cd.totalExercicioComContratacao": total, "normativo.limiteDispensaAplicavel": 500 });
     expect(render("Dispensa em razão", v(400))).toContain("Não houve fracionamento de despesa.");
     expect(render("Dispensa em razão", v(450))).not.toContain("Não houve fracionamento");                 // total não é a soma
+    const edge = (total: number) => ({ ...v(total), "cd.valorContratacao": total - 100 });
+    expect(render("Dispensa em razão", edge(499))).toContain("Não houve fracionamento de despesa.");
+    expect(render("Dispensa em razão", edge(500))).not.toContain("Não houve fracionamento");               // igual ao limite não é inferior a ele
     expect(render("Dispensa em razão", v(501))).not.toContain("Não houve fracionamento");
     expect(render("Dispensa em razão", v(50))).not.toContain("Não houve fracionamento");
   });

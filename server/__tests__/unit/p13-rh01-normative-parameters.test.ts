@@ -89,7 +89,8 @@ describe("RH-01 / GOV-053 / GOV-055 / IA-048 — parâmetro normativo resolvido 
     const l = await resolveNormativeLimit(LOC, "2026-12-04");
     expect(compareWithNormativeLimit(l, 6110).status).toBe("dentro");
     expect(compareWithNormativeLimit(l, 65492.12).status).toBe("acima");
-    expect(compareWithNormativeLimit(l, 65492.11).status).toBe("dentro");
+    expect(compareWithNormativeLimit(l, 65492.11).status).toBe("acima"); // "valores inferiores": igual ao limite não cabe
+    expect(compareWithNormativeLimit(l, 65492.10).status).toBe("dentro");
     expect(compareWithNormativeLimit(l, null).status).toBe("sem_valor");
   });
 });
