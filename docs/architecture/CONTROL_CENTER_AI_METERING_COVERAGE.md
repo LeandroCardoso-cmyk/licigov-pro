@@ -12,7 +12,8 @@ Missão CONTROL-CENTER-METERING-CLOSURE-02. Base: staging `4b55bb63`. Regras de 
 | Reserva do `costBudget` | Antes da chamada, para recusar o que passa do orçamento | Teto conservador. **Não é consumo** e não aparece no painel |
 | Fatura lançada em Despesas | Quando o Owner registra | Substitui a estimativa daquele provedor no mês |
 
-Reaproveitamento (`is_replay = 1`) não chama o provedor e não gera linha no medidor. Falha também não gera linha, embora o provedor possa cobrá-la.
+Reaproveitamento (`is_replay = 1`) não chama o provedor e não gera linha no medidor. Falha na chamada também não gera linha, embora o
+provedor possa cobrá-la. Já a resposta recebida e reprovada na validação da saída gera linha, porque foi medida antes.
 
 ## Matriz por chamada
 
@@ -48,15 +49,18 @@ Geração que não chegou a virar documento (recusada ou descartada) não tem ar
 `missing` compara, por operação e tarefa, o número de execuções que produziram saída com o número de linhas do medidor.
 `beforeMeter` é a parte anterior à primeira linha já gravada no ambiente: o medidor só existe desde 07/12/2026.
 As demais causas possíveis são falha ou demora (2 s) da gravação, que é de melhor esforço para não atrapalhar quem usa a IA.
-`failedUnmetered` e `extraAttempts` contam, à parte, falhas que chegaram ao provedor e novas tentativas.
+`failedUnmetered` conta falhas na chamada ao provedor sem linha no medidor: pode não ter havido cobrança, mas nada prova isso.
+`extraAttempts` conta novas tentativas de chamadas medidas; é informativo e não altera saldo.
 
-Efeito no dinheiro: execução sem medição gera a lacuna `execucao_sem_medicao`. Sem nenhuma chamada medida, o custo do cliente é desconhecido;
+Efeito no dinheiro: execução sem medição gera a lacuna `execucao_sem_medicao`; falha na chamada, `falha_sem_medicao`. Sem nenhuma chamada medida, o custo do cliente é desconhecido;
 com chamadas medidas, é um piso e o saldo aparece como parcial. Fatura lançada do provedor cobre a lacuna dele no consolidado.
+Saldo parcial não sustenta alerta de queda: um órgão com falhas frequentes fica sem esse alerta até a fatura ou a medição na origem.
 
 ## Virada de tarifa
 
 A tarifa do `gemini-3.8-flash` dobrou em 01/01/2027 (UTC). O painel avisa no mês da virada, para modelo usado, e o alerta de custo atípico cita
-a mudança quando ela cai na janela comparada. Custos gravados não são recalculados.
+a mudança quando ela cai na janela comparada. A simulação avisa quando a média usada é
+de antes da mudança. Custos gravados não são recalculados.
 
 ## Limites conhecidos
 

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setActiveProvider } from "../../_core/ai/providerAdapter";
 import type { AIProvider } from "../../_core/ai/types";
 import { runMigrations } from "../../bootstrap";
-import { getAiBreakdown, getClientProfile, getClientsEconomics, getConsolidated, getEconomicSnapshot, getOrganizationAiUsage } from "../../db/controlCenterEconomics";
+import { getAiBreakdown, getClientProfile, getClientsEconomics, getConsolidated, getEconomicSnapshot, getOrganizationAiUsage, getReconciliation, getScenarioDefaults } from "../../db/controlCenterEconomics";
 import { executeCognitiveTask } from "../../services/aiExecutionEngine";
 import { openCognitiveBudget } from "../../services/cognitiveCostBudget";
 
@@ -137,13 +137,22 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — atribuição e co
     await execution(B, key(), { month }); // B só tem execução sem linha no medidor
     const of = async (id: number) => (await getClientsEconomics(month, now)).clients.find((c) => c.clientId === id)!.current;
     expect(await of(clientA)).toMatchObject({ aiCents: 1_000, balanceCents: 99_000, complete: true, gaps: [] });
-    expect(await of(clientB)).toMatchObject({ aiCents: null, balanceCents: null, complete: false, gaps: ["execucao_sem_medicao"], unmeteredExecutions: 1 });
+    expect(await of(clientB)).toMatchObject({ aiCents: null, balanceCents: null, complete: false, gaps: ["execucao_sem_medicao"], uncovered: { missing: 1, failed: 0 } });
     expect((await getClientsEconomics(month, now)).totals.complete).toBe(false);
     expect((await getClientProfile(clientB, now))!.months[5]).toMatchObject({ aiCents: null, gaps: ["execucao_sem_medicao"] });
     const ai = async () => (await getConsolidated(now)).months.find((m) => m.month === month)!;
     expect(await ai()).toMatchObject({ ai: { cents: 1_000, gaps: ["execucao_sem_medicao"] }, complete: false });
     await execution(A, key(), { month });
     expect(await of(clientA)).toMatchObject({ aiCents: 1_000, balanceCents: 99_000, complete: false, gaps: ["execucao_sem_medicao"] });
+    expect((await getReconciliation(month, new Date("2032-07-01T12:00:00Z"))).rows).toMatchObject([{ provider: "gemini", estimate: { calls: 1 }, uncovered: { missing: 2, failed: 0 } }]);
+    // Sem cliente comercial, o que não foi medido também aparece: nunca some da tela.
+    await conn.execute("UPDATE commercial_clients SET organization_id = NULL WHERE id = ?", [clientB]);
+    try { expect(await getClientsEconomics(month, now)).toMatchObject({ unassignedUsage: { calls: 0 }, unassignedUncovered: { missing: 1, failed: 0 } }); } finally { await conn.execute("UPDATE commercial_clients SET organization_id = ? WHERE id = ?", [B, clientB]); }
+    // Só falhas na chamada ao provedor: sem prova de custo zero.
+    const failures = "2032-06";
+    await call(A, { month: failures });
+    await execution(B, key(), { month: failures, status: "failed" });
+    expect((await getClientsEconomics(failures, now)).clients.find((c) => c.clientId === clientB)!.current).toMatchObject({ aiCents: null, balanceCents: null, complete: false, gaps: ["falha_sem_medicao"] });
     // Saldo com lacuna não sustenta alerta de queda no mês seguinte.
     const s = await getEconomicSnapshot({ provider: "gemini", model: "m", priced: true, nextPriceFrom: null }, new Date("2032-06-10T12:00:00Z"));
     expect(s.clientBalances.find((c) => c.clientId === clientA)).toMatchObject({ afterCents: null });
@@ -157,6 +166,9 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — atribuição e co
     expect((await getAiBreakdown("2026-12", A)).tariffChanges).toEqual([]);
     expect((await getAiBreakdown("2027-02", A)).tariffChanges).toEqual([]);
     expect((await getAiBreakdown(MONTH, A)).tariffChanges).toEqual([]);
+    const model = { provider: "gemini", model: "gemini-3.8-flash" };
+    expect((await getScenarioDefaults(new Date("2027-01-10T12:00:00Z"), model)).tariffChange).toMatchObject({ effectiveFrom: "2027-01-01T00:00:00Z" });
+    expect((await getScenarioDefaults(new Date("2027-02-10T12:00:00Z"), model)).tariffChange).toBeNull();
     const configured = { provider: "gemini", model: "gemini-3.8-flash", priced: true, nextPriceFrom: null };
     expect((await getEconomicSnapshot(configured, new Date("2027-02-10T12:00:00Z"))).tariffChangedOn).toBe("2027-01-01");
     expect((await getEconomicSnapshot(configured, new Date("2026-12-20T12:00:00Z"))).tariffChangedOn).toBeNull();

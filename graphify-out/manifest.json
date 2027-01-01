@@ -16830,8 +16830,8 @@
     "semantic_hash": ""
   },
   "server/routers/controlCenterInsightsRouter.ts": {
-    "mtime": 1798761479.1754377,
-    "ast_hash": "b098c9510b6b2e8492b55eaac25e3014",
+    "mtime": 1798762761.906566,
+    "ast_hash": "8c803e4b8432b1332b03f39df63ade56",
     "semantic_hash": ""
   },
   "server/services/aiUsageMeter.ts": {
@@ -19570,13 +19570,13 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ClientEconomicsCard.tsx": {
-    "mtime": 1798761478.98114,
-    "ast_hash": "f183bea62f825d6bd3c120659b3a477f",
+    "mtime": 1798762768.6361318,
+    "ast_hash": "d1a355de78f1b69fbfc78bd8329d590b",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ClientsEconomicsTab.tsx": {
-    "mtime": 1798762049.6892228,
-    "ast_hash": "efd991494d94646024faf516173658f3",
+    "mtime": 1798762768.6356866,
+    "ast_hash": "ccb5e6ffeffa80bf500c5e23cade4c46",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ConsolidatedTab.tsx": {
@@ -19590,18 +19590,18 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ReconciliationTab.tsx": {
-    "mtime": 1798761478.98114,
-    "ast_hash": "07399ac61fd15863f1a9d3f97428fc6e",
+    "mtime": 1798762761.908391,
+    "ast_hash": "59343760668a364006ae4a6906037934",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ScenariosTab.tsx": {
-    "mtime": 1798761478.98114,
-    "ast_hash": "0df4261465e1b7203c6462770e906c7c",
+    "mtime": 1798762768.629678,
+    "ast_hash": "798b5be2a937e28c4c18fa2eb091b2fb",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/parts.tsx": {
-    "mtime": 1798762049.672673,
-    "ast_hash": "39a24d0b1c2d4a8a1ae6a98326e41d00",
+    "mtime": 1798762761.9073076,
+    "ast_hash": "e9e4a55a212010e295d239d82f5d52e8",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/mcpMemoryStore.ts": {
@@ -19625,13 +19625,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-d-economics.test.ts": {
-    "mtime": 1798762204.5182211,
-    "ast_hash": "959e43e1b120796eae57782d9f32a49b",
+    "mtime": 1798762761.909722,
+    "ast_hash": "495ff496526e744a86cae00aa5937895",
     "semantic_hash": ""
   },
   "server/db/controlCenterEconomics.ts": {
-    "mtime": 1798762083.8793695,
-    "ast_hash": "7cb663e767a37bd2354ae67831cbf21d",
+    "mtime": 1798762761.905859,
+    "ast_hash": "da68f89f7e50a2adf66fcf37deeff35e",
     "semantic_hash": ""
   },
   "server/db/mcpStore.ts": {
@@ -19640,8 +19640,8 @@
     "semantic_hash": ""
   },
   "server/domain/controlCenterEconomics.ts": {
-    "mtime": 1798761957.2840164,
-    "ast_hash": "1abe4af38281a49631edfed1ccf31d70",
+    "mtime": 1798762761.904609,
+    "ast_hash": "d77cf6f79db8ff9ce005f66a4647cc86",
     "semantic_hash": ""
   },
   "server/domain/mcp/clients.ts": {
@@ -20220,8 +20220,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center-organization-ai-usage.test.ts": {
-    "mtime": 1798762049.6731389,
-    "ast_hash": "e09d055147bf15bc57f142530517d184",
+    "mtime": 1798762761.9102705,
+    "ast_hash": "04d6863546e5cb548abd802d21ec1a5e",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterOrganizationAiUsage.tsx": {
@@ -20230,8 +20230,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/AiBreakdownView.tsx": {
-    "mtime": 1798762049.6715586,
-    "ast_hash": "10f7a84b1287d472b024c0c09c4df6fa",
+    "mtime": 1798762761.9075856,
+    "ast_hash": "451c06f256796385521e02978262cfc3",
     "semantic_hash": ""
   },
   "client/src/lib/visualSystem.test.ts": {
@@ -20330,13 +20330,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts": {
-    "mtime": 1798762179.1577256,
-    "ast_hash": "3a7f53fd5df41d2bd6de8297256e1f8a",
+    "mtime": 1798762761.910562,
+    "ast_hash": "3f8eaa6154294dc7ca38e6e2dbf35f01",
     "semantic_hash": ""
   },
   "docs/architecture/CONTROL_CENTER_AI_METERING_COVERAGE.md": {
-    "mtime": 1798762204.5234537,
-    "ast_hash": "c4091f92a4a39fb4d3fe2c6baa79258b",
+    "mtime": 1798762761.9090962,
+    "ast_hash": "4873649eae591ae6988c291082c46c66",
     "semantic_hash": ""
   }
 }

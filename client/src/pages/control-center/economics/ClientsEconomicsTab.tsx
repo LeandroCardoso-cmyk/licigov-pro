@@ -5,8 +5,8 @@ import { trpc } from "@/lib/trpc";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
 import { formatCents } from "@/components/control-center/commercialUi";
-import { costLabel, Kpi } from "@/components/control-center/OwnerInsights";
-import { isFloor, currentMonth, FxNote, isMonth, known, MonthField, PartialMark, percentOf, Registered, registeredText, Unavailable } from "./parts";
+import { Kpi } from "@/components/control-center/OwnerInsights";
+import { isFloor, currentMonth, FxNote, isMonth, known, MonthField, PartialMark, percentOf, Registered, registeredText, Unavailable, usageCost } from "./parts";
 
 export function ClientsEconomicsTab() {
   const [month, setMonth] = useState(currentMonth);
@@ -43,8 +43,8 @@ export function ClientsEconomicsTab() {
                         {c.current.gaps.length > 0 && <span className="block text-xs text-muted-foreground">{c.current.gaps.map((g) => d.gapLabels[g]).join(" ")}</span>}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{c.current.contracts === 0 ? "Sem contrato em vigor" : c.current.revenueBaseCents === null ? "Não informada" : formatCents(c.current.revenueBaseCents)}{c.current.revenueBaseCents !== null && c.current.withoutMonthlyValue > 0 && <span className="block text-xs text-muted-foreground">{c.current.withoutMonthlyValue} contrato(s) sem valor mensal</span>}</TableCell>
-                      <TableCell className="text-right tabular-nums">{c.current.usage ? costLabel(c.current.usage) : "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{known(c.current.aiCents)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{c.current.usage ? usageCost(c.current.usage, c.current.uncovered) : "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{known(c.current.aiCents)}<PartialMark show={c.current.aiCents !== null && c.current.gaps.some(isFloor)} /></TableCell>
                       <TableCell className="text-right tabular-nums">{percentOf(c.current.aiShareBp)}</TableCell>
                       <TableCell className="text-right tabular-nums"><Registered available={d.expensesAvailable} count={c.current.directCount} cents={c.current.directCents} withoutFx={c.current.directWithoutFx} /></TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{known(c.current.balanceCents)}<PartialMark show={c.current.balanceCents !== null && !c.current.complete} /></TableCell>
@@ -55,7 +55,7 @@ export function ClientsEconomicsTab() {
               </Table>
             </div>
           )}
-          {d.unassignedUsage.calls > 0 && <p className="text-sm text-muted-foreground">Consumo sem cliente comercial vinculado: {costLabel(d.unassignedUsage)}. Não é atribuído a nenhum cliente.</p>}
+          {d.unassignedUsage.calls + d.unassignedUncovered.missing + d.unassignedUncovered.failed > 0 && <p className="text-sm text-muted-foreground">Consumo sem cliente comercial vinculado: {usageCost(d.unassignedUsage, d.unassignedUncovered)}. Não é atribuído a nenhum cliente.</p>}
         </>
       )}
     </div>
