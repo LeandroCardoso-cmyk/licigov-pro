@@ -268,14 +268,18 @@ describe.skipIf(!DB)("ADMIN-UX-03 — identidade do fornecedor e custos de IA (M
     await legacy(ORG_C, "gemini-3.8-flash", "2027-01-01 00:30:00.000", "after-turn");
 
     const usage = await (await admin()).controlCenter.dashboard.aiUsage();
+    // 1.000 de entrada e 1.000 de saída pela tarifa em vigor na data em que o teste roda; as duas tarifas são conferidas com valor fixo mais abaixo.
+    const turned = at.getTime() >= Date.parse("2027-01-01T00:00:00Z");
+    const retroNow = turned ? 9000 : 4500;
     const orgA = usage.byOrganization.find((o) => o.organizationId === ORG_A)!;
-    expect(orgA).toMatchObject({ calls: 2, unpricedCalls: 1, retroCalls: 1, retroCostMicroUsd: 4500, unknownCostCalls: 0, costMicroUsd: expected, pricedTokens: 1600, reasoningTokens: 100, cachedInputTokens: 400 });
+    expect(orgA).toMatchObject({ calls: 2, unpricedCalls: 1, retroCalls: 1, retroCostMicroUsd: retroNow, unknownCostCalls: 0, costMicroUsd: expected, pricedTokens: 1600, reasoningTokens: 100, cachedInputTokens: 400 });
     const orgB = usage.byOrganization.find((o) => o.organizationId === ORG_B)!;
     expect(orgB).toMatchObject({ calls: 2, unmeteredCalls: 1, unpricedCalls: 1, unknownCostCalls: 1, retroCalls: 0, retroCostMicroUsd: 0, costMicroUsd: 0 });
     expect(orgA.organizationName).toBe(`Organização ${ORG_A}`);
     if (usage.configured.model === "gemini-3.8-flash") {
-      expect(usage.configured.currentPrice).toMatchObject({ inputMicroUsdPerKTok: 750, outputMicroUsdPerKTok: 3750, currency: "USD" });
-      expect(usage.configured.nextPrice).toMatchObject({ effectiveFrom: "2027-01-01T00:00:00Z", inputMicroUsdPerKTok: 1500 });
+      expect(usage.configured.currentPrice).toMatchObject({ inputMicroUsdPerKTok: turned ? 1500 : 750, outputMicroUsdPerKTok: turned ? 7500 : 3750, currency: "USD" });
+      if (turned) expect(usage.configured.nextPrice).toBeNull();
+      else expect(usage.configured.nextPrice).toMatchObject({ effectiveFrom: "2027-01-01T00:00:00Z", inputMicroUsdPerKTok: 1500 });
     }
     expect(usage.priceSchedule.some((e) => e.model === "gemini-3.8-flash" && e.effectiveUntil === "2027-01-01T00:00:00Z")).toBe(true);
 
