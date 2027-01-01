@@ -47,6 +47,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — economia gerencia
   });
   const clean = async () => {
     await conn.query(`DELETE FROM ai_usage_ledger WHERE created_at >= '2031-01-01' AND created_at < '2032-01-01'`);
+    await conn.query(`DELETE FROM ai_usage_ledger WHERE organization_id IN (${ph(ORGS)})`, ORGS); // linhas na data real, se uma execução anterior parou no meio
     await conn.query(`DELETE FROM cognitive_provenance WHERE organization_id IN (${ph(ORGS)})`, ORGS);
     await conn.query(`DELETE FROM cognitive_observability WHERE tenant_id IN (${ph(ORGS)})`, ORGS);
     await conn.query(`DELETE FROM commercial_contracts WHERE client_id IN (SELECT id FROM commercial_clients WHERE organization_id IN (${ph(ORGS)}))`, ORGS);
@@ -164,7 +165,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — economia gerencia
     await provenance(org, key()); // concluída e sem linha no medidor
     const before = (await getAiBreakdown(MONTH, org)).metering;
     await provenance(org, key(), { status: "completed_degraded" }); // saída degradada também consome IA
-    expect((await getAiBreakdown(MONTH, org)).metering).toEqual({ executions: before.executions + 1, missing: before.missing + 1 });
+    expect((await getAiBreakdown(MONTH, org)).metering).toMatchObject({ executions: before.executions + 1, missing: before.missing + 1 });
     await conn.execute("INSERT INTO cognitive_observability (id, tenant_id, correlation_id, task, latency_ms, execution_status, created_at) VALUES (?, ?, ?, 'GENERATE_DOCUMENT', 1500, 'completed', ?)", [key().slice(-20), org, linked, `${MONTH}-10 12:00:00.000`]);
 
     const d = await getAiBreakdown(MONTH, org);
@@ -201,7 +202,9 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — economia gerencia
 
   it("contrato sem valor mensal deixa o saldo parcial e, sozinho, a receita desconhecida", async () => {
     const before = await mine();
-    expect(before[0].current.complete).toBe(true);
+    // Os dois primeiros têm execução sem linha no medidor (cenário anterior): o saldo existe, mas é parcial. O quarto não tem lacuna.
+    expect(before[0].current).toMatchObject({ complete: false, gaps: ["execucao_sem_medicao"], aiCents: 6_700 });
+    expect(before[3].current).toMatchObject({ complete: true, gaps: [] });
     await conn.execute("UPDATE commercial_contracts SET monthly_cents = NULL WHERE client_id = ?", [clients[0]]);
     try {
       const [c] = (await mine()).map((m) => m.current);
@@ -303,18 +306,18 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — economia gerencia
       expect(A.queries).toBe(6);
       expect(A.answer.organization).toEqual({ id: a, name: "Órgão SINTÉTICO D1" });
       expect(A.answer.total).toEqual({ calls: 4, costMicroUsd: 3_330_003, unpricedCalls: 1, unmeteredCalls: 1 });
-      expect(A.answer.metering).toEqual({ executions: 3, missing: 1 });
+      expect(A.answer.metering).toEqual({ executions: 3, missing: 1, beforeMeter: 0, failedUnmetered: 0, extraAttempts: 0 });
       expect(A.answer.history.map((h: any) => h.usage.costMicroUsd).slice(-2)).toEqual([330_003, 3_330_003]);
       expect(A.answer.linkedProcesses).toMatchObject({ count: 1, averageMicroUsd: 3_330_003 });
       expect(A.answer.byTask).toMatchObject([{ key: "GENERATE_DOCUMENT", usage: { calls: 4 }, latency: { samples: 1, slowestMs: 1_100 } }]);
       expect(A.answer).not.toHaveProperty("byOrganization");
       const B = await read(b);
       expect(B.answer.total).toEqual({ calls: 1, costMicroUsd: 7_770_007, unpricedCalls: 0, unmeteredCalls: 0 });
-      expect(B.answer.metering).toEqual({ executions: 5, missing: 4 });
+      expect(B.answer.metering).toMatchObject({ executions: 5, missing: 4 });
       const all = await cc.economics.aiBreakdown({ month }); // a visão do Owner continua somando tudo
       expect(all.total).toMatchObject({ calls: 6, costMicroUsd: 21_090_019 });
-      expect(all.metering).toEqual({ executions: 8, missing: 5 });
-      expect((await cc.economics.aiBreakdown({ month, organizationId: a })).metering).toEqual({ executions: 3, missing: 1 });
+      expect(all.metering).toMatchObject({ executions: 8, missing: 5 });
+      expect((await cc.economics.aiBreakdown({ month, organizationId: a })).metering).toMatchObject({ executions: 3, missing: 1 });
 
       for (const text of [A.wire, A.fetched]) expect(text).not.toMatch(new RegExp(`${b}|SINTÉTICO D2|exclusivo-b|etapa-b|proc-b|RISK_ANALYSIS|777000|888000|999000|2109001|modelo-sem-orgao|7700`));
       for (const text of [B.wire, B.fetched]) expect(text).not.toMatch(new RegExp(`${a}|SINTÉTICO D1|exclusivo-a|etapa-a|proc-a|GENERATE_DOCUMENT"|111000|222000|333000|999000|2109001|modelo-sem-orgao|1100`));
@@ -339,7 +342,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — economia gerencia
     await conn.query("RENAME TABLE platform_expenses TO platform_expenses_off");
     try {
       expect((await getConsolidated(NOW)).expensesAvailable).toBe(false);
-      expect((await mine())[0].current).toMatchObject({ aiCents: null, gaps: ["sem_cambio"] });
+      expect((await mine())[0].current).toMatchObject({ aiCents: null, gaps: ["execucao_sem_medicao", "sem_cambio"] });
       expect((await getEconomicSnapshot({ provider: "gemini", model: "m", priced: true, nextPriceFrom: null }, NOW)).fixedCosts).toBeNull();
     } finally {
       await conn.query("RENAME TABLE platform_expenses_off TO platform_expenses");
