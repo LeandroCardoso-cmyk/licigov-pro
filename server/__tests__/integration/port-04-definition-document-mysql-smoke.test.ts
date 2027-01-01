@@ -167,7 +167,7 @@ async function exportAndCheck(c: Chain, label: string, doc: typeof TR | typeof P
 }
 
 /** Edital completo (arquivo único) da versão emitida: traz o Projeto Básico oficial integral no Anexo I, no lugar da página de referência. */
-async function consolidatedAndCheck(c: Chain, label: string, edital: Pin, pb: Pin) {
+async function consolidatedAndCheck(c: Chain, label: string, edital: Pin, pb: Pin, pbOfficial: string) {
   const op = await caller("operator");
   for (const fmt of ["docx", "pdf"] as const) {
     const ex = await op.procurementProcess.exportConsolidatedEdital({ processId: c.w.processId, documentId: edital.documentId, format: fmt });
@@ -179,6 +179,13 @@ async function consolidatedAndCheck(c: Chain, label: string, edital: Pin, pb: Pi
     expect(body.replace(/\s/g, ""), `${label} ${fmt}`).toContain(`ProjetoBásicoincorporada(SHA-256):${pb.contentHash}`);
     for (const text of [OBRA, ...OBRA_ITEMS.map((i) => i.description)]) expect(body.replace(/\s/g, ""), `${label} ${fmt}: ${text}`).toContain(text.replace(/\s/g, ""));
     expect(body, `${label} ${fmt}`).not.toMatch(/Projeto Básico — versão oficial emitida no processo|\{\{|\}\}|\[REVISAR|material de expediente|Papel sulfite/);
+    if (fmt === "docx") {   // integral: todo parágrafo de texto do Projeto Básico oficial está no arquivo (o PDF intercala rodapés)
+      const plain = (t: string) => t.replace(/[^\p{L}\p{N}]/gu, "");
+      const paragraphs = pbOfficial.split("\n").filter((l) => l.trim().length > 40 && !/^\s*\|/.test(l)).map(plain);
+      expect(paragraphs.length).toBeGreaterThan(30);
+      const whole = plain(body);
+      expect(paragraphs.filter((t) => !whole.includes(t)), label).toEqual([]);
+    }
     if (process.env.PORT04_ARTIFACT_DIR) { mkdirSync(process.env.PORT04_ARTIFACT_DIR, { recursive: true }); writeFileSync(`${process.env.PORT04_ARTIFACT_DIR}/${label}-completo.${fmt}`, buf); }
   }
 }
@@ -278,6 +285,12 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
       [{ officialPins: { PROJETO_BASICO: pb, TR: { documentId: "inexistente-tr", version: 1, contentHash: "a".repeat(64) } } }, /PIN/],
       [{ officialPins: { PROJETO_BASICO: pb }, preliminaryPins: { PROJETO_BASICO: draftPin } }, /OFFICIAL_AND_PRELIMINARY_PIN/],
     ];
+    // Cópia da linha oficial em OUTRO órgão: o documento existe no banco, mas não neste órgão.
+    const cols = (await rows("SELECT column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'official_documents'")).map((x) => String(x.c));
+    const foreignId = `x${pb.documentId}`.slice(0, 20);
+    await conn.execute(`INSERT INTO official_documents (${cols.map((x) => `\`${x}\``).join(", ")}) SELECT ${cols.map((x) => (x === "id" || x === "lineage_id" || x === "tenant_id" ? "?" : `\`${x}\``)).join(", ")} FROM official_documents WHERE tenant_id = ? AND id = ?`,
+      [...cols.filter((x) => x === "id" || x === "lineage_id" || x === "tenant_id").map((x) => (x === "tenant_id" ? ORG_X : foreignId)), ORG, pb.documentId]);
+    bads.push([{ officialPins: { PROJETO_BASICO: { ...pb, documentId: foreignId } } }, /PIN/]);
     for (const [bad, re] of bads) expect((await err(generate(c, first.ws, bad, await seen())))?.message, JSON.stringify(bad)).toMatch(re);
     const input = { processId: pid, object: "Objeto sintético", ...first.ws, ...pins };
     expect((await err((await caller("operator", ORG_X)).procurementProcess.generateNotice({ ...input, idempotencyKey: key("x") })))?.code).toBe("NOT_FOUND");
@@ -296,7 +309,7 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
       await resolvePendingSlotsForTest(ORG, pid, U[`${ORG}:operator`], key("slots"));
       expect((await draftOf(pid, "edital")).content.match(/\[REVISAR[^\]]*\]/g) ?? [], m.key).toEqual([]);
       edital = await c.emit("edital");
-      await consolidatedAndCheck(c, editalPkg(m.key).slug, edital, pb);
+      await consolidatedAndCheck(c, editalPkg(m.key).slug, edital, pb, pbOfficial);
     }
     otherProcessPb = pb;
 
