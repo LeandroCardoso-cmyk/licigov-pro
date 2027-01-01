@@ -9,9 +9,9 @@
       "DISTRIBUIDO": 5,
       "RETIDO": 4,
       "BASE_PRESERVADA": 9,
-      "PRONTO_PARA_REVISAO_COM_LIMITE": 9,
-      "PRONTO_PARA_REVISAO": 4,
-      "BLOQUEADO_JURIDICO": 1
+      "PRONTO_PARA_REVISAO": 7,
+      "BLOQUEADO_JURIDICO": 1,
+      "PRONTO_PARA_REVISAO_COM_LIMITE": 6
     }
   },
   "rows": [
@@ -49,11 +49,11 @@
       "technicalStatus": "DISTRIBUIDO",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "JUR-01",
         "D07-a",
         "JUR-06",
-        "ACERVO",
         "PORT-02"
       ],
       "gaps": [
@@ -94,11 +94,11 @@
       "technicalStatus": "RETIDO",
       "note": "fora de promoção; aguarda OWN-01",
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "JUR-01",
         "D07-a",
         "JUR-06",
-        "ACERVO",
         "PORT-02",
         "OWN-01",
         "OWN-DIST"
@@ -494,19 +494,16 @@
       "candidate": true,
       "distributed": false,
       "registration": "ALLOWLIST_RASCUNHO",
-      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
       "note": null,
       "decisions": [
         "JUR-REV",
         "DOC-D08-D10",
         "DOC-D09-PRAZO",
-        "ACT-INDICE",
         "OWN-02",
         "OWN-DIST"
       ],
-      "gaps": [
-        "GAP-INDICE-CONTRATO"
-      ]
+      "gaps": []
     },
     {
       "family": "CONTRATO",
@@ -533,19 +530,16 @@
       "candidate": true,
       "distributed": false,
       "registration": "ALLOWLIST_RASCUNHO",
-      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
       "note": null,
       "decisions": [
         "JUR-REV",
         "DOC-D08-D10",
         "DOC-D09-PRAZO",
-        "ACT-INDICE",
         "OWN-02",
         "OWN-DIST"
       ],
-      "gaps": [
-        "GAP-INDICE-CONTRATO"
-      ]
+      "gaps": []
     },
     {
       "family": "CONTRATO",
@@ -572,19 +566,16 @@
       "candidate": true,
       "distributed": false,
       "registration": "ALLOWLIST_RASCUNHO",
-      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
       "note": null,
       "decisions": [
         "JUR-REV",
         "DOC-D08-D10",
         "DOC-D09-PRAZO",
-        "ACT-INDICE",
         "OWN-02",
         "OWN-DIST"
       ],
-      "gaps": [
-        "GAP-INDICE-CONTRATO"
-      ]
+      "gaps": []
     },
     {
       "family": "PARECER",
@@ -679,6 +670,7 @@
         "JUR-REV",
         "DOC-D11",
         "ACT-D07",
+        "ACT-DISPENSA",
         "OWN-02",
         "OWN-DIST"
       ],
@@ -716,7 +708,7 @@
         "OWN-DIST"
       ],
       "gaps": [
-        "GAP-INDICE-CONTRATO"
+        "GAP-SERIE-INDICE"
       ]
     },
     {
@@ -784,11 +776,11 @@
       "technicalStatus": "RETIDO",
       "note": "fora de promoção; aguarda OWN-01 (implica o delta da 1.0.2)",
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "JUR-01",
         "D07-a",
         "JUR-06",
-        "ACERVO",
         "PORT-02",
         "OWN-01",
         "OWN-DIST"
@@ -829,11 +821,11 @@
       "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "JUR-01",
         "D07-a",
         "JUR-06",
-        "ACERVO",
         "PORT-02",
         "OWN-02",
         "OWN-DIST"
@@ -873,11 +865,11 @@
       "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "JUR-01",
         "D07-a",
         "JUR-06",
-        "ACERVO",
         "PORT-01",
         "PORT-02",
         "PORT-03",
@@ -920,11 +912,11 @@
       "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "JUR-01",
         "D07-a",
         "JUR-06",
-        "ACERVO",
         "PORT-04",
         "OWN-02",
         "OWN-DIST"
@@ -965,11 +957,11 @@
       "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "JUR-01",
         "D07-a",
         "JUR-06",
-        "ACERVO",
         "PORT-04",
         "OWN-02",
         "OWN-DIST"
@@ -1009,11 +1001,11 @@
       "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "JUR-01",
         "D07-a",
         "JUR-06",
-        "ACERVO",
         "PORT-01",
         "PORT-04",
         "OWN-02",
@@ -1049,6 +1041,7 @@
       "technicalStatus": "DISTRIBUIDO",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "ACERVO"
       ],
@@ -1080,7 +1073,9 @@
       "technicalStatus": "DISTRIBUIDO",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
+        "PORT-06",
         "ACERVO"
       ],
       "gaps": []
@@ -1111,6 +1106,7 @@
       "technicalStatus": "PRONTO_PARA_REVISAO",
       "note": null,
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "ENG-01",
         "ACERVO",
@@ -1147,6 +1143,7 @@
       "technicalStatus": "RETIDO",
       "note": "fora de promoção; aguarda JUR-05/D12 e D12-TESE",
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "D12-TESE",
         "PORT-05",
@@ -1182,6 +1179,7 @@
       "technicalStatus": "RETIDO",
       "note": "fora de promoção; registro restrito ao destino exato do pino, preservado em rascunho",
       "decisions": [
+        "JUR-REV",
         "JUR-05",
         "D12-TESE",
         "PORT-05",
@@ -1216,7 +1214,7 @@
       "owners": [
         "JURIDICO"
       ],
-      "question": "Revisão jurídica do texto integral do modelo (ficha própria), sem proposta de redação específica pendente.",
+      "question": "Revisão jurídica do texto integral do modelo, pela ficha própria. Decidir cláusulas específicas não encerra esta revisão.",
       "alternatives": [
         "sem ressalvas",
         "com ajustes indicados por cláusula",
@@ -1330,7 +1328,7 @@
       "alternatives": [
         "aceitar",
         "ajustar",
-        "voltar à redação c2"
+        "recusar e pedir nova redação (a anterior, c2, foi tratada como erro no pacote de revisão)"
       ],
       "references": [
         {
@@ -1418,21 +1416,43 @@
       ]
     },
     {
+      "id": "ACT-DISPENSA",
+      "owners": [
+        "JURIDICO",
+        "ORGAO"
+      ],
+      "question": "Em que hipóteses a análise jurídica prévia é dispensável no órgão (art. 53, § 5º)?",
+      "alternatives": [
+        "há ato da autoridade jurídica máxima definindo as hipóteses",
+        "não há ato: o parecer é exigido em todo termo"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "Hipóteses de dispensa da análise jurídica (art. 53, § 5º)"
+        }
+      ]
+    },
+    {
       "id": "ACT-INDICE",
       "owners": [
         "OWNER_PLATAFORMA",
         "JURIDICO"
       ],
-      "question": "Qual a fonte oficial do índice de reajuste e onde registrar índice e data-base no contrato?",
+      "question": "Qual a fonte oficial da série do índice e quem responde pelo cálculo do reajuste por apostila? Índice e data-base já são campos governados.",
       "alternatives": [
-        "campo governado no contrato, informado por pessoa",
-        "integração futura com série oficial",
-        "manter a informação só no apostilamento"
+        "integrar série oficial com cálculo rastreável",
+        "aceitar percentual informado por pessoa, com memória de cálculo anexa",
+        "manter o reajuste por apostila bloqueado"
       ],
       "references": [
         {
-          "file": "docs/audits/DOC_MODELS_RECONCILIATION_2026-12.md",
-          "needle": "**Índice de reajuste**"
+          "file": "docs/audits/DOC_MODELS_LEGAL_REVIEW_PACKAGE_2026-12.md",
+          "needle": "não há série oficial integrada"
+        },
+        {
+          "file": "server/domain/institutionalTemplates/models/termo-apostilamento/catalog.v2.json",
+          "needle": "PENDÊNCIA BLOQUEANTE para produção"
         }
       ]
     },
@@ -1442,7 +1462,7 @@
         "JURIDICO",
         "ORGAO"
       ],
-      "question": "No registro de preços do órgão a formalização exige Ata ou a prática de contrato sem ata é admissível?",
+      "question": "No registro de preços do órgão a formalização exige Ata ou a prática de contrato sem ata é admissível? Se a Ata for exigível: pode vir de contratação direta, admite adesão (e em que prazo) e qual o marco para assinatura?",
       "alternatives": [
         "Ata exigível: revisar o pacote antes de qualquer promoção",
         "contrato sem ata admissível: a Ata segue fora do catálogo"
@@ -1535,7 +1555,7 @@
       "question": "No presencial, o protocolo antecipado dos envelopes pode terminar no mesmo dia da sessão?",
       "alternatives": [
         "exigir dia anterior (regra atual da Concorrência Presencial) também no Pregão Presencial",
-        "admitir o mesmo dia e ajustar a regra da Concorrência Presencial",
+        "admitir o mesmo dia, como sugere o catálogo da própria Concorrência (\"Anterior ou igual à abertura\"), e ajustar a regra dela",
         "comparar data e hora (depende do motor de regras)"
       ],
       "references": [
@@ -1556,7 +1576,7 @@
         "JURIDICO",
         "OWNER_PLATAFORMA"
       ],
-      "question": "Como impedir que um edital de Pregão sirva a obra ou serviço especial de engenharia (art. 29, parágrafo único)?",
+      "question": "Como impedir que um edital de Pregão sirva a obra, serviço especial de engenharia ou serviço técnico especializado de natureza predominantemente intelectual (art. 29, parágrafo único)?",
       "alternatives": [
         "nova revisão candidata dos três editais com a natureza do objeto no catálogo e regra governada",
         "checagem comum no motor pela natureza governada do processo",
@@ -1594,7 +1614,7 @@
         "JURIDICO",
         "ENGENHARIA"
       ],
-      "question": "Como a Concorrência de obra deve citar o Projeto Básico no Anexo I (hoje o anexo cita sempre o Termo de Referência)?",
+      "question": "Como a Concorrência de obra deve citar o Projeto Básico no Anexo I (o item 1.1.1 o prevê, mas a referência exata do anexo só aceita Termo de Referência)?",
       "alternatives": [
         "nova revisão candidata com Anexo I condicional, após o motor aceitar referência condicional",
         "modelo próprio de concorrência para obras",
@@ -1610,12 +1630,14 @@
     {
       "id": "PORT-05",
       "owners": [
-        "CURADORIA"
+        "CURADORIA",
+        "JURIDICO",
+        "ENGENHARIA"
       ],
       "question": "A instrução da contratação direta deve citar o Projeto Básico quando o objeto for obra ou serviço de engenharia?",
       "alternatives": [
         "variante de catálogo com a citação do Projeto Básico",
-        "manter a citação do Termo de Referência"
+        "manter o Termo de Referência só para obra ou serviço comum de engenharia na hipótese do art. 18, § 3º, demonstrada no estudo técnico"
       ],
       "references": [
         {
@@ -1623,12 +1645,35 @@
           "needle": "o catálogo da Direta ainda cita o TR"
         }
       ]
+    },
+    {
+      "id": "PORT-06",
+      "owners": [
+        "CURADORIA",
+        "ENGENHARIA",
+        "JURIDICO"
+      ],
+      "question": "O Termo de Referência de bens e serviços pode servir a serviço especial de engenharia? Hoje só recusa obra, enquanto as Concorrências exigem Projeto Básico para os dois.",
+      "alternatives": [
+        "estender a recusa a serviço especial de engenharia (altera regra de modelo distribuído)",
+        "manter, com justificativa registrada"
+      ],
+      "references": [
+        {
+          "file": "server/domain/institutionalTemplates/models/tr-bens-servicos/rules.json",
+          "needle": "R_TR_BENS_SERVICOS_NAO_APLICA_A_OBRA"
+        },
+        {
+          "file": "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/rules.json",
+          "needle": "R_DOC_DEFINICAO_OBRA_EXIGE_PB"
+        }
+      ]
     }
   ],
   "technicalGaps": {
-    "GAP-DOCREF-CONDICIONAL": "Para obra, o edital compõe com documento de definição \"Projeto Básico\", mas o Anexo I cita sempre o Termo de Referência. O Anexo I condicional depende de o motor comum deixar de exigir pino de `docRef` em ramo não selecionado e de nova revisão candidata.",
+    "GAP-DOCREF-CONDICIONAL": "Para obra, o item 1.1.1 diz que o Anexo I é o projeto básico, mas o anexo tem título e referência exata só de Termo de Referência: o Projeto Básico oficial não pode ser citado. O Anexo I condicional depende de o motor comum deixar de exigir pino de `docRef` em ramo não selecionado e de nova revisão candidata.",
     "GAP-NATUREZA-PREGAO": "O catálogo do edital não declara `processo.naturezaObjeto`; nenhuma regra governada pode recusar obra.",
     "GAP-PB-NA-DIRETA": "O catálogo da instrução da contratação direta cita só o Termo de Referência.",
-    "GAP-INDICE-CONTRATO": "O contrato não registra índice nem data-base do reajuste; o apostilamento recebe o dado por declaração."
+    "GAP-SERIE-INDICE": "Não há série oficial do índice nem cálculo da variação: o percentual do reajuste por apostila não pode ser digitado como se fosse calculado. A ficha F.17 mantém a produção bloqueada."
   }
 }

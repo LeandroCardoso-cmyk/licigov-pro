@@ -18020,8 +18020,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-pregao-presencial/README.md": {
-    "mtime": 1798662182.64408,
-    "ast_hash": "888d4c781a0c7f3ed813c5ca5eee927e",
+    "mtime": 1798762529.3667152,
+    "ast_hash": "b1679a7c848b2eac4f9720bc0b2e4d6b",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/README.md": {
@@ -18400,8 +18400,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/docReadiness01Harness.ts": {
-    "mtime": 1798662182.5783546,
-    "ast_hash": "24c2c22923884f3ff85d8068c70d69e8",
+    "mtime": 1798762529.3671997,
+    "ast_hash": "d1d781bd12d6505f99eb88ca886be533",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-readiness-01-candidates.test.ts": {
@@ -20330,8 +20330,8 @@
     "semantic_hash": ""
   },
   "docs/audits/model-portfolio-readiness-03/matrix.json": {
-    "mtime": 1798761944.4510322,
-    "ast_hash": "1bb0de1513638b495075bc48d9e11170",
+    "mtime": 1798762555.4190686,
+    "ast_hash": "f04ddef8109a677966eae5301c8c0dea",
     "semantic_hash": ""
   },
   "scripts/model-portfolio-readiness.ts": {
@@ -20340,23 +20340,23 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/model-portfolio-readiness-03.test.ts": {
-    "mtime": 1798762172.3811073,
-    "ast_hash": "acc52a7bbf795d972e65e6d559727427",
+    "mtime": 1798762554.4269588,
+    "ast_hash": "9f7d4373fdb1cc7891e9596d5982fd84",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/portfolioReadinessMatrix.ts": {
-    "mtime": 1798761943.1890397,
-    "ast_hash": "87ebe0832c5b94db97efa7f14e134fb3",
+    "mtime": 1798762554.4261763,
+    "ast_hash": "dc723668000ea276f6d8f36d3247c3a8",
     "semantic_hash": ""
   },
   "docs/audits/MODEL_PORTFOLIO_READINESS_03_REPORT.md": {
-    "mtime": 1798762097.7190413,
-    "ast_hash": "a209bcc7982bab77069837fe9a1340e6",
+    "mtime": 1798762554.4265869,
+    "ast_hash": "b71cc8bfcc5659abd90eb4d3fb733faf",
     "semantic_hash": ""
   },
   "docs/audits/model-portfolio-readiness-03/MATRIX.md": {
-    "mtime": 1798761944.4510322,
-    "ast_hash": "6f6fe3b6abe960131ced4eb58defe294",
+    "mtime": 1798762555.4190686,
+    "ast_hash": "2ca4b7fa28a4d5b1ca953b9fd034cd5e",
     "semantic_hash": ""
   }
 }

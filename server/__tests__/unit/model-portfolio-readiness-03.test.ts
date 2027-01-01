@@ -75,7 +75,8 @@ describe("matriz de prontidão — derivada do registro, nunca declarada", () =>
     const ids = new Set(PENDING_DECISIONS.map((d) => d.id));
     expect(ids.size).toBe(PENDING_DECISIONS.length);
     for (const r of m.rows) {
-      if (r.technicalStatus !== "BASE_PRESERVADA") expect(r.decisions.length, r.modelKey).toBeGreaterThan(0);
+      // Revisão do texto integral: decidir cláusulas específicas nunca encerra a parte jurídica de uma versão ainda pendente.
+      if (r.technicalStatus !== "BASE_PRESERVADA" && r.legalReview === "PENDENTE_REVISAO_JURIDICA") expect(r.decisions, r.modelKey).toContain("JUR-REV");
       for (const d of r.decisions) expect(ids.has(d), `${r.modelKey}: ${d}`).toBe(true);
       for (const g of r.gaps) expect(TECHNICAL_GAPS[g]).toBeTruthy();
     }
@@ -108,12 +109,16 @@ describe("Projeto Básico (engenharia) × natureza do objeto", () => {
     }
   });
 
-  it("obra e serviços de engenharia ⇒ compõe; natureza ausente ⇒ exigida, nunca presumida", () => {
+  it("obra e serviços de engenharia ⇒ compõe; natureza ausente ⇒ lacuna explícita na minuta e exigida na emissão, nunca presumida", () => {
     for (const p of versions) {
       for (const nature of ["obra", "serviço comum de engenharia", "serviço especial de engenharia"]) expect(codes(composeSynthetic(p, { "processo.naturezaObjeto": nature })), nature).toEqual([]);
       const absent = composeSynthetic(p, { "processo.naturezaObjeto": undefined });
       expect(absent.ok).toBe(false);
       expect(JSON.stringify(absent)).toMatch(/naturezaObjeto/);
+      const draft = composeSynthetic(p, { "processo.naturezaObjeto": undefined }, "PROGRESSIVE");
+      expect(codes(draft)).toEqual([]);
+      expect(draft.ok && draft.value.content.text).toMatch(/\[REVISAR: Natureza do objeto/);
+      expect(codes(composeSynthetic(p, { "processo.naturezaObjeto": "bem comum" }, "PROGRESSIVE"))).toContain("MODEL_RULE_VIOLATED");
     }
   });
 
@@ -145,7 +150,9 @@ describe("limites conhecidos do portfólio (caracterização; mudar exige atuali
       const p = getModelPackageVersion(k, "1.0.1-draft.dr01")!;
       const obra = composeSynthetic(p, scenario(p, { "processo.naturezaObjeto": "obra", "controle.documentoDefinicaoObjeto": "Projeto Básico" }));
       expect(codes(obra), k).toEqual([]);   // compõe, mas o anexo continua sendo o TR: limite registrado, nunca apresentado como pronto para obra
-      expect(JSON.stringify(obra)).not.toContain("odoc_PROJETO_BASICO");
+      const text = obra.ok ? obra.value.content.text : "";
+      expect(text, k).toMatch(/^## ANEXO I — TERMO DE REFERÊNCIA$/m);
+      expect(text, k).toContain("o objeto é definido pelo projeto básico e pelos demais elementos técnicos que o integram (Anexo I)");
     }
   });
 
@@ -158,7 +165,7 @@ describe("limites conhecidos do portfólio (caracterização; mudar exige atuali
   });
 
   it("item 14.1: as candidatas de edital compõem COM e SEM inversão de fases (a remissão tem alvo nos dois ramos)", () => {
-    for (const r of m.rows.filter((x) => x.documentKind === "edital" && x.sourceLogicalVersion.endsWith(".dr01"))) {
+    for (const r of m.rows.filter((x) => x.documentKind === "edital" && (x.distributed || x.sourceLogicalVersion.endsWith(".dr01")))) {
       const p = getModelPackageVersion(r.modelKey, r.sourceLogicalVersion)!;
       for (const inv of [false, true]) {
         const res = composeSynthetic(p, scenario(p, { "processo.naturezaObjeto": "bem especial", "controle.documentoDefinicaoObjeto": "Termo de Referência", "decisao.inversaoFases": inv }));

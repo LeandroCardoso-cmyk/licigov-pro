@@ -62,3 +62,5 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 O motor falha **fechado** (`XREF_TARGET_NOT_RENDERED`) quando a decisão suprime o alvo: há remissão incondicional ao item 9.1.1, que só existe com `decisao.protocoloAntecipado`. Correção editorial do
 modelo-mestre (proteger a remissão com a mesma condição do alvo) é decisão de quem mantém o conteúdo; nada é suprimido nem reescrito
 automaticamente. O mesmo padrão do item 14.1 existe no Edital BLL vigente (backlog P2, sem alteração no pacote congelado).
+
+> **Correção (MODEL-PORTFOLIO-READINESS-03):** o "padrão do item 14.1" citado acima **não** reproduz a falha: o alvo existe nos dois ramos da inversão de fases.
