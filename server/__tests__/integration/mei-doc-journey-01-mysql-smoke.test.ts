@@ -84,7 +84,7 @@ const proc = (org: number, role = "manager") => procurementProcessRouter.createC
 const tpl = (org: number, role = "manager") => institutionalTemplatesRouter.createCaller(ctx(org, role, U_MANAGER));
 const itemsApi = (org: number) => procurementItemsRouter.createCaller(ctx(org, "operator", 101));
 
-interface P extends World { ws: { modality: "pregao" | "concorrencia"; form: string; platform?: string }; h: ReuseHarness; tr: { documentId: string; version: number; contentHash: string } }
+interface P extends World { ws: { modality: "pregao" | "concorrencia"; form: string; platform?: string }; h: ReuseHarness; tr: { documentId: string; version: number; contentHash: string }; pb?: { documentId: string; version: number; contentHash: string } }
 
 async function bind(org: number, pkg: ModelPackage): Promise<void> {
   const ports = getTemplateWorkflowPorts();
@@ -120,7 +120,15 @@ async function prepare(label: string, pkg: ModelPackage, ws: P["ws"], opts: { it
   await setBudgetDisclosure(h);
   return { ...w, ws, h, tr };
 }
-const pins = (p: P) => ({ officialPins: { TR: { documentId: p.tr.documentId, version: p.tr.version, contentHash: p.tr.contentHash } } });
+/** Projeto Básico oficial sintético do mesmo processo: linha própria, clonada da do TR só neste banco descartável. */
+async function seedOfficialPb(p: P): Promise<NonNullable<P["pb"]>> {
+  const cols = (await rows("SELECT column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'official_documents'")).map((x) => String(x.c ?? x.COLUMN_NAME));
+  const id = `pb${p.tr.documentId}`.slice(0, 20);
+  const select = cols.map((c) => (c === "id" || c === "lineage_id" ? "?" : c === "document_type" ? "'projeto_basico'" : `\`${c}\``)).join(", ");
+  await conn.execute(`INSERT INTO official_documents (${cols.map((c) => `\`${c}\``).join(", ")}) SELECT ${select} FROM official_documents WHERE tenant_id = ? AND id = ?`, [id, id, p.org, p.tr.documentId] as never);
+  return { ...p.tr, documentId: id };
+}
+const pins = (p: P) => p.pb ? { officialPins: { PROJETO_BASICO: p.pb } } : ({ officialPins: { TR: { documentId: p.tr.documentId, version: p.tr.version, contentHash: p.tr.contentHash } } });
 const preparation = (p: P): Promise<any> => proc(p.org).editalTemplatePreparation({ processId: p.processId, ...p.ws, ...pins(p) } as any);
 /** Grava pelo MESMO plano de salvar da tela (campos já registrados são preservados por ele). */
 async function savePlan(p: P, st: any, edits: Record<string, Record<string, any>>): Promise<void> {
@@ -359,27 +367,32 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
     expect((await state(p)).participation.meiBasis.units).toEqual([{ ref: "2", valueCents: 2_000_000 }]);
   }, 180_000);
 
-  it("as outras cinco famílias de Edital compõem a mesma cláusula e a emissão estrita passa", async () => {
-    for (const [k, version, ws] of [["EDITAL_PREGAO_ELETRONICO_COMPRASGOV", "1.0.0-draft.dr01.mei1", { modality: "pregao", form: "eletronico", platform: "compras_gov" }], ["EDITAL_PREGAO_PRESENCIAL", "1.0.0-draft.dr01.mei1", { modality: "pregao", form: "presencial" }],
+  it("as seis famílias de Edital compõem a mesma cláusula e a emissão estrita passa, inclusive obra com Projeto Básico", async () => {
+    for (const [k, version, ws, obra] of [["EDITAL_PREGAO_ELETRONICO_BLL", "1.0.1-draft.mei1", WS_BLL], ["EDITAL_PREGAO_ELETRONICO_COMPRASGOV", "1.0.0-draft.dr01.mei1", { modality: "pregao", form: "eletronico", platform: "compras_gov" }], ["EDITAL_PREGAO_PRESENCIAL", "1.0.0-draft.dr01.mei1", { modality: "pregao", form: "presencial" }],
       ["EDITAL_CONCORRENCIA_ELETRONICA_BLL", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "eletronico", platform: "bll" }],
       ["EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "eletronico", platform: "compras_gov" }],
-      ["EDITAL_CONCORRENCIA_PRESENCIAL", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "presencial" }]] as const) {
-      const p = await prepare(`mei-${k.slice(-6).toLowerCase()}`, getModelPackageVersion(k, version)!, ws as P["ws"], { items: [ITEMS[0]] });
-      await certame(p, k.startsWith("EDITAL_CONCORRENCIA") ? CONCORRENCIA : {});
+      ["EDITAL_CONCORRENCIA_PRESENCIAL", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "presencial" }],
+      ["EDITAL_CONCORRENCIA_PRESENCIAL", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "presencial" }, true]] as [string, string, P["ws"], true?][]) {
+      const p = await prepare(`mei-${k.slice(-6).toLowerCase()}${obra ? "-pb" : ""}`, getModelPackageVersion(k, version)!, ws, { items: [ITEMS[0]] });
+      if (obra) p.pb = await seedOfficialPb(p);
+      await certame(p, k.startsWith("EDITAL_CONCORRENCIA") ? { ...CONCORRENCIA, ...(obra ? { "processo.naturezaObjeto": "obra", "controle.documentoDefinicaoObjeto": "Projeto Básico" } : {}) } : {});
       // Nas Concorrências as datas de publicação são opcionais na minuta: sem elas a MEI é recusada; com a data prevista, é aceita.
       if (k.startsWith("EDITAL_CONCORRENCIA")) {
         await expect(record(p, { default: MEI }, { note: WHY }), k).rejects.toThrow(/data prevista de divulgação/);
         await setField(p, "controle.dataDivulgacaoPrevista", "2027-02-01");
         const profile: any = await proc(p.org).licitacoesProfile({ processId: p.processId, ...p.ws } as any);   // campo opcional do órgão, citado no preâmbulo
-        await savePlan(p, { ...profileAsPrepView(profile), catalogVersion: profile.catalogVersion }, { IDENTITY: { agenteContratacaoNome: "Agente Sintético Lima" } });
+        await savePlan(p, { ...profileAsPrepView(profile), catalogVersion: profile.catalogVersion }, {
+          IDENTITY: { agenteContratacaoNome: "Agente Sintético Lima" }, ...(obra ? { POLICY: { prazoPlanilhasReadequadas: { amount: "2", unit: "businessDay" } } } : {}),   // prazo próprio de obra, do Perfil do órgão
+        });
       }
       await record(p, { default: MEI }, { note: WHY });
       await generate(p);
       const t = flat(await draft(p));
       expect(t, k).toContain(MEI01_CLAUSE_TITLE);
       expect(t, k).toContain(MEI);
+      if (k.startsWith("EDITAL_CONCORRENCIA")) expect(t, k).toContain(`ANEXO I — ${obra ? "PROJETO BÁSICO" : "TERMO DE REFERÊNCIA"}`);   // Anexo I da PORT-04 intacto
       const out = await emit(p);   // decisão vigente, quadro e cláusula coerentes: a emissão estrita passa neste banco sintético
-      expect(out, k).toBe("EMITIDO");
+      expect(out, `${k} ${((await draft(p)).match(/\[REVISAR[^\]]*\]/g) ?? []).join(" | ")}`).toBe("EMITIDO");
     }
   }, 240_000);
 });

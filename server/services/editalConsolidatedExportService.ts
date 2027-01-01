@@ -31,7 +31,7 @@ const refuse = (code: string, detail: string): TRPCError => new TRPCError({
 
 export interface ConsolidatedEditalSource {
   readonly content: string;
-  readonly tr: { readonly documentId: string; readonly lineageId: string; readonly version: number; readonly contentHash: string; readonly emissionNumber: number };
+  readonly tr: { readonly documentId: string; readonly lineageId: string; readonly version: number; readonly contentHash: string; readonly emissionNumber: number; readonly documentLabel: "Termo de Referência" | "Projeto Básico" };
   readonly issuanceManifestId: string;
 }
 
@@ -87,6 +87,6 @@ export async function resolveConsolidatedEdital(edital: OfficialDocument, organi
   if (!out.ok) throw refuse(out.code, out.message);
   return {
     content: out.content, issuanceManifestId: m2.id,
-    tr: { documentId: tr.id, lineageId: tr.lineageId, version: tr.version, contentHash: pin.contentHash, emissionNumber },
+    tr: { documentId: tr.id, lineageId: tr.lineageId, version: tr.version, contentHash: pin.contentHash, emissionNumber, documentLabel: source.documentLabel ?? "Termo de Referência" },
   };
 }
