@@ -31,7 +31,7 @@ import EditalTemplateReviewPanel from "./EditalTemplateReviewPanel";
 import { adoptsLegacyDraft, canRecomposeDraft, generateReady, reviewReadiness, type PreflightView, type ReviewStateView } from "@/lib/editalPreparation";
 import type { StageTarget } from "@/lib/editalPreparation";
 import {
-  bridgeAllowsGeneration, composedTrCandidateId, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinForUpdate, trPinOf, trPinsPayload, TR_DRAFT_SELECTION_PREFIX,
+  bridgeAllowsGeneration, definitionOf, pinForDefinition, withDefinitionLabel, composedTrCandidateId, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinForUpdate, trPinOf, trPinsPayload, TR_DRAFT_SELECTION_PREFIX,
   TR_REQUIRED_MESSAGE, soleTrSelectionId, type TemplateResolutionView, type TrCandidateView, type TrDraftCandidateView, type TrReferencePin,
 } from "@/lib/editalTemplateBridge";
 import {
@@ -253,6 +253,10 @@ export default function EditalWorkspace({
   );
   const resolution = (coreComplete ? resolutionQuery.data : undefined) as TemplateResolutionView | undefined;
   const bound = resolution?.status === "BOUND";
+  // PORT-04 — documento que define o objeto neste Edital (Anexo I), calculado no servidor: TR ou Projeto Básico, ou decisão ainda pendente.
+  const definition = definitionOf(resolution);
+  const definitionKind = definition.kind;
+  const docLabel = (text: string) => withDefinitionLabel(text, definitionKind);
   // Frente A — editor não salvo OU parâmetros escolhidos e ainda não gravados ⇒ a saída da etapa/tela pede confirmação.
   const paramsUnsaved = editalUnsavedParameters<Modality, Form, Platform>({
     effective, proposed, baseline: persisted ?? composedParams ?? recordedScope,
@@ -268,43 +272,51 @@ export default function EditalWorkspace({
   const certameCriterion = certameQuery.data?.status === "READY"
     ? (certameQuery.data.fields.find((f) => f.name === "julgamento.criterioJulgamento")?.value as string | undefined) ?? null
     : null;
-  const trQuery = trpc.procurementProcess.editalTrCandidates.useQuery({ processId }, { enabled: !!processId && bound });
-  const trCandidates = (bound ? trQuery.data ?? [] : []) as TrCandidateView[];
+  const trQuery = trpc.procurementProcess.editalTrCandidates.useQuery({ processId, kind: definitionKind ?? "TR" }, { enabled: !!processId && bound && !!definitionKind });
+  const trCandidates = (bound && definitionKind ? trQuery.data ?? [] : []) as TrCandidateView[];
   const [selectedTrId, setSelectedTrId] = useState<string | null>(null);
+  // Mudou o documento que define o objeto ⇒ a escolha anterior era de outro documento e não vale mais.
+  useEffect(() => { setSelectedTrId(null); }, [definitionKind]);
   // M8 — sem escolha explícita, reabre com o TR oficial EXATO usado na composição, só se ele ainda for o vigente
   // (mesmo documento, versão e hash). Versão superada ⇒ nada é escolhido automaticamente (aviso abaixo).
   // PROMPT 14.3 — minuta vigente do TR como opção PRELIMINAR (compor a minuta do Edital antes da emissão do TR; nunca emissível).
-  const trDraftQuery = trpc.procurementProcess.editalTrDraftCandidate.useQuery({ processId }, { enabled: !!processId && bound });
-  const trDraft = (bound ? trDraftQuery.data ?? null : null) as TrDraftCandidateView | null;
-  const composedTrId = composedTrCandidateId(trCandidates, composed?.trPin ?? null);
-  const composedDraftId = composedTrDraftSelectionId(trDraft, composed?.trPreliminaryPin ?? null);
+  const trDraftQuery = trpc.procurementProcess.editalTrDraftCandidate.useQuery({ processId, kind: definitionKind ?? "TR" }, { enabled: !!processId && bound && !!definitionKind });
+  const trDraft = (bound && definitionKind ? trDraftQuery.data ?? null : null) as TrDraftCandidateView | null;
+  // Documento usado na minuta atual: só serve de base se ainda for o que define o objeto (a troca TR × Projeto Básico zera a base anterior).
+  const composedBase = composed && (!composed.definitionKind || composed.definitionKind === definitionKind) ? composed : null;
+  const composedTrId = composedTrCandidateId(trCandidates, composedBase?.trPin ?? null);
+  const composedDraftId = composedTrDraftSelectionId(trDraft, composedBase?.trPreliminaryPin ?? null);
   // Sem escolha e sem minuta composta sobre outro TR: a referência inequívoca já vem selecionada (visível e trocável). Minuta composta sobre
   // versão superada não ganha outra em silêncio: os avisos abaixo pedem a escolha.
   // Leitura que falhou ou contexto não recuperado também não autoriza escolher pela pessoa.
   const composedUnknown = !!draft && !persisted && !composed;
-  const trKnown = reviewable.isSuccess && trQuery.isSuccess && trDraftQuery.isSuccess && !composedUnknown && !composed?.trPin && !composed?.trPreliminaryPin;
+  const trKnown = reviewable.isSuccess && trQuery.isSuccess && trDraftQuery.isSuccess && !composedUnknown && !composedBase?.trPin && !composedBase?.trPreliminaryPin;
   const soleTrId = trKnown ? soleTrSelectionId(trCandidates, trDraft) : null;
   const effectiveTrId = selectedTrId ?? composedTrId ?? composedDraftId ?? soleTrId;
   // PROMPT 14.3.1 (Frente C) — ciência de minuta DEVOLVIDA presa à seleção exata (id + versão + hash): outra seleção/versão zera.
   const [returnedAckFor, setReturnedAckFor] = useState<string | null>(null);
   const returnedAck = !!effectiveTrId && returnedAckFor === effectiveTrId;
-  const trPin: TrReferencePin | null = effectiveTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX)
+  const trPin: TrReferencePin | null = pinForDefinition<TrReferencePin>(effectiveTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX)
     ? (trDraft && trDraftSelectionId(trDraft) === effectiveTrId ? trDraftPinOf(trDraft, returnedAck) : null)
-    : trPinOf(trCandidates.find((c) => c.documentId === effectiveTrId));
+    : trPinOf(trCandidates.find((c) => c.documentId === effectiveTrId)), definitionKind);
   const bridgeGate = bridgeAllowsGeneration(resolution, trPin, trCandidates.some((c) => c.current) || !!trDraftPinOf(trDraft, true));
+  // Modelo que admite minuta sem o documento do Anexo I (lacuna explícita) e nenhum documento a escolher, já conferido no servidor.
+  const documentAbsent = bound && !trPin && definition.state !== "FIXED" && bridgeGate.allowed && !selectedTrId && (!definitionKind || (trQuery.isSuccess && trDraftQuery.isSuccess));
+  const baseReady = !!trPin || documentAbsent;
   const boundParams = { modality: modality ?? undefined, form: form ?? undefined, platform: form === "eletronico" ? platform ?? undefined : undefined };
   // Preflight SOMENTE LEITURA (mesma revisão/fontes/composer da geração): o botão só é operacional com READY (o backend segue fail-closed).
   const preflightQuery = trpc.procurementProcess.editalTemplatePreflight.useQuery(
     { processId, ...boundParams, ...trPinsPayload(trPin) },
-    { enabled: !!processId && bound && !!trPin },
+    { enabled: !!processId && bound && baseReady },
   );
-  const preflight = (bound && trPin ? preflightQuery.data : undefined) as PreflightView | undefined;
-  const genReady = generateReady(bound, !!trPin, preflight);
+  const preflight = (bound && baseReady ? preflightQuery.data : undefined) as PreflightView | undefined;
+  const genReady = generateReady(bound, baseReady, preflight);
   // Prontidão (view-model puro sobre o MESMO estado da preparação — uma única requisição): define quem tem o protagonismo (Resolver pendências × Gerar).
   const { state: preparationState } = useEditalPreparationState(processId, boundParams, trPin, bound);
   const cta = bound && preparationState ? generationCta(buildEditalReadiness(preparationState), genReady) : null;
   const publicationPendingView = publicationPending(bound ? preparationState : null);
-  const generateBlockedReason = bound ? (cta?.generateDisabledReason ?? (!genReady.ready ? genReady.reason : undefined)) : undefined;
+  const blockedReason = bound ? (cta?.generateDisabledReason ?? (!genReady.ready ? genReady.reason : undefined)) : undefined;
+  const generateBlockedReason = blockedReason && docLabel(blockedReason);
   const reviewQuery = trpc.procurementProcess.editalTemplateReviewState.useQuery({ processId }, { enabled: !!processId });
   const templateReviewBlockers = reviewReadiness(reviewQuery.data as ReviewStateView | undefined).blockers;
   const generateNotice = trpc.procurementProcess.generateNotice.useMutation({
@@ -343,24 +355,24 @@ export default function EditalWorkspace({
   // MINUTA ASSISTIDA — a proposta usada na minuta atual acompanha a recomposição; a confirmação de substituição repete o MESMO pedido.
   const assisted = useEditalAssistedDraft(processId);
   const keptExecution = bound ? assistedExecutionOf(reviewQuery.data as ReviewStateView | undefined) : null;
-  const pendingRequest = useRef<{ execution: string | null; okText?: string; pin?: TrReferencePin }>({ execution: null });
+  const pendingRequest = useRef<{ execution: string | null; okText?: string; pin?: TrReferencePin | null }>({ execution: null });
   const [assisting, setAssisting] = useState(false);
   // Sem o estado da minuta atual não se sabe se ela tem sugestões: recompor agora poderia retirá-las sem aviso.
   const reviewUnknown = bound && !!draft && !reviewQuery.data;
   // A IA demora: ao terminar vale a minuta de AGORA (edição salva no intervalo exige confirmação para ser substituída).
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
-  const handleGenerate = (confirmed = false, execution: string | null = keptExecution, okText?: string, updatePin?: TrReferencePin) => {
+  const handleGenerate = (confirmed = false, execution: string | null = keptExecution, okText?: string, updatePin?: TrReferencePin | null) => {
     if (!processId || !object.trim() || !paramsComplete) return;
     objectSent.current = object.trim();
     if (bound) {
       // Motor institucional (decidido pelo servidor): o TR oficial EXATO confirmado segue no payload; sem confirmação ⇒ nada é enviado.
       const pin = updatePin ?? trPin;
-      if (!pin || regenerationBlock) return;
+      if ((!pin && !documentAbsent) || regenerationBlock) return;
       pendingRequest.current = { execution, okText, pin: updatePin };
       if (!okText) assisted.setNotice(null);
       // Sugestões entrando ou saindo ⇒ a minuta vista sempre segue no pedido (o servidor decide se recompõe).
-      const seenHash = updatePin || execution !== null || keptExecution !== null ? latestDraft.current?.contentHash : recomposeHash;
+      const seenHash = updatePin !== undefined || execution !== null || keptExecution !== null ? latestDraft.current?.contentHash : recomposeHash;
       draftAtRequest.current = draft;
       followUp.clear();
       generateNotice.mutate({
@@ -406,7 +418,7 @@ export default function EditalWorkspace({
   };
 
   const handleAssist = async () => {
-    if (!bound || !trPin || assisting) return;
+    if (!bound || !baseReady || assisting) return;
     setAssisting(true);
     try {
       const answer = await assisted.request({ ...boundParams, ...trPinsPayload(trPin) });
@@ -429,16 +441,17 @@ export default function EditalWorkspace({
   // ── Atualização em um clique (recomposição canônica, sem IA) ──
   const currency = useProcessCurrency(processId).documents?.find((c) => c.kind === "edital") ?? null;
   const outdated = currency?.state === "OUTDATED";
-  const updatePin = trPin ?? (selectedTrId ? null : trPinForUpdate(trCandidates, trDraft, composed?.trPreliminaryPin ?? null));
+  const updatePin = trPin ?? (selectedTrId ? null : pinForDefinition(trPinForUpdate(trCandidates, trDraft, composedBase?.trPreliminaryPin ?? null), definitionKind));
+  const updateReady = !!updatePin || documentAbsent;
   const updateBlocked = regenerationBlock ? "Este Edital já foi aprovado: a atualização exige nova revisão."
-    : bound && (trQuery.isError || trDraftQuery.isError || reviewQuery.isError) ? "Não foi possível ler o TR de base ou o estado desta minuta. Recarregue a página."
-    : !updatePin && bound && trQuery.isSuccess && trDraftQuery.isSuccess ? "Escolha o TR que serve de base em “Base do Edital e elaboração”, mais abaixo."
+    : bound && (trQuery.isError || trDraftQuery.isError || reviewQuery.isError) ? docLabel("Não foi possível ler o TR de base ou o estado desta minuta. Recarregue a página.")
+    : !updateReady && bound && trQuery.isSuccess && trDraftQuery.isSuccess ? docLabel("Escolha o TR que serve de base em “Base do Edital e elaboração”, mais abaixo.")
     : !paramsComplete || !object.trim() ? "Confira modalidade, forma e plataforma em “Base do Edital e elaboração”, mais abaixo." : null;
   const updating = generateNotice.isPending || followUp.following;
   const update = canRecordScope && bound && draft && currency?.composedByTemplate ? {
-    busy: updating || assisting || reviewUnknown || !updatePin && !updateBlocked, waiting: !updating && !assisting, blocked: updateBlocked,
+    busy: updating || assisting || reviewUnknown || !updateReady && !updateBlocked, waiting: !updating && !assisting, blocked: updateBlocked,
     // Sugestão que não pode mais ser reaproveitada sai (o alerta já disse antes do clique); a reaproveitável continua na minuta.
-    run: () => { if (updatePin) handleGenerate(false, currency.suggestions?.reusable === false ? null : keptExecution, "Minuta atualizada com as fontes atuais; a versão anterior fica no histórico.", updatePin); },
+    run: () => { if (updateReady) handleGenerate(false, currency.suggestions?.reusable === false ? null : keptExecution, "Minuta atualizada com as fontes atuais; a versão anterior fica no histórico.", updatePin); },
   } : null;
 
   // Com minuta, base, decisões e conferências ficam recolhidas; sem minuta, a base vem aberta.
@@ -451,7 +464,7 @@ export default function EditalWorkspace({
 
   const actionAlerts = (
     <>
-        {composed?.trPreliminaryPin && trCandidates.length > 0 && !trPin && <p role="status" data-testid="edital-official-tr-available" className="rounded-lg border border-border bg-card px-4 py-2 text-sm">Esta minuta foi feita com a minuta do TR, e agora há TR emitido. Escolha-o em “Base do Edital e elaboração”, mais abaixo, e atualize o Edital.</p>}
+        {composedBase?.trPreliminaryPin && trCandidates.length > 0 && !trPin && <p role="status" data-testid="edital-official-tr-available" className="rounded-lg border border-border bg-card px-4 py-2 text-sm">{docLabel("Esta minuta foi feita com a minuta do TR, e agora há TR emitido. Escolha-o em “Base do Edital e elaboração”, mais abaixo, e atualize o Edital.")}</p>}
         {assisted.notice && <p role={assisted.notice.kind === "error" ? "alert" : "status"} data-testid="edital-assisted-notice" className={`text-xs ${assisted.notice.kind === "error" ? "text-destructive" : "text-green-700 dark:text-green-300"}`}>{assisted.notice.text}</p>}
         <RegenerationBlockedNotice documentLabel="Edital" block={regenerationBlock} />
         <GenerationFollowUpNotice status={followUp.status} documentLabel="Edital" onCheckAgain={() => { followUp.restart(); void reviewable.refetch(); }} />
@@ -664,24 +677,24 @@ export default function EditalWorkspace({
         {!bridgeGate.allowed && bridgeGate.reason && resolution?.status === "BOUND" && !(coreComplete && trCandidates.length === 0 && bridgeGate.reason === TR_REQUIRED_MESSAGE) && <p className="text-xs text-amber-700 dark:text-amber-400">{bridgeGate.reason}</p>}
         {bound && selectedTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX) && !trPin && !(trDraft && trDraftSelectionId(trDraft) === selectedTrId) && (
           <p role="alert" data-testid="edital-tr-preliminary-selection-stale" className="text-xs text-destructive">
-            A minuta do TR selecionada foi alterada depois da sua escolha. Selecione novamente a versão atual da minuta do TR (ou o TR oficial emitido) — nenhuma versão é escolhida automaticamente.
+            {docLabel("A minuta do TR selecionada foi alterada depois da sua escolha. Selecione novamente a versão atual da minuta do TR (ou o TR oficial emitido) — nenhuma versão é escolhida automaticamente.")}
           </p>
         )}
-        {bound && !selectedTrId && composed?.trPreliminaryPin && !composedDraftId && (
+        {bound && !selectedTrId && composedBase?.trPreliminaryPin && !composedDraftId && (
           <p role="status" data-testid="edital-tr-preliminary-stale" className="text-xs text-amber-700 dark:text-amber-400">
-            Esta minuta foi composta sobre a minuta preliminar do TR (versão {composed.trPreliminaryPin.revision}), que foi alterada desde então. Selecione a versão atual da minuta do TR ou o TR oficial emitido e recomponha — nenhuma versão é escolhida automaticamente.
+            {docLabel(`Esta minuta foi composta sobre a minuta preliminar do TR (versão ${composedBase.trPreliminaryPin.revision}), que foi alterada desde então. Selecione a versão atual da minuta do TR ou o TR oficial emitido e recomponha — nenhuma versão é escolhida automaticamente.`)}
           </p>
         )}
         {bound && isPreliminaryTrPin(trPin) && trCandidates.some((c) => c.current) && (
-          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">Há TR oficial emitido para este processo: para emitir o Edital, selecione-o e recomponha a minuta.</p>
+          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{docLabel("Há TR oficial emitido para este processo: para emitir o Edital, selecione-o e recomponha a minuta.")}</p>
         )}
-        {bound && !selectedTrId && composed?.trPin && !composedTrId && trCandidates.length > 0 && (
+        {bound && !selectedTrId && composedBase?.trPin && !composedTrId && trCandidates.length > 0 && (
           <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
-            Esta minuta foi composta sobre o TR oficial v{composed.trPin.version}, que não é mais a versão vigente. Selecione o TR oficial exato para a nova composição — nenhuma versão é escolhida automaticamente.
+            {docLabel(`Esta minuta foi composta sobre o TR oficial v${composedBase.trPin.version}, que não é mais a versão vigente. Selecione o TR oficial exato para a nova composição — nenhuma versão é escolhida automaticamente.`)}
           </p>
         )}
         {bound && selectedTrId && trCandidates.some((c) => c.documentId === selectedTrId && !c.current) && (
-          <p role="alert" className="text-xs text-destructive">O TR oficial selecionado foi substituído por uma versão mais recente. Selecione o TR oficial exato novamente — nenhuma versão é escolhida automaticamente.</p>
+          <p role="alert" className="text-xs text-destructive">{docLabel("O TR oficial selecionado foi substituído por uma versão mais recente. Selecione o TR oficial exato novamente — nenhuma versão é escolhida automaticamente.")}</p>
         )}
         {/* CTA: com pendências, o protagonismo é "Resolver pendências"; a geração existe, desabilitada, com o motivo visível. */}
         {canRecordScope && <EditalGenerateCta
@@ -705,10 +718,10 @@ export default function EditalWorkspace({
     <>
       {bound && (
         <fieldset disabled={!canRecordScope} aria-label="Preparação do Edital" className="min-w-0 space-y-4">
-          <EditalPreparationPanel processId={processId} params={boundParams} trPin={trPin} onOpenTr={onOpenTr} onOpenStage={onOpenStage} onChanged={() => { void utils.procurementProcess.editalTemplatePreflight.invalidate(); }} />
+          <EditalPreparationPanel processId={processId} params={boundParams} trPin={trPin} onOpenTr={onOpenTr} onOpenStage={onOpenStage} onChanged={() => { void utils.procurementProcess.editalTemplatePreflight.invalidate(); void utils.procurementProcess.editalTemplateResolution.invalidate(); }} />
           {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia a geração) com registro único do processo. */}
           <BudgetPendingNotice processId={processId} documentLabel="Edital" variant="drafting" />
-          <EditalPreflightCard preflight={preflight} loading={preflightQuery.isFetching} hasTrPin={!!trPin} onRecheck={() => { void preflightQuery.refetch(); }} />
+          <EditalPreflightCard preflight={preflight} loading={preflightQuery.isFetching} hasTrPin={baseReady} definitionKind={definitionKind} onRecheck={() => { void preflightQuery.refetch(); }} />
         </fieldset>
       )}
     </>
@@ -717,7 +730,7 @@ export default function EditalWorkspace({
   if (!processId) return <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6"><h1 className="text-xl font-semibold text-foreground">Edital</h1>{setup}</div>;
   return (
     <DocumentWorkbench
-      kind="edital" processId={processId} title="Edital" basis="A partir do TR e do que o processo já tem; a emissão oficial exige o TR emitido e a revisão de uma pessoa."
+      kind="edital" processId={processId} title="Edital" basis={docLabel("A partir do TR e do que o processo já tem; a emissão oficial exige o TR emitido e a revisão de uma pessoa.")}
       status={draft ? DRAFT_STATUS_LABEL[draft.status] ?? draft.status : null} draftHash={draft?.contentHash ?? null} update={update}
       onOpenStage={onOpenStage as ((s: WorkbenchStage) => void) | undefined} onOpenDetails={openPreparation}
       alerts={<>{!roleLoading && !canRecordScope && <ReadOnlyNotice />}{actionAlerts}</>}
@@ -746,7 +759,7 @@ export default function EditalWorkspace({
         {!draft && <p className="text-base font-semibold text-foreground" data-testid="minuta-absent">A minuta ainda não foi elaborada.</p>}
         {draft ? (
           <Disclosure id="edital-base" open={setupOpen ?? false} onToggle={setSetupOpen} title="Base do Edital e elaboração"
-            hint={`${describeParams(effective)}. TR de base, modelo aplicado e minuta assistida.`}>
+            hint={`${describeParams(effective)}. ${docLabel("TR de base")}, modelo aplicado e minuta assistida.`}>
             {setup}
           </Disclosure>
         ) : <div className="rounded-xl border border-border bg-card p-5">{setup}</div>}

@@ -12,6 +12,7 @@
  */
 import { canonicalJson, sha256Hex } from "../canonicalJson";
 import type { Inline2, TemplateAST2, TemplateNode2 } from "./ast2";
+import type { Cond2 } from "./conditionalDsl2";
 
 /** Classificação exigida pelo mandato (DOC-READINESS-01 §6). */
 export type CorrectionKind =
@@ -31,7 +32,13 @@ export type PatchOp =
   /** Substitui o `inline` do parágrafo cujo texto achatado é IGUAL a `flatText` (exatamente uma ocorrência). */
   | { readonly op: "replaceInline"; readonly flatText: string; readonly inline: readonly Inline2[] }
   /** Acrescenta `node` ao fim do ramo `branchKey` da escolha `groupKey` (escolha única na AST). */
-  | { readonly op: "appendToChoiceBranch"; readonly groupKey: string; readonly branchKey: string; readonly node: TemplateNode2 };
+  | { readonly op: "appendToChoiceBranch"; readonly groupKey: string; readonly branchKey: string; readonly node: TemplateNode2 }
+  /** PORT-04 — troca título e filhos do anexo `annexId` cujo título achatado é IGUAL a `titleBefore` (anexo único; id, papel e ordem preservados). */
+  | { readonly op: "replaceAnnex"; readonly annexId: string; readonly titleBefore: string; readonly title: readonly Inline2[]; readonly children: readonly TemplateNode2[] }
+  /** PORT-04 — troca a condição do bloco condicional SEM `else` cujo único filho é o parágrafo `flatText` (exatamente uma ocorrência, condição anterior exata). */
+  | { readonly op: "replaceConditionalGuard"; readonly flatText: string; readonly before: Cond2; readonly after: Cond2 }
+  /** PORT-04 — declara no MAPEAMENTO um tipo de condição novo (a prontidão para publicar exige que toda condição da AST esteja declarada). */
+  | { readonly op: "declareConditionType"; readonly key: string; readonly when: Cond2 };
 
 export interface CandidatePatch {
   /** Achado de origem (DOC-REVIEW-FAST-01), ex.: "D06". */
@@ -108,6 +115,13 @@ function applyOp(docs: Record<PatchTarget, unknown>, op: PatchOp): string | null
     (hits[0].holder as Record<string | number, unknown>)[hits[0].key] = op.after;
     return null;
   }
+  if (op.op === "declareConditionType") {
+    const mapping = docs.mapping as { conditions?: Record<string, { when: Cond2 }> };
+    if (!mapping.conditions) return "mapping: mapeamento sem tipos de condição";
+    if (Object.hasOwn(mapping.conditions, op.key)) return `mapping: tipo de condição "${op.key}" já declarado`;
+    mapping.conditions[op.key] = { when: deepCopy(op.when) };
+    return null;
+  }
   const ast = docs.ast as TemplateAST2;
   if (op.op === "removeParagraph" || op.op === "replaceInline") {
     const hits = nodeSlots(ast).filter(({ arr, i }) => {
@@ -118,6 +132,25 @@ function applyOp(docs: Record<PatchTarget, unknown>, op: PatchOp): string | null
     if (op.op === "replaceInline" && JSON.stringify((hits[0].arr[hits[0].i] as { inline: unknown }).inline) === JSON.stringify(op.inline)) return "inline proposto idêntico ao anterior (patch inócuo)";
     if (op.op === "removeParagraph") hits[0].arr.splice(hits[0].i, 1);
     else (hits[0].arr[hits[0].i] as { inline: Inline2[] }).inline = deepCopy(op.inline) as Inline2[];
+    return null;
+  }
+  if (op.op === "replaceAnnex") {
+    const hits = nodeSlots(ast).map(({ arr, i }) => arr[i] as TemplateNode2).filter((n) => n.t === "annex" && n.id === op.annexId);
+    if (hits.length !== 1) return `ast: anexo "${op.annexId}" encontrado ${hits.length} vez(es) (exige exatamente 1)`;
+    const annex = hits[0] as Extract<TemplateNode2, { t: "annex" }>;
+    if (flattenInline(annex.title) !== op.titleBefore) return `ast: título do anexo "${op.annexId}" difere do texto anterior declarado`;
+    if (canonicalJson({ t: annex.title, c: annex.children } as never) === canonicalJson({ t: op.title, c: op.children } as never)) return "anexo proposto idêntico ao anterior (patch inócuo)";
+    Object.assign(annex, { title: deepCopy(op.title), children: deepCopy(op.children) });
+    return null;
+  }
+  if (op.op === "replaceConditionalGuard") {
+    const hits = nodeSlots(ast).map(({ arr, i }) => arr[i] as TemplateNode2).filter((n) => n.t === "conditional" && !n.else && n.then.length === 1
+      && n.then[0].t === "paragraph" && flattenInline(n.then[0].inline) === op.flatText);
+    if (hits.length !== 1) return `ast: bloco condicional encontrado ${hits.length} vez(es) (exige exatamente 1): "${op.flatText.slice(0, 90)}…"`;
+    const node = hits[0] as Extract<TemplateNode2, { t: "conditional" }>;
+    if (canonicalJson(node.when as never) !== canonicalJson(op.before as never)) return "ast: condição anterior do bloco difere da declarada";
+    if (canonicalJson(op.before as never) === canonicalJson(op.after as never)) return "condição proposta idêntica à anterior (patch inócuo)";
+    Object.assign(node, { when: deepCopy(op.after) });
     return null;
   }
   const choices = nodeSlots(ast).map(({ arr, i }) => arr[i] as TemplateNode2).filter((n) => n.t === "choice" && n.groupKey === op.groupKey);
@@ -154,12 +187,17 @@ export interface DocumentalDiffEntry {
   readonly before: string | null; readonly after: string | null;
 }
 
+const childForReview = (n: TemplateNode2): string => (n.t === "docRef" ? `<referência exata: ${n.kind}>` : n.t === "paragraph" ? inlineForReview(n.inline) : `<${n.t}>`);
+
 export function documentalDiff(ps: PatchSet): readonly DocumentalDiffEntry[] {
   return ps.patches.flatMap((p) => p.ops.map((op): DocumentalDiffEntry => {
     const base = { finding: p.finding, kind: p.kind, locus: p.locus };
     if (op.op === "replaceString") return { ...base, target: op.target, before: op.before, after: op.after };
     if (op.op === "removeParagraph") return { ...base, target: "ast", before: op.flatText, after: null };
     if (op.op === "replaceInline") return { ...base, target: "ast", before: op.flatText, after: inlineForReview(op.inline) };
+    if (op.op === "replaceAnnex") return { ...base, target: "ast", before: op.titleBefore, after: `${inlineForReview(op.title)} › ${op.children.map((c) => (c.t === "choice" ? c.branches.map((b) => `{se ${JSON.stringify(b.when)}}${b.children.map(childForReview).join(" ")}{/se}`).join("") : childForReview(c))).join(" ")}` };
+    if (op.op === "declareConditionType") return { ...base, target: "mapping", before: "", after: `tipo de condição ${op.key}: ${JSON.stringify(op.when)}` };
+    if (op.op === "replaceConditionalGuard") return { ...base, target: "ast", before: `{se ${JSON.stringify(op.before)}}${op.flatText}{/se}`, after: `{se ${JSON.stringify(op.after)}}${op.flatText}{/se}` };
     const n = op.node;
     return { ...base, target: "ast", before: null, after: `[${op.groupKey} › ${op.branchKey}] ${n.t === "paragraph" ? flattenInline(n.inline) : n.t}` };
   }));

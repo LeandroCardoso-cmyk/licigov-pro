@@ -13,17 +13,16 @@ import { slotPolicy } from "../../domain/institutionalTemplates/slotResolution";
 import type { VariableCatalog2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { getBoundDocumentComposition, type BoundDocumentCompositionView } from "../boundDocumentCompositionService";
 import type { EditalBoundaryParams } from "../../domain/institutionalTemplates/editalBridgeScope";
-import { resolveEditalTemplate } from "../institutionalTemplates/editalBridgeService";
+import { resolveEditalTemplate, type EditalOfficialPins, type EditalPreliminaryPins } from "../institutionalTemplates/editalBridgeService";
 import { computeGovernedCapture, type GovernedCaptureView } from "../institutionalTemplates/governedBlockingFields";
-import type { RequestedOfficialPin, RequestedPreliminaryPin } from "../institutionalTemplates/ports";
 import { getTemplateCompositionPorts, templateCompositionPortsConfigured } from "../institutionalTemplates/portsRegistry";
 import { preflightTemplatedDocument } from "../institutionalTemplates/templateCompositionService";
 
 /** Escolhas da pessoa que definem o modelo do Edital; os demais documentos não precisam delas. */
 export interface EditalProposalScope {
   readonly params: EditalBoundaryParams;
-  readonly officialPins?: { readonly TR?: RequestedOfficialPin };
-  readonly preliminaryPins?: { readonly TR?: RequestedPreliminaryPin };
+  readonly officialPins?: EditalOfficialPins;
+  readonly preliminaryPins?: EditalPreliminaryPins;
 }
 
 export interface ProposalContext {
@@ -87,8 +86,7 @@ export async function loadProposalContext(kind: DocumentProposalKind, p: {
     preflightTemplatedDocument({
       organizationId: p.organizationId, subjectId: p.processId, documentKind: "edital", documentType: "edital", scope: resolution.normalizedScope,
       expectedRevisionId: resolution.template.revisionId, title: "Edital (proposta assistida)", actorUserId: p.actorUserId, correlationId: p.correlationId,
-      officialPins: p.edital.officialPins?.TR ? { TR: p.edital.officialPins.TR } : {},
-      ...(p.edital.preliminaryPins?.TR ? { preliminaryPins: { TR: p.edital.preliminaryPins.TR } } : {}),
+      officialPins: p.edital.officialPins ?? {}, ...(p.edital.preliminaryPins ? { preliminaryPins: p.edital.preliminaryPins } : {}),
     }, ports),
     getGeneratedDocumentByKind(p.processId, p.organizationId, "edital"),
   ]);

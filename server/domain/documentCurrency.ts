@@ -66,7 +66,7 @@ const SOURCE_LABEL: Readonly<Record<string, string>> = {
   dfd: "DFD", etp: "ETP", orcamento: "Orçamento", certame: "Configuração do certame", politica: "Perfil de Licitações do órgão",
   normativo: "Base normativa", pesquisa: "Pesquisa de Preços", ciclo: "Situação do processo", resultado: "Resultado", contrato: "Dados do contrato", parecer: "Parecer jurídico",
 };
-const ROLE_LABEL: Readonly<Record<string, string>> = { TR: "Termo de Referência", ETP: "ETP", DFD: "DFD", PESQUISA: "Relatório de Pesquisa de Preços", PROJETO_BASICO: "Projeto básico" };
+const ROLE_LABEL: Readonly<Record<string, string>> = { TR: "Termo de Referência", ETP: "ETP", DFD: "DFD", PESQUISA: "Relatório de Pesquisa de Preços", PROJETO_BASICO: "Projeto Básico", "termo-referencia": "Termo de Referência", "projeto-basico": "Projeto Básico" };
 
 /** Chave técnica da revalidação (`source:tr`, `official:TR`, `preliminary:TR`, `identity`) → rótulo para a tela. */
 export function changeLabel(key: string): CurrencyChange {

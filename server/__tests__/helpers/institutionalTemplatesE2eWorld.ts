@@ -118,8 +118,8 @@ export async function seedWorld(conn: mysql.Connection, org: number, label: stri
 }
 
 /** Processo adicional do MESMO órgão (nº AAAA/NNNN próprio) com Itens da contratação canônicos e preço. */
-export async function seedExtraProcess(org: number, label: string, seq: number, opts: { items?: Array<{ description: string; unit: string; planned: number; price: string }>; adjudication?: SeedAdjudication } = {}): Promise<World> {
-  return seedProcessWithItems(org, label, `2026/${String((org + seq * 7919) % 10000).padStart(4, "0")}`, opts.items, opts.adjudication);
+export async function seedExtraProcess(org: number, label: string, seq: number, opts: { items?: Array<{ description: string; unit: string; planned: number; price: string }>; adjudication?: SeedAdjudication; object?: string } = {}): Promise<World> {
+  return seedProcessWithItems(org, label, `2026/${String((org + seq * 7919) % 10000).padStart(4, "0")}`, opts.items, opts.adjudication, opts.object);
 }
 
 /** Confirma a forma de adjudicação pelo serviço do ponto único (mesmo caminho da tela). Fixture sintética. */
@@ -129,8 +129,8 @@ export async function confirmSyntheticAdjudication(org: number, processId: strin
   await recordAdjudicationForm({ organizationId: org, processId, actorUserId, correlationId: `e2e-adj-${org}-${form}`, form, expectedValueHash: st.selection.valueHash });
 }
 
-async function seedProcessWithItems(org: number, label: string, processNumber: string, items?: Array<{ description: string; unit: string; planned: number; price: string }>, adjudication: SeedAdjudication = "item"): Promise<World> {
-  const ws = createProcurementWorkspace({ organizationId: org, processNumber, object: "Aquisição sintética de material de expediente", modality: "pregao", startOption: "iniciar_pesquisa", responsibleUser: U_AUTHOR, correlationId: `e2e-${label}` });
+async function seedProcessWithItems(org: number, label: string, processNumber: string, items?: Array<{ description: string; unit: string; planned: number; price: string }>, adjudication: SeedAdjudication = "item", object = "Aquisição sintética de material de expediente"): Promise<World> {
+  const ws = createProcurementWorkspace({ organizationId: org, processNumber, object, modality: "pregao", startOption: "iniciar_pesquisa", responsibleUser: U_AUTHOR, correlationId: `e2e-${label}` });
   await insertProcess(ws);
   // Unidade requisitante: fato canônico informado na ABERTURA do processo (fonte = Processo), como a rota de criação faz.
   await recordContextAssertions({
@@ -332,13 +332,14 @@ export async function publishBllModel(org: number, rev: 1 | 2, key: (p: string) 
  * SINTÉTICO de banco DESCARTÁVEL, pelos serviços governados reais. Mecanismo de teste apenas (MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED):
  * não é revisão jurídica, não é promoção do candidato e nunca é usado contra órgão real (a API pública recusa candidatos).
  */
-export async function publishCandidateModel(org: number, slug: string, key: (p: string) => string): Promise<{ identityId: string; revisionId: string; catalogVersion: string }> {
+/** `version`: versão lógica exata do pacote (padrão: o primeiro registrado do slug). */
+export async function publishCandidateModel(org: number, slug: string, key: (p: string) => string, version?: string): Promise<{ identityId: string; revisionId: string; catalogVersion: string }> {
   const { getTemplateWorkflowPorts } = await import("../../services/institutionalTemplates/portsRegistry");
   const { ModelRegistrationService } = await import("../../services/institutionalTemplates/modelRegistrationService");
   const { TemplateGovernanceService } = await import("../../services/institutionalTemplates/governanceService");
   const { InstitutionalTemplatesWorkflow } = await import("../../services/institutionalTemplates/workflowService");
   const { MODEL_PACKAGES } = await import("../../services/institutionalTemplates/modelPackages");
-  const pkg = MODEL_PACKAGES.find((p) => p.slug === slug && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"));
+  const pkg = MODEL_PACKAGES.find((p) => p.slug === slug && (version === undefined || p.provenance.sourceLogicalVersion === version) && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"));
   if (!pkg) throw new Error(`pacote candidato inexistente: ${slug}`);
   const neutral = (basisReference: string) => decision({ decidedByName: "Ator sintético de teste", decidedByRole: "Perfil sintético", basisReference, reason: "Registro sintético de teste automatizado (MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED)." });
   const wports = getTemplateWorkflowPorts();

@@ -238,8 +238,21 @@ export function deriveDr01Candidate(t: Dr01Target, base: ModelPackage): ModelPac
 export interface CandidateDerivationMission {
   readonly missionId: string;
   readonly suffix: string;
+  /** Final da versão de catálogo da base que o sufixo SUBSTITUI (padrão: acrescenta). A cadeia completa fica sempre em `derivedFrom`. */
+  readonly catalogSuffixReplaces?: string;
   readonly label: string;
   readonly legalPendingNote: string;
+}
+
+/** Limite das colunas de versão de catálogo (`variable_catalog_version`, `catalog_version`): acima dele o modelo não poderia ser registrado. */
+const CATALOG_VERSION_MAX = 64;
+
+function catalogVersionFor(base: ModelPackage, m: CandidateDerivationMission): string {
+  const replaced = m.catalogSuffixReplaces;
+  if (replaced !== undefined && !base.catalog.version.endsWith(replaced)) throw new Error(`${m.missionId}: o catálogo de ${base.slug} não termina em "${replaced}"`);
+  const version = `${replaced ? base.catalog.version.slice(0, -replaced.length) : base.catalog.version}${m.suffix}`;
+  if (version.length > CATALOG_VERSION_MAX) throw new Error(`${m.missionId}: versão de catálogo com ${version.length} caracteres (máximo ${CATALOG_VERSION_MAX}): ${version}`);
+  return version;
 }
 
 /**
@@ -251,7 +264,7 @@ export function derivePatchedCandidate(base: ModelPackage, ps: PatchSet, m: Cand
   const r = applyPatchSet({ ast: base.ast, catalog: base.catalog, mapping: base.mapping }, ps);
   if (!r.ok) throw new Error(`${m.missionId}: patches inaplicáveis em ${base.slug}: ${r.issues.join(" | ")}`);
   const sourceLogicalVersion = `${base.provenance.sourceLogicalVersion}${m.suffix}`;
-  const catalogVersion = `${base.catalog.version}${m.suffix}`;
+  const catalogVersion = catalogVersionFor(base, m);
   const catalog: VariableCatalog2 = { ...(r.value.catalog as VariableCatalog2), version: catalogVersion };
   const mapping: MasterMapping = { ...(r.value.mapping as MasterMapping), catalogVersion };
   const rules: ModelRules = { ...(base.rules as ModelRules), catalogVersion } as ModelRules;

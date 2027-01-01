@@ -37,6 +37,7 @@ const LEGAL_DOC = "docs/audits/DOC_MODELS_LEGAL_REVIEW_PACKAGE_2026-12.md";
 const DIST_DOC = "docs/audits/MODEL_ONBOARDING_FAST_01_DISTRIBUTION_MATRIX.md";
 const RECON_DOC = "docs/audits/DOC_MODELS_RECONCILIATION_2026-12.md";
 const PRESENCIAL_CATALOG = "server/domain/institutionalTemplates/models/edital-pregao-presencial/catalog.v2.json";
+const PORT04_DOC = "docs/audits/PORT_04_DOCREF_PB_CLOSURE_01.md";
 const MODELS = "server/domain/institutionalTemplates/models";
 
 export const PENDING_DECISIONS: readonly PendingDecision[] = Object.freeze([
@@ -90,6 +91,9 @@ export const PENDING_DECISIONS: readonly PendingDecision[] = Object.freeze([
   { id: "PORT-04", owners: ["CURADORIA", "JURIDICO", "ENGENHARIA"], question: "Como a Concorrência de obra deve citar o Projeto Básico no Anexo I (o item 1.1.1 o prevê, mas a referência exata do anexo só aceita Termo de Referência)?",
     alternatives: ["nova revisão candidata com Anexo I condicional, após o motor aceitar referência condicional", "modelo próprio de concorrência para obras", "restringir por regra os modelos atuais a bens e serviços especiais"],
     references: [{ file: `${MODELS}/edital-concorrencia-presencial/rules.json`, needle: "R_DOC_DEFINICAO_OBRA_EXIGE_PB" }] },
+  { id: "PORT-04-REV", owners: ["JURIDICO", "ENGENHARIA"], question: "Aceitar a redação PORT-04 das Concorrências: Anexo I como Termo de Referência ou Projeto Básico conforme a decisão do processo, e item 1.1.1 estendendo aos anexos a equivalência das menções genéricas ao Termo de Referência?",
+    alternatives: ["aceitar a redação proposta", "ajustar e trocar também as menções genéricas, uma a uma", "recusar e adotar outra alternativa de PORT-04"],
+    references: [{ file: PORT04_DOC, needle: "## 6. O que a revisão humana precisa decidir" }] },
   { id: "PORT-05", owners: ["CURADORIA", "JURIDICO", "ENGENHARIA"], question: "A instrução da contratação direta deve citar o Projeto Básico quando o objeto for obra ou serviço de engenharia?",
     alternatives: ["variante de catálogo com a citação do Projeto Básico", "manter o Termo de Referência só para obra ou serviço comum de engenharia na hipótese do art. 18, § 3º, demonstrada no estudo técnico"], references: [{ file: RECON_DOC, needle: "o catálogo da Direta ainda cita o TR" }] },
   { id: "PORT-06", owners: ["CURADORIA", "ENGENHARIA", "JURIDICO"], question: "O Termo de Referência de bens e serviços pode servir a serviço especial de engenharia? Hoje só recusa obra, enquanto as Concorrências exigem Projeto Básico para os dois.",
@@ -99,7 +103,7 @@ export const PENDING_DECISIONS: readonly PendingDecision[] = Object.freeze([
 
 /** Lacunas TÉCNICAS conhecidas (não são decisões): o que falta construir e de quem depende. */
 export const TECHNICAL_GAPS = Object.freeze({
-  "GAP-DOCREF-CONDICIONAL": "Para obra, o item 1.1.1 diz que o Anexo I é o projeto básico, mas o anexo tem título e referência exata só de Termo de Referência: o Projeto Básico oficial não pode ser citado. O Anexo I condicional depende de o motor comum deixar de exigir pino de `docRef` em ramo não selecionado e de nova revisão candidata.",
+  "GAP-DOCREF-CONDICIONAL": "Para obra, o item 1.1.1 diz que o Anexo I é o projeto básico, mas o anexo tem título e referência exata só de Termo de Referência: o Projeto Básico oficial não pode ser citado. Resolvida nas revisões candidatas `.port04`, com a referência condicional do motor comum; permanece em todas as versões anteriores, que não foram alteradas.",
   "GAP-NATUREZA-PREGAO": "O catálogo do edital não declara `processo.naturezaObjeto`; nenhuma regra governada pode recusar obra.",
   "GAP-PB-NA-DIRETA": "O catálogo da instrução da contratação direta cita só o Termo de Referência.",
   "GAP-SERIE-INDICE": "Não há série oficial do índice nem cálculo da variação: o percentual do reajuste por apostila não pode ser digitado como se fosse calculado. A ficha F.17 mantém a produção bloqueada.",
@@ -110,6 +114,27 @@ export type PortfolioFamily =
   | "PLANEJAMENTO" | "EDITAL_PREGAO" | "EDITAL_CONCORRENCIA" | "CONTRATACAO_DIRETA" | "CONTRATO" | "TERMO_CONTRATUAL" | "PARECER" | "REGISTRO_DE_PRECOS";
 
 interface Curation { readonly family: PortfolioFamily; readonly decisions: readonly string[]; readonly gaps: readonly TechnicalGap[] }
+
+/**
+ * Lacuna fechada por uma revisão candidata específica: nela, a lacuna sai e a decisão de origem dá lugar à revisão humana da redação proposta. As
+ * versões anteriores conservam a lacuna e a decisão de origem, inclusive quando viram base preservada (o defeito continua no texto delas).
+ */
+interface GapResolution { readonly gap: TechnicalGap; readonly decision: string; readonly resolvedBy: (version: string) => boolean; readonly review: string }
+const GAP_RESOLUTIONS: readonly GapResolution[] = Object.freeze([
+  { gap: "GAP-DOCREF-CONDICIONAL", decision: "PORT-04", resolvedBy: (v: string) => v.endsWith(".port04"), review: "PORT-04-REV" },
+]);
+function curationFor(cur: Curation, version: string, preservedBase: boolean): Pick<Curation, "decisions" | "gaps"> {
+  const applicable = GAP_RESOLUTIONS.filter((r) => cur.gaps.includes(r.gap));
+  const closed = applicable.filter((r) => r.resolvedBy(version));
+  if (preservedBase) {
+    const open = applicable.filter((r) => !r.resolvedBy(version));
+    return { decisions: open.map((r) => r.decision), gaps: open.map((r) => r.gap) };
+  }
+  return {
+    decisions: cur.decisions.map((d) => closed.find((r) => r.decision === d)?.review ?? d),
+    gaps: cur.gaps.filter((g) => !closed.some((r) => r.gap === g)),
+  };
+}
 
 const EDITAL_COMMON = ["JUR-REV", "JUR-05", "JUR-01", "D07-a", "JUR-06"] as const;
 /** Curadoria por modelo: pendências do CONTEÚDO vigente da linha. Modelo novo sem curadoria ⇒ a derivação lança (nunca "sem pendências" por omissão). */
@@ -224,8 +249,9 @@ export function derivePortfolioReadiness(registry: readonly ModelPackage[]): Por
     const regPin = findRegistrationPin(p.modelKey, version);
     const blocked = LEGAL_REVIEW_BLOCKED_KINDS[p.documentKind];
     const held = HELD_VERSIONS[keyOf(p)];
+    const { decisions, gaps } = curationFor(cur, version, !blocked && !distributed && !held && supersededBy.length > 0);
     const technicalStatus: TechnicalStatus = blocked ? "BLOQUEADO_JURIDICO" : distributed ? "DISTRIBUIDO" : held ? "RETIDO"
-      : supersededBy.length > 0 ? "BASE_PRESERVADA" : cur.gaps.length > 0 ? "PRONTO_PARA_REVISAO_COM_LIMITE" : "PRONTO_PARA_REVISAO";
+      : supersededBy.length > 0 ? "BASE_PRESERVADA" : gaps.length > 0 ? "PRONTO_PARA_REVISAO_COM_LIMITE" : "PRONTO_PARA_REVISAO";
     const distribution = distributed || technicalStatus === "BASE_PRESERVADA" ? [] : blocked ? ["OWN-DIST"] : held ? [...(held.includes("OWN-01") ? ["OWN-01"] : []), "OWN-DIST"] : ["OWN-02", "OWN-DIST"];
     return {
       family: cur.family, modelKey: p.modelKey, sourceLogicalVersion: version, documentKind: p.documentKind,
@@ -240,8 +266,8 @@ export function derivePortfolioReadiness(registry: readonly ModelPackage[]): Por
       legalReview: effectiveLegalReviewStatus(p.legalReview), candidate: p.candidate === true, distributed,
       registration: distributed ? "CATALOGO_DA_PLATAFORMA" : !regPin ? "SEM_ROTA" : regPin.destination ? "ALLOWLIST_RASCUNHO_DESTINO_EXATO" : "ALLOWLIST_RASCUNHO",
       technicalStatus, note: blocked ?? held ?? null,
-      decisions: technicalStatus === "BASE_PRESERVADA" ? [] : [...cur.decisions, ...distribution],
-      gaps: technicalStatus === "BASE_PRESERVADA" ? [] : cur.gaps,
+      decisions: [...decisions, ...distribution],
+      gaps,
     };
   });
   const byStatus: Record<string, number> = {};

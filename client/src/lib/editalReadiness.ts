@@ -21,6 +21,7 @@ import {
   fixAction, livePendingItems, liveStatuses, sourceIssues, trParamsPending, trReferenceUsable,
   type EntryPoint, type FieldStatus, type FixAction, type PendingItem, type PreparationStateView, type PrepField, type SectionEdits,
 } from "./editalPreparation";
+import { DEFINITION_PENDING_MESSAGE, FIXED_TR, withDefinitionLabel } from "./editalTemplateBridge";
 
 export type ReadinessCategory =
   | "READY"
@@ -34,6 +35,7 @@ export type ReadinessStepKey = "TR_OFFICIAL" | "ONE_TIME_CONFIG" | "ORIGIN" | "P
 /** Código estável (fail closed) do TR: o Edital institucional exige versão oficial EXATA — nunca latest, rascunho ou heurística. */
 export const TR_OFFICIAL_EXACT_REQUIRED = "TR_OFFICIAL_EXACT_REQUIRED";
 export const TR_OFFICIAL_EXACT_MESSAGE = "O Edital institucional exige um TR exato: a versão oficial emitida ou a minuta exata do TR (a minuta permite elaborar; a emissão exige o TR oficial).";
+export const DEFINITION_OPTIONAL_MESSAGE = "A minuta do Edital pode ser elaborada sem o TR, com a pendência marcada no Anexo I; a emissão exige o TR oficial.";
 /** Âncora (navegação interna, sem escrita) da seleção do TR oficial exato. */
 export const TR_SELECTION_ANCHOR = "edital-tr-oficial";
 export const READINESS_ANCHOR = "edital-prontidao";
@@ -120,7 +122,8 @@ export interface EditalPreparationReadinessView {
   counters: ReadinessCounters;
   details: ReadinessDetails;
   steps: readonly ReadinessStep[];
-  tr: { status: "OK" | typeof TR_OFFICIAL_EXACT_REQUIRED; message?: string };
+  /** `awaitingDecision` (PORT-04): falta registrar qual documento é o Anexo I; nenhum é pedido antes disso. */
+  tr: { status: "OK" | typeof TR_OFFICIAL_EXACT_REQUIRED; message?: string; awaitingDecision?: boolean };
   originGroups: readonly OriginGroup[];
   /** Perfil necessário a este Edital × adicional (a MESMA fonte do contador). */
   profile: ProfileReadiness;
@@ -242,17 +245,22 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
   const trParams = trReferenceUsable(state.trPin) ? trParamsPending(state).length : 0;
   const originIssues = groups.reduce((n, g) => n + g.items.length, 0);
   const trRequired = !trReferenceUsable(state.trPin);
-  const ORIGIN_ACTION_REQUIRED_TOTAL = originIssues + (trRequired ? 1 : 0);
+  // PORT-04 — com o Anexo I condicional, a falta do documento impede só a emissão; antes da decisão, nenhum documento é pendência (a decisão já conta).
+  const definition = state.definitionDocument ?? FIXED_TR;
+  const awaitingDecision = trRequired && definition.state === "PENDING";
+  const label = (text: string) => withDefinitionLabel(text, definition.kind);
+  const trCount = trRequired && !awaitingDecision ? 1 : 0;
+  const ORIGIN_ACTION_REQUIRED_TOTAL = originIssues + trCount;
 
   const steps: ReadinessStep[] = [
     {
-      blocks: "ELABORACAO", key: "TR_OFFICIAL", category: trRequired ? "BLOCKING_OFFICIAL_SOURCE_REQUIRED" : "READY", count: trRequired ? 1 : 0, done: !trRequired,
-      title: "TR exato (oficial ou minuta)",
-      summary: trRequired
+      blocks: definition.state === "FIXED" ? "ELABORACAO" : "EMISSAO", key: "TR_OFFICIAL", category: !trRequired ? "READY" : definition.state === "FIXED" ? "BLOCKING_OFFICIAL_SOURCE_REQUIRED" : "PROCESS_DECISIONS_REQUIRED", count: trCount, done: !trRequired,
+      title: awaitingDecision ? "Documento do Anexo I" : label("TR exato (oficial ou minuta)"),
+      summary: awaitingDecision ? "Depende da decisão sobre o documento que define o objeto, nas decisões deste certame." : label(trRequired
         ? (state.trPin.state === "INVALID" ? "O TR selecionado não é mais válido: selecione novamente a versão exata do TR (oficial ou minuta)." : "Selecione o TR exato: a versão oficial emitida ou a minuta exata do TR.")
         : state.trPin.state === "PRELIMINARY"
           ? `Minuta do TR (versão ${state.trPin.ref.revision}) selecionada: a minuta do Edital pode ser composta; a emissão exigirá o TR oficial emitido.`
-          : "TR oficial exato confirmado.",
+          : "TR oficial exato confirmado."),
     },
     {
       blocks: "ELABORACAO", key: "ONE_TIME_CONFIG", category: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL > 0 ? "ONE_TIME_CONFIGURATION_REQUIRED" : "READY", count: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL, done: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL === 0,
@@ -285,8 +293,9 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
     { level: "EMISSAO", count: countAt("EMISSAO") + fields.filter((f) => statusOf(f) === "ORG_DEFAULT").length },
     { level: "PUBLICACAO", count: DEFERRED_PUBLICATION_TOTAL },
   ] as const).filter((l) => l.count > 0).map((l) => ({ ...l, label: BLOCKING_LEVEL_LABEL[l.level] }));
-  const blockingPrerequisites = steps.some((s) => s.key !== "PROCESS_DECISIONS" && !s.done);
-  const nextStep = steps.find((s) => !s.done)?.key ?? null;
+  const actionable = steps.filter((s) => !s.done && !(awaitingDecision && s.key === "TR_OFFICIAL"));
+  const blockingPrerequisites = actionable.some((s) => s.key !== "PROCESS_DECISIONS");
+  const nextStep = actionable[0]?.key ?? null;
 
   return {
     counters: { AUTO_RESOLVED_TOTAL, ORIGIN_ACTION_REQUIRED_TOTAL, ONE_TIME_CONFIGURATION_REQUIRED_TOTAL, PROCESS_DECISIONS_TOTAL, DEFERRED_PUBLICATION_TOTAL },
@@ -295,13 +304,14 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
       conditionalHidden: fields.filter((f) => statusOf(f) === "HIDDEN_CONDITIONAL").length,
       postAwardHidden: state.metrics.POST_AWARD_HIDDEN,
       systemAtIssuance, decisionsRegistered: fields.filter((f) => statusOf(f) === "DECIDED").length,
-      sourceIssues: originIssues - trParams, trParametersToConfirm: trParams, trOfficialRequired: trRequired,
+      sourceIssues: originIssues - trParams, trParametersToConfirm: trParams, trOfficialRequired: trCount === 1,
       requiredForCurrentDocument: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL, profileGlobalIncomplete: profile.additional.length,
       profileRoles, profilePolicies: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL - profileRoles, scheduleIndependent, scheduleDerived,
       publicationComplete: state.publication?.readiness.complete ?? false, publicationMissing: state.publication?.readiness.missing ?? [],
     },
     steps,
-    tr: trRequired ? { status: TR_OFFICIAL_EXACT_REQUIRED, message: TR_OFFICIAL_EXACT_MESSAGE } : { status: "OK" },
+    tr: !trRequired ? { status: "OK" }
+      : { status: TR_OFFICIAL_EXACT_REQUIRED, message: awaitingDecision ? DEFINITION_PENDING_MESSAGE : label(definition.state === "FIXED" ? TR_OFFICIAL_EXACT_MESSAGE : DEFINITION_OPTIONAL_MESSAGE), ...(awaitingDecision ? { awaitingDecision } : {}) },
     originGroups: groups,
     profile,
     blockingPrerequisites,

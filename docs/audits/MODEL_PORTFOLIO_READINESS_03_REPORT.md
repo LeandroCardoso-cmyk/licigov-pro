@@ -58,6 +58,9 @@ ramos; a BLL distribuída e as seis candidatas de edital compõem em ambos.
 
 ## 5. Contrato proposto ao motor comum (não implementado)
 
+> Atualização: PORT-04 foi resolvida nas candidatas `.port04` das três Concorrências, com a extensão do motor comum. Ver
+> [`PORT_04_DOCREF_PB_CLOSURE_01.md`](PORT_04_DOCREF_PB_CLOSURE_01.md). O texto abaixo registra a proposta original.
+
 **Objetivo:** permitir Anexo I condicional (TR × Projeto Básico) sem exigir os dois documentos oficiais.
 
 - **Hoje:** `officialReferenceNeeds` e `loadCanonicalInputs` (`templateCompositionService.ts`) tratam todo `docRef` de bloco como obrigatório, em qualquer ramo. O composer

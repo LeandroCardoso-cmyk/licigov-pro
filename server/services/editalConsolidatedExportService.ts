@@ -26,12 +26,12 @@ const DOMAIN = "processo_licitatorio";
 
 const refuse = (code: string, detail: string): TRPCError => new TRPCError({
   code: "PRECONDITION_FAILED",
-  message: `${code}: não foi possível montar o Edital completo — ${detail}. Exporte o Edital e o Termo de Referência separadamente; nada foi alterado.`,
+  message: `${code}: não foi possível montar o Edital completo — ${detail}. Exporte o Edital e o Termo de Referência separadamente (ou o Projeto Básico, quando for ele o Anexo I); nada foi alterado.`,
 });
 
 export interface ConsolidatedEditalSource {
   readonly content: string;
-  readonly tr: { readonly documentId: string; readonly lineageId: string; readonly version: number; readonly contentHash: string; readonly emissionNumber: number };
+  readonly tr: { readonly documentId: string; readonly lineageId: string; readonly version: number; readonly contentHash: string; readonly emissionNumber: number; readonly documentLabel: "Termo de Referência" | "Projeto Básico" };
   readonly issuanceManifestId: string;
 }
 
@@ -58,35 +58,35 @@ export async function resolveConsolidatedEdital(edital: OfficialDocument, organi
     throw refuse(EDITAL_TR_SOURCE_UNVERIFIABLE, "o registro da emissão do Edital não confere com a versão oficial");
   }
 
-  // Exatamente UMA referência a TR (o tipo vem do documento oficial apontado — o pin não carrega o tipo).
+  // Exatamente UMA referência ao documento do Anexo I — TR ou, no ramo de obra, Projeto Básico (PORT-04) — (o tipo vem do documento oficial apontado — o pin não carrega o tipo).
   const candidates: OfficialDocument[] = [];
   const refsByDoc = new Map(m2.officialDocRefs.map((r) => [r.documentId, r]));
   for (const ref of m2.officialDocRefs) {
     const doc = await getOfficialDocument(ref.documentId, organizationId);
-    if (doc && doc.documentType === "tr") candidates.push(doc);
+    if (doc && (doc.documentType === "tr" || doc.documentType === "projeto_basico")) candidates.push(doc);
   }
   if (candidates.length !== 1) {
     throw refuse(EDITAL_TR_SOURCE_UNVERIFIABLE, candidates.length === 0
-      ? "a versão oficial do Termo de Referência vinculada não foi encontrada neste órgão"
-      : "a emissão do Edital referencia mais de um Termo de Referência");
+      ? "a versão oficial do documento do Anexo I (Termo de Referência ou Projeto Básico) vinculada não foi encontrada neste órgão"
+      : "a emissão do Edital referencia mais de um documento no Anexo I");
   }
   const tr = candidates[0];
   const pin = refsByDoc.get(tr.id)!;
   if (tr.tenantId !== organizationId || tr.businessDomain !== DOMAIN || tr.origin !== edital.origin || tr.status !== "emitido"
       || tr.lineageId !== pin.lineageId || tr.version !== pin.version || sha256Hex(tr.content ?? "") !== pin.contentHash) {
-    throw refuse(EDITAL_TR_SOURCE_UNVERIFIABLE, "a versão oficial do Termo de Referência não confere com a versão fixada na emissão do Edital");
+    throw refuse(EDITAL_TR_SOURCE_UNVERIFIABLE, "a versão oficial do documento do Anexo I não confere com a versão fixada na emissão do Edital");
   }
 
   const emissionNumber = await emissionNumberOf(tr, organizationId);
   const createdAt = new Date(tr.createdAt);
   const source: ConsolidationTr = {
-    documentId: tr.id, version: tr.version, emissionNumber, contentHash: pin.contentHash, content: tr.content,
+    documentId: tr.id, version: tr.version, emissionNumber, contentHash: pin.contentHash, content: tr.content, ...(tr.documentType === "projeto_basico" ? { documentLabel: "Projeto Básico" as const } : {}),
     emittedAtLabel: Number.isNaN(createdAt.getTime()) ? "data não registrada" : formatBrazilianDateTime(createdAt),
   };
   const out = consolidateEditalWithTr(edital.content, source);
   if (!out.ok) throw refuse(out.code, out.message);
   return {
     content: out.content, issuanceManifestId: m2.id,
-    tr: { documentId: tr.id, lineageId: tr.lineageId, version: tr.version, contentHash: pin.contentHash, emissionNumber },
+    tr: { documentId: tr.id, lineageId: tr.lineageId, version: tr.version, contentHash: pin.contentHash, emissionNumber, documentLabel: source.documentLabel ?? "Termo de Referência" },
   };
 }

@@ -27,8 +27,10 @@ import { TRPCError } from "@trpc/server";
 import { getDb } from "../../db/connection";
 import type { DocumentBusinessDomain, OfficialDocumentType } from "../../domain/officialDocument";
 import {
-  findAnyVariable, isCatalogV2, referencedVariablesAny, templateRequirementsAny, type AnyVariableCatalog,
+  findAnyVariable, isAstV2, isCatalogV2, referencedVariablesAny, templateRequirementsAny, type AnyVariableCatalog,
 } from "../../domain/institutionalTemplates/astVersions";
+import { DEFINITION_DOCUMENT_KINDS, type DefinitionDocumentKind } from "../../domain/institutionalTemplates/definitionDocument";
+import { docRefActivation, docRefGuardVariables, type DocRefActivationMap } from "../../domain/institutionalTemplates/docRefActivation";
 import { conditionVariables } from "../../domain/institutionalTemplates/conditionalDsl2";
 import { hasManifestSubjects, type ManifestSubjectPins } from "../../domain/institutionalTemplates/manifest";
 import type { ModelRules } from "../../domain/institutionalTemplates/modelRules";
@@ -116,7 +118,7 @@ export const DIRECT_PREPARATORY_KINDS: ReadonlySet<TemplateDocumentKind> = new S
  * DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação da MINUTA progressiva por tipo documental, decidida pelo servidor (nunca pelo cliente).
  * Instrução da Contratação Direta: o workspace não tem máquina de ciclo de vida (LIFECYCLE = dado governado pré-existente) e a instrução
  * é elaborada antes de TR/Pesquisa/ETP emitidos — citação ausente vira lacuna explícita. A emissão recompõe em STRICT sem escopo
- * (referências oficiais exatas, sem marcadores). O Edital recebe só `absentItems`; contrato, termos e parecer não têm ampliação.
+ * (referências oficiais exatas, sem marcadores). O Edital recebe só `absentItems` e `absentBranchDocumentRefs`; contrato, termos e parecer não têm ampliação.
  */
 const PROGRESSIVE_SCOPE: Partial<Record<TemplateDocumentKind, ProgressiveScope>> = {
   contr_direta: { absentDocumentRefs: true, governedLifecycle: true },
@@ -128,7 +130,9 @@ const PROGRESSIVE_SCOPE: Partial<Record<TemplateDocumentKind, ProgressiveScope>>
   pesquisa_precos: { absentDocumentRefs: true, governedLifecycle: true, absentItems: true },
   etp: { absentDocumentRefs: true, governedLifecycle: true, absentItems: true },
   tr: { absentDocumentRefs: true, governedLifecycle: true, absentItems: true },
-  edital: { absentItems: true },
+  // PORT-04 — só o documento citado em ramo (Anexo I = Termo de Referência OU Projeto Básico) pode faltar na minuta, como lacuna explícita. O Edital cuja
+  // referência é incondicional continua exigindo o TR (oficial ou minuta) para compor.
+  edital: { absentItems: true, absentBranchDocumentRefs: true },
   projeto_basico: { absentDocumentRefs: true, governedLifecycle: true },
 };
 export function progressiveScopeFor(kind: TemplateDocumentKind): ProgressiveScope | undefined {
@@ -186,9 +190,13 @@ function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog
 
 /** Definições do catálogo alcançadas pelo AST (fecho das condições `requiredWhen` no v2) — só o que a composição realmente consulta. */
 function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableCatalog): Array<{ readonly name: string; readonly source: string; readonly path?: string }> {
+  return variableClosure(referencedVariablesAny(revision.ast), catalog);
+}
+
+function variableClosure(names: readonly string[], catalog: AnyVariableCatalog): Array<{ readonly name: string; readonly source: string; readonly path?: string }> {
   const out: Array<{ readonly name: string; readonly source: string; readonly path?: string }> = [];
   const seen = new Set<string>();
-  const work = [...referencedVariablesAny(revision.ast)];
+  const work = [...names];
   while (work.length) {
     const name = work.pop()!;
     if (seen.has(name)) continue;
@@ -241,15 +249,54 @@ function inlineDocKindOf(d: { readonly source: string; readonly path?: string })
  * incondicional (`required`) ou só num ramo condicional (ex.: ETP "quando elaborado"). Leitura pura para a tela oferecer a escolha humana do
  * pin — a MESMA regra de `loadCanonicalInputs` (nenhum segundo critério); o servidor nunca escolhe a versão.
  */
+// PORT-04 — `docRef` que só existe dentro de ramo entra como condicional (`required: false`), como a citação em linha com `requiredWhen`.
 export function officialReferenceNeeds(t: { readonly revision: TemplateRevision; readonly catalog: AnyVariableCatalog }): Array<{ readonly kind: DocRefKind2; readonly required: boolean }> {
   const reached = referencedDefinitions(t.revision, t.catalog);
-  const blockKinds = templateRequirementsAny(t.revision.ast).docRefKinds;
+  const { docRefKinds: blockKinds, unconditionalDocRefKinds } = templateRequirementsAny(t.revision.ast);
   const mandatory = new Set<DocRefKind2>([
-    ...blockKinds,
+    ...unconditionalDocRefKinds,
     ...reached.filter((d) => (d as { required?: boolean }).required === true && !(d as { requiredWhen?: unknown }).requiredWhen).flatMap(inlineDocKindOf),
   ]);
   const all = [...new Set<DocRefKind2>([...blockKinds, ...reached.flatMap(inlineDocKindOf)])].sort();
   return all.map((kind) => ({ kind, required: mandatory.has(kind) }));
+}
+
+/**
+ * PORT-04 — documentos de `docRef` que a configuração ATUAL do processo alcança neste modelo (`docRefActivation.ts`). Lê só as fontes das
+ * condições e sem nenhum documento oficial: a escolha do ramo nunca depende do documento que o próprio ramo cita. Modelo sem referência
+ * condicional ⇒ nenhuma leitura. Usado pela composição, pela revalidação e pelas telas: um critério só.
+ */
+export async function resolveDocRefActivation(
+  ports: TemplatePorts, organizationId: OrgId, subjectId: string, t: Pick<LoadedTemplate, "identity" | "revision" | "catalog">,
+  opts: { readonly allowAbsentItems?: boolean; readonly includeDraftFacts?: boolean } = {},
+): Promise<DocRefActivationMap> {
+  const { ast } = t.revision;
+  if (!isAstV2(ast) || !isCatalogV2(t.catalog)) return Object.fromEntries(templateRequirementsAny(ast).docRefKinds.map((k) => [k, "ACTIVE"]));
+  const rules = rulesFor(t).modelRules;
+  const names = docRefGuardVariables(ast);
+  if (!names.length) return docRefActivation(organizationId, ast, t.catalog, {}, rules);
+  const closure = variableClosure(names, t.catalog);
+  const sources = await ports.canonical.resolveSources(organizationId, subjectId, [...new Set(closure.map((d) => d.source as VariableSource2))].sort(), t.catalog, {}, {
+    documentKind: t.identity.documentKind, ...(opts.allowAbsentItems ? { allowAbsentItems: true } : {}), ...(opts.includeDraftFacts ? { includeDraftFacts: closure.map((d) => d.name) } : {}),
+  });
+  return docRefActivation(organizationId, ast, t.catalog, sources, rules);
+}
+
+/**
+ * PORT-04 — documento que define o objeto neste Edital (Anexo I), para a tela e para a ponte do Edital. `FIXED`: o modelo cita o TR de forma
+ * incondicional (nada muda). Demais estados: o modelo escolhe entre TR e Projeto Básico pela decisão registrada no processo; `PENDING` ⇒ a
+ * decisão ainda falta e nenhum documento é pedido. Só leitura.
+ */
+export interface EditalDefinitionDocument { readonly state: "FIXED" | "CHOSEN" | "PENDING"; readonly kind: DefinitionDocumentKind | null }
+export const FIXED_TR_DEFINITION: EditalDefinitionDocument = { state: "FIXED", kind: "TR" };
+export async function editalDefinitionDocument(ports: TemplatePorts, organizationId: OrgId, subjectId: string, identityId: string, revisionId: string): Promise<EditalDefinitionDocument> {
+  const revision = await ports.repository.getRevision(organizationId, revisionId);
+  if (!revision || templateRequirementsAny(revision.ast).unconditionalDocRefKinds.includes("TR") || !templateRequirementsAny(revision.ast).docRefKinds.some((k) => k === "TR" || k === "PROJETO_BASICO")) return FIXED_TR_DEFINITION;
+  const t = await loadExactTemplate(ports, organizationId, identityId, revisionId);
+  // As mesmas opções de leitura da minuta: a tela mostra o documento que a composição vai pedir.
+  const activation = await resolveDocRefActivation(ports, organizationId, subjectId, t, { allowAbsentItems: progressiveScopeFor("edital")?.absentItems === true, includeDraftFacts: true });
+  const kind = DEFINITION_DOCUMENT_KINDS.find((k) => activation[k] === "ACTIVE") ?? null;
+  return kind ? { state: "CHOSEN", kind } : { state: "PENDING", kind: null };
 }
 
 /**
@@ -271,15 +318,20 @@ async function loadCanonicalInputs(
   includeDraftFacts = false,
 ) {
   const needs = templateRequirementsAny(t.revision.ast);
+  // PORT-04 — pino de documento citado só em ramo NÃO alcançado (ou com a decisão ainda pendente) não participa: depois de validado, é
+  // descartado antes da leitura das fontes, e por isso não chega ao texto, às projeções, às referências, ao M1 nem ao hash.
+  const activation = await resolveDocRefActivation(ports, organizationId, subjectId, t, { allowAbsentItems, includeDraftFacts });
+  const unreached = (k: DocRefKind2): boolean => activation[k] !== undefined && activation[k] !== "ACTIVE";
   // PROMPT 14.3 — cada `docRef` tem UMA autoridade: a minuta EXATA (preliminar) quando a pessoa a escolheu, senão o documento oficial.
   // Pedir as duas para o mesmo tipo é recusado (nunca "oficial se houver, senão preliminar" decidido em silêncio).
-  const prelimKinds = needs.docRefKinds.filter((k) => preliminaryPins?.[k] !== undefined);
-  for (const k of prelimKinds) {
+  const requestedPrelimKinds = needs.docRefKinds.filter((k) => preliminaryPins?.[k] !== undefined);
+  for (const k of requestedPrelimKinds) {
     if (officialPins?.[k] !== undefined) throw new TemplateSourceUnavailableError(`preliminary:${k}`, OFFICIAL_AND_PRELIMINARY_PIN, "informe a versão oficial OU a minuta preliminar do documento, nunca as duas");
   }
-  if (prelimKinds.length && !ports.canonical.pinPreliminaryDocuments) {
-    throw new TemplateSourceUnavailableError(`preliminary:${prelimKinds[0]}`, "PRELIMINARY_UNSUPPORTED", "referência preliminar indisponível neste ambiente");
+  if (requestedPrelimKinds.length && !ports.canonical.pinPreliminaryDocuments) {
+    throw new TemplateSourceUnavailableError(`preliminary:${requestedPrelimKinds[0]}`, "PRELIMINARY_UNSUPPORTED", "referência preliminar indisponível neste ambiente");
   }
+  const prelimKinds = requestedPrelimKinds.filter((k) => !unreached(k));
   // DOC-MODELS — citação EM LINHA de outro documento (variável das fontes DFD/ETP, ex.: "conforme o ETP …"): a mesma autoridade do docRef —
   // o documento oficial EXATO pinado por pessoa (geração) ou a autoridade atual (revalidação); sem pin ⇒ falha fechada, nunca "o último".
   // Só a citação que o AST ALCANÇA exige pin: uma variável declarada no catálogo e não usada no texto (ex.: a autorreferência do
@@ -291,10 +343,19 @@ async function loadCanonicalInputs(
   // (ex.: ETP quando elaborado) é pinada SE informada — sem pin fica ausente e o composer recusa (MISSING_REQUIRED) se a condição valer.
   const mandatoryInline = new Set<DocRefKind2>(reached.filter((d) => (d as { required?: boolean }).required === true
     && !(d as { requiredWhen?: unknown }).requiredWhen).flatMap(inlineKindOf));
-  const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])]
+  // `docRef` de ramo alcançado sem pino (PORT-04): fica ausente e o composer decide (lacuna na minuta com escopo; recusa na emissão).
+  const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds.filter((k) => !unreached(k)), ...inlineDocKinds])]
     .filter((k) => !prelimKinds.includes(k))
     .filter((k) => officialPins === undefined || officialPins[k] !== undefined
-      || (!deferAbsentReferences && (needs.docRefKinds.includes(k) || mandatoryInline.has(k))));
+      || (!deferAbsentReferences && (needs.unconditionalDocRefKinds.includes(k) || mandatoryInline.has(k))));
+  // Pino informado para ramo não alcançado: conferido como qualquer outro (outro órgão, processo, tipo, versão ou hash ⇒ recusa) e só então
+  // descartado. Na revalidação não há pedido novo a conferir: a referência histórica fica no M1 e a mudança de ramo aparece como desatualização.
+  if (officialPins !== undefined) {
+    const extraOfficial = needs.docRefKinds.filter((k) => unreached(k) && officialPins[k] !== undefined && !officialKinds.includes(k));
+    const extraPrelim = requestedPrelimKinds.filter(unreached);
+    if (extraOfficial.length) await ports.canonical.pinOfficialDocuments(organizationId, subjectId, extraOfficial, officialPins);
+    if (extraPrelim.length) await ports.canonical.pinPreliminaryDocuments!(organizationId, subjectId, extraPrelim, preliminaryPins ?? {});
+  }
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).
   const [officialDocuments, preliminaryDocuments, identityFingerprint] = await Promise.all([
@@ -644,7 +705,8 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
 
   // 1–4. Binding exato → revisão exata → fontes canônicas + pins → composição pura + M1 selado (passos COMPARTILHADOS com o preflight).
   // TR — os parâmetros confirmados são lidos antes e depois da composição: iguais ⇒ são os que ela usou, e a minuta os leva como linhagem ao Edital.
-  const paramsDigest = async () => (params.documentType === "tr" ? await ports.canonical.structuredParamsDigest?.(params.organizationId, params.subjectId) : undefined);
+  // PORT-04: o mesmo vale para o Projeto Básico, que define o objeto nas obras com os mesmos parâmetros.
+  const paramsDigest = async () => (params.documentType === "tr" || params.documentType === "projeto_basico" ? await ports.canonical.structuredParamsDigest?.(params.organizationId, params.subjectId) : undefined);
   const structuredParamsDigest = await paramsDigest();
   const prep = await prepareComposition(params, ports).catch(sourceUnavailableToPrecondition);
   if (await paramsDigest() !== structuredParamsDigest) {
@@ -944,7 +1006,7 @@ export async function inspectTemplateReview(
     if (err instanceof TemplateSourceUnavailableError) {
       // Minuta alterada (hash) OU parâmetros estruturados do TR divergentes da minuta (linhagem) ⇒ referência preliminar desatualizada.
       const stale = err.source.startsWith("preliminary:") ? new Set([err.source.slice("preliminary:".length)])
-        : err.reason.startsWith("TR_PRELIMINARY_") ? new Set(["TR"]) : new Set<string>();
+        : err.reason.startsWith("TR_PRELIMINARY_") ? new Set<string>(prelimRefs.map((r) => r.kind).filter((k) => k === "TR" || k === "PROJETO_BASICO")) : new Set<string>();
       // Sem recomposição, os trechos pendentes visíveis são os marcadores ainda presentes no rascunho (a emissão bloqueia de qualquer forma).
       return { composedByTemplate: true, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId, unresolvedMarkers: markerView, structuralDeviations: [], aiNarratives,
         lateBound: lateBoundView(m1.lateBound), slots: slotViews(input.organizationId, m1.id, input.content, input.content, slotResolutions), ...prelimView(stale),

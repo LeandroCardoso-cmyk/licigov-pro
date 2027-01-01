@@ -87,8 +87,8 @@ export async function pinPreliminaryDocuments(
     }
     if (view.revision === null) {
       throw new TemplateSourceUnavailableError(src, PRELIMINARY_REVISION_UNVERIFIABLE, view.historyState === "LEGACY_PARTIAL"
-        ? "a minuta tem origem anterior ao histórico de alterações e a versão não pode ser demonstrada; salvar novas versões não torna demonstrável o histórico anterior; para compor, use o TR oficial emitido"
-        : "o histórico de alterações da minuta está inconsistente e a versão não pode ser confirmada; use o TR oficial emitido ou peça a verificação do histórico");
+        ? "a minuta tem origem anterior ao histórico de alterações e a versão não pode ser demonstrada; salvar novas versões não torna demonstrável o histórico anterior; para compor, use o documento oficial emitido"
+        : "o histórico de alterações da minuta está inconsistente e a versão não pode ser confirmada; use o documento oficial emitido ou peça a verificação do histórico");
     }
     if (view.revision !== req.revision) {
       throw new TemplateSourceUnavailableError(src, PRELIMINARY_PIN_MISMATCH, "a versão informada não corresponde à minuta persistida");
@@ -112,7 +112,7 @@ export async function pinPreliminaryDocuments(
 export async function preliminaryStructuredParamsDigest(organizationId: number, pin: PreliminaryDocumentPin): Promise<string | null> {
   const d = await getDraftById(organizationId, pin.documentId);
   if (!d || draftContentHash(d.content) !== pin.contentHash) {
-    throw new TemplateSourceUnavailableError("preliminary:TR", PRELIMINARY_PIN_MISMATCH, "a minuta do TR mudou durante a composição");
+    throw new TemplateSourceUnavailableError(`preliminary:${Object.keys(PRELIMINARY_DRAFT_KIND).find((k) => PRELIMINARY_DRAFT_KIND[k as DocRefKind2] === d?.kind) ?? "TR"}`, PRELIMINARY_PIN_MISMATCH, "a minuta referenciada mudou durante a composição");
   }
   return structuredParamsMarker(d.sources);
 }

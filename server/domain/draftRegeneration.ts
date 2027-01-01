@@ -157,7 +157,7 @@ export function officialRegenerationRefusalMessage(kind: "dfd" | "etp" | "tr" | 
   const what = block.reason === "official_emitted"
     ? `já possui versão OFICIAL emitida (v${block.officialVersion})`
     : "está APROVADO";
-  return `${OFFICIAL_DOCUMENT_REQUIRES_NEW_VERSION_CYCLE}: o ${KIND_LABELS[kind]} ${what} e não pode ser regenerado diretamente `
+  return `${OFFICIAL_DOCUMENT_REQUIRES_NEW_VERSION_CYCLE}: o ${(KIND_LABELS as Record<string, string | undefined>)[kind] ?? "documento"} ${what} e não pode ser regenerado diretamente `
     + "(nem com confirmação de substituição). A substituição de um documento oficial exige um novo ciclo de versão governado; "
     + "a versão oficial e o rascunho permanecem inalterados.";
 }
