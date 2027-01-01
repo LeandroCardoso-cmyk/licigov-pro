@@ -3,15 +3,15 @@
   "evidence": "MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED",
   "totals": {
     "models": 20,
-    "versions": 32,
+    "versions": 35,
     "distributed": 5,
     "byStatus": {
       "DISTRIBUIDO": 5,
       "RETIDO": 4,
-      "BASE_PRESERVADA": 9,
-      "PRONTO_PARA_REVISAO": 7,
+      "BASE_PRESERVADA": 12,
+      "PRONTO_PARA_REVISAO": 10,
       "BLOQUEADO_JURIDICO": 1,
-      "PRONTO_PARA_REVISAO_COM_LIMITE": 6
+      "PRONTO_PARA_REVISAO_COM_LIMITE": 3
     }
   },
   "rows": [
@@ -365,8 +365,12 @@
       "registration": "SEM_ROTA",
       "technicalStatus": "BASE_PRESERVADA",
       "note": null,
-      "decisions": [],
-      "gaps": []
+      "decisions": [
+        "PORT-04"
+      ],
+      "gaps": [
+        "GAP-DOCREF-CONDICIONAL"
+      ]
     },
     {
       "family": "EDITAL_CONCORRENCIA",
@@ -401,8 +405,12 @@
       "registration": "SEM_ROTA",
       "technicalStatus": "BASE_PRESERVADA",
       "note": null,
-      "decisions": [],
-      "gaps": []
+      "decisions": [
+        "PORT-04"
+      ],
+      "gaps": [
+        "GAP-DOCREF-CONDICIONAL"
+      ]
     },
     {
       "family": "EDITAL_CONCORRENCIA",
@@ -436,8 +444,12 @@
       "registration": "SEM_ROTA",
       "technicalStatus": "BASE_PRESERVADA",
       "note": null,
-      "decisions": [],
-      "gaps": []
+      "decisions": [
+        "PORT-04"
+      ],
+      "gaps": [
+        "GAP-DOCREF-CONDICIONAL"
+      ]
     },
     {
       "family": "CONTRATACAO_DIRETA",
@@ -892,7 +904,9 @@
       },
       "origin": "DERIVADA_POR_PATCHES",
       "derivedFrom": "1.0.1-draft",
-      "supersededBy": [],
+      "supersededBy": [
+        "1.0.1-draft.dr01.port04"
+      ],
       "sourceSha256": "bf24b8f013fb47cb6458bcd4f70054ac86dd0ab754e2319108a15ac556b3688b",
       "semanticHash": "912e7e5536d2b2052c10aa87fe32b59aa2a3e38c72b598a33105024193b6113d",
       "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2.dr01",
@@ -909,17 +923,10 @@
       "candidate": true,
       "distributed": false,
       "registration": "ALLOWLIST_RASCUNHO",
-      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "technicalStatus": "BASE_PRESERVADA",
       "note": null,
       "decisions": [
-        "JUR-REV",
-        "JUR-05",
-        "JUR-01",
-        "D07-a",
-        "JUR-06",
-        "PORT-04",
-        "OWN-02",
-        "OWN-DIST"
+        "PORT-04"
       ],
       "gaps": [
         "GAP-DOCREF-CONDICIONAL"
@@ -937,7 +944,9 @@
       },
       "origin": "DERIVADA_POR_PATCHES",
       "derivedFrom": "1.0.1-draft",
-      "supersededBy": [],
+      "supersededBy": [
+        "1.0.1-draft.dr01.port04"
+      ],
       "sourceSha256": "41ea00abba4f1d5e06df0b106e43125084fae10ab98768fc7a87ac42fca30900",
       "semanticHash": "fde45d72523cd37ddb8f3d3dcfcdcdb8c77e694a75be1a5279c84d9becea0236",
       "catalogVersion": "edital-concorrencia-eletronica-comprasgov/1.0.1-draft.c2.dr01",
@@ -954,17 +963,10 @@
       "candidate": true,
       "distributed": false,
       "registration": "ALLOWLIST_RASCUNHO",
-      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "technicalStatus": "BASE_PRESERVADA",
       "note": null,
       "decisions": [
-        "JUR-REV",
-        "JUR-05",
-        "JUR-01",
-        "D07-a",
-        "JUR-06",
-        "PORT-04",
-        "OWN-02",
-        "OWN-DIST"
+        "PORT-04"
       ],
       "gaps": [
         "GAP-DOCREF-CONDICIONAL"
@@ -981,7 +983,9 @@
       },
       "origin": "DERIVADA_POR_PATCHES",
       "derivedFrom": "1.0.1-draft",
-      "supersededBy": [],
+      "supersededBy": [
+        "1.0.1-draft.dr01.port04"
+      ],
       "sourceSha256": "b44d17090297181aa03daf3f1390eccb25c7f780ccaa8d3e5e786095dffa81ab",
       "semanticHash": "35024301691487f3538e96a74248d693248541aad6985ac5dd4cff617b4225ce",
       "catalogVersion": "edital-concorrencia-presencial/1.0.1-draft.c2.dr01",
@@ -998,18 +1002,10 @@
       "candidate": true,
       "distributed": false,
       "registration": "ALLOWLIST_RASCUNHO",
-      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "technicalStatus": "BASE_PRESERVADA",
       "note": null,
       "decisions": [
-        "JUR-REV",
-        "JUR-05",
-        "JUR-01",
-        "D07-a",
-        "JUR-06",
-        "PORT-01",
-        "PORT-04",
-        "OWN-02",
-        "OWN-DIST"
+        "PORT-04"
       ],
       "gaps": [
         "GAP-DOCREF-CONDICIONAL"
@@ -1188,6 +1184,138 @@
       "gaps": [
         "GAP-PB-NA-DIRETA"
       ]
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_BLL",
+      "sourceLogicalVersion": "1.0.1-draft.dr01.port04",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "eletronica",
+        "platform": "bll"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.1-draft.dr01",
+      "supersededBy": [],
+      "sourceSha256": "bf24b8f013fb47cb6458bcd4f70054ac86dd0ab754e2319108a15ac556b3688b",
+      "semanticHash": "72ea40cf0642a8d8d7fce367c8e73925f8322e7c60fe468f2cc05881571d03dd",
+      "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2.port04",
+      "catalogSha256": "1b95239440e1238ac40bd4f74f4d0b162f41679600d45400b3c44dd2e4e0b5f3",
+      "mappingSha256": "e57217b3f3a826211341536e99170eedc9db91c52d1f106fd94d7a1e79707d2b",
+      "rules": {
+        "count": 18,
+        "sha256": "6abb2b97dadb5c7be4980017a10b30023593bf75a8899dc1759cedeaff45bc4a"
+      },
+      "blockDocRefs": [
+        "PROJETO_BASICO",
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-04-REV",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV",
+      "sourceLogicalVersion": "1.0.1-draft.dr01.port04",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "eletronica",
+        "platform": "compras-gov"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.1-draft.dr01",
+      "supersededBy": [],
+      "sourceSha256": "41ea00abba4f1d5e06df0b106e43125084fae10ab98768fc7a87ac42fca30900",
+      "semanticHash": "9b6bc76eea5d3de8d494e01bd18e4822ed65b211461025f5a1104cb71ffced5c",
+      "catalogVersion": "edital-concorrencia-eletronica-comprasgov/1.0.1-draft.c2.port04",
+      "catalogSha256": "0fcc349ccfb3037669a8183314e19d1d72736674773f020de5e453246f8e69cd",
+      "mappingSha256": "3b536382093606952d7442c581d0f8f403b92f261c6c7eb4e4b3480e17fb00bd",
+      "rules": {
+        "count": 18,
+        "sha256": "b7cdcd4f6c3db6c27fcef2aa4380c79e5c44cb3456952fedd64de50685da42c9"
+      },
+      "blockDocRefs": [
+        "PROJETO_BASICO",
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-04-REV",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_PRESENCIAL",
+      "sourceLogicalVersion": "1.0.1-draft.dr01.port04",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "presencial"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.1-draft.dr01",
+      "supersededBy": [],
+      "sourceSha256": "b44d17090297181aa03daf3f1390eccb25c7f780ccaa8d3e5e786095dffa81ab",
+      "semanticHash": "b3f59c22c548ba69de5fb736c75d6ee322a6b0f2947dcf5e6647389c43f6d095",
+      "catalogVersion": "edital-concorrencia-presencial/1.0.1-draft.c2.port04",
+      "catalogSha256": "5ec3aede4ccd84a3d43a19f2488b3f8b556b4a4bf468fdfd587443a495bfffeb",
+      "mappingSha256": "7b7c827d87d3eae1f6d3d17badb30b77ed668b89432a04842392a1c6f661e802",
+      "rules": {
+        "count": 20,
+        "sha256": "49906e14309905211b7eb6541b5bd9d8473fd0bded7aaa26756f0f39d9117448"
+      },
+      "blockDocRefs": [
+        "PROJETO_BASICO",
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-01",
+        "PORT-04-REV",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
     }
   ],
   "decisions": [
@@ -1628,6 +1756,25 @@
       ]
     },
     {
+      "id": "PORT-04-REV",
+      "owners": [
+        "JURIDICO",
+        "ENGENHARIA"
+      ],
+      "question": "Aceitar a redação PORT-04 das Concorrências: Anexo I como Termo de Referência ou Projeto Básico conforme a decisão do processo, e item 1.1.1 estendendo aos anexos a equivalência das menções genéricas ao Termo de Referência?",
+      "alternatives": [
+        "aceitar a redação proposta",
+        "ajustar e trocar também as menções genéricas, uma a uma",
+        "recusar e adotar outra alternativa de PORT-04"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/PORT_04_DOCREF_PB_CLOSURE_01.md",
+          "needle": "## 6. O que a revisão humana precisa decidir"
+        }
+      ]
+    },
+    {
       "id": "PORT-05",
       "owners": [
         "CURADORIA",
@@ -1671,7 +1818,7 @@
     }
   ],
   "technicalGaps": {
-    "GAP-DOCREF-CONDICIONAL": "Para obra, o item 1.1.1 diz que o Anexo I é o projeto básico, mas o anexo tem título e referência exata só de Termo de Referência: o Projeto Básico oficial não pode ser citado. O Anexo I condicional depende de o motor comum deixar de exigir pino de `docRef` em ramo não selecionado e de nova revisão candidata.",
+    "GAP-DOCREF-CONDICIONAL": "Para obra, o item 1.1.1 diz que o Anexo I é o projeto básico, mas o anexo tem título e referência exata só de Termo de Referência: o Projeto Básico oficial não pode ser citado. Resolvida nas revisões candidatas `.port04`, com a referência condicional do motor comum; permanece em todas as versões anteriores, que não foram alteradas.",
     "GAP-NATUREZA-PREGAO": "O catálogo do edital não declara `processo.naturezaObjeto`; nenhuma regra governada pode recusar obra.",
     "GAP-PB-NA-DIRETA": "O catálogo da instrução da contratação direta cita só o Termo de Referência.",
     "GAP-SERIE-INDICE": "Não há série oficial do índice nem cálculo da variação: o percentual do reajuste por apostila não pode ser digitado como se fosse calculado. A ficha F.17 mantém a produção bloqueada."

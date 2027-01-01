@@ -22,6 +22,7 @@ import type { TemplateDocumentKind } from "../../domain/institutionalTemplates/t
 import { CANDIDATE_MODEL_PACKAGES } from "./candidateModelPackages";
 import { deriveDr01Candidates } from "./docReadiness01Candidates";
 import { deriveCdProg01Candidates } from "./cdProgressiveFidelityCandidates";
+import { derivePort04Candidates } from "./port04ConcorrenciaCandidates";
 // Revisão 2 CANDIDATA (política de completude: dados de publicação diferidos). Mesma AST/mapeamento/fonte jurídica da Revisão 1; só o catálogo muda.
 import bllR2Catalog from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/catalog.v2.json";
 import bllR2Provenance from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/provenance.json";
@@ -94,7 +95,7 @@ const DR01_CANDIDATES: readonly ModelPackage[] = deriveDr01Candidates(BASE_MODEL
  * MODEL-DISTRIBUTION-BATCH-01: a condição `candidate` é liberada SOMENTE dos pacotes cuja identidade exata consta de um pino que a libera
  * (DFD, PP DR01, ETP, TR DR01); as derivações abaixo partem dos pacotes ainda candidatos (bases e DR01 intactos).
  */
-const RAW_MODEL_PACKAGES: readonly ModelPackage[] = [...BASE_MODEL_PACKAGES, ...DR01_CANDIDATES, ...deriveCdProg01Candidates(DR01_CANDIDATES)];
+const RAW_MODEL_PACKAGES: readonly ModelPackage[] = [...BASE_MODEL_PACKAGES, ...DR01_CANDIDATES, ...deriveCdProg01Candidates(DR01_CANDIDATES), ...derivePort04Candidates(DR01_CANDIDATES)];
 export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze(RAW_MODEL_PACKAGES.map((p) => releaseCandidateIfPinned(p)));
 
 /** Regras governadas do modelo cujo catálogo tem a versão informada (`null` = catálogo sem regras, ex.: v1). */

@@ -145,8 +145,14 @@ describe("limites conhecidos do portfólio (caracterização; mudar exige atuali
 
   it("PORT-04: as três Concorrências citam só o Termo de Referência no Anexo I, inclusive quando o documento de definição é o Projeto Básico", () => {
     for (const k of CONCORRENCIAS) {
-      expect(row(k, "1.0.1-draft.dr01")).toMatchObject({ blockDocRefs: ["TR"], technicalStatus: "PRONTO_PARA_REVISAO_COM_LIMITE" });
-      expect(row(k, "1.0.1-draft.dr01").gaps).toContain("GAP-DOCREF-CONDICIONAL");
+      expect(row(k, "1.0.1-draft.dr01")).toMatchObject({ blockDocRefs: ["TR"], technicalStatus: "BASE_PRESERVADA" });
+      expect(row(k, "1.0.1-draft.dr01").gaps).toContain("GAP-DOCREF-CONDICIONAL");   // o defeito continua registrado onde ele está
+      expect(row(k, "1.0.1-draft.dr01").decisions).toContain("PORT-04");
+      const fixed = row(k, "1.0.1-draft.dr01.port04");
+      expect(fixed).toMatchObject({ technicalStatus: "PRONTO_PARA_REVISAO", gaps: [] });
+      expect([...fixed.blockDocRefs].sort()).toEqual(["PROJETO_BASICO", "TR"]);
+      expect(fixed.decisions).toContain("PORT-04-REV");
+      expect(fixed.decisions).not.toContain("PORT-04");
       const p = getModelPackageVersion(k, "1.0.1-draft.dr01")!;
       const obra = composeSynthetic(p, scenario(p, { "processo.naturezaObjeto": "obra", "controle.documentoDefinicaoObjeto": "Projeto Básico" }));
       expect(codes(obra), k).toEqual([]);   // compõe, mas o anexo continua sendo o TR: limite registrado, nunca apresentado como pronto para obra

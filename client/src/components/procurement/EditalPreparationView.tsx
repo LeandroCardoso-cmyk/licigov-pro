@@ -7,6 +7,7 @@ import {
   BLOCKING_LEVEL_LABEL, READINESS_ANCHOR, TR_OFFICIAL_EXACT_MESSAGE, TR_SELECTION_ANCHOR, buildEditalReadiness, isCertameDecision, isDecisionsOpen, isLargeOriginGroup, readinessHeadline,
   type OriginGroup, type ReadinessStep,
 } from "@/lib/editalReadiness";
+import { withDefinitionLabel } from "@/lib/editalTemplateBridge";
 import DecisionFieldset from "./DecisionFieldset";
 import ProfileDefaultsConfirmation, { type ProfileDefaultsDecision } from "./ProfileDefaultsConfirmation";
 import UseAsDefaultButton from "./UseAsDefaultButton";
@@ -203,6 +204,7 @@ export default function EditalPreparationView(p: PreparationViewProps) {
   const blocking = readiness.blockingPrerequisites;
   const stepByKey = Object.fromEntries(readiness.steps.map((st) => [st.key, st])) as Record<ReadinessStep["key"], ReadinessStep>;
   const trStep = stepByKey.TR_OFFICIAL; const cfgStep = stepByKey.ONE_TIME_CONFIG; const originStep = stepByKey.ORIGIN; const decStep = stepByKey.PROCESS_DECISIONS;
+  const label = (text: string) => withDefinitionLabel(text, state.definitionDocument?.kind);
   const openDecisions = () => {
     setUserChoice(true);
     if (typeof document !== "undefined") document.getElementById("edital-decisoes")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
@@ -226,14 +228,14 @@ export default function EditalPreparationView(p: PreparationViewProps) {
           {readiness.tr.status !== "OK" && (
             <div className="space-y-2">
               <p role={state.trPin.state === "INVALID" ? "alert" : "status"} className={`text-xs ${state.trPin.state === "INVALID" ? "text-destructive" : "text-amber-700 dark:text-amber-300"}`} data-code={readiness.tr.status}>
-                {TR_OFFICIAL_EXACT_MESSAGE}{" "}
-                {state.trPin.state === "INVALID"
+                {label(readiness.tr.message ?? TR_OFFICIAL_EXACT_MESSAGE)}{" "}
+                {readiness.tr.awaitingDecision ? null : label(state.trPin.state === "INVALID"
                   ? (state.trPin.code.startsWith("TR_STRUCTURED_")
                     ? "O Termo de Referência oficial selecionado não corresponde aos parâmetros estruturados atuais. Revise/emita a versão correspondente do TR antes de prosseguir."
                     : "O TR selecionado não é mais válido (existe versão mais recente ou ele divergiu). Selecione novamente o TR exato (oficial ou minuta atual).")
-                  : "As informações já registradas no TR são reaproveitadas a partir da versão selecionada."}
+                  : "As informações já registradas no TR são reaproveitadas a partir da versão selecionada.")}
               </p>
-              <a href={`#${TR_SELECTION_ANCHOR}`} className={BTN}>Selecionar TR</a>
+              {!readiness.tr.awaitingDecision && <a href={`#${TR_SELECTION_ANCHOR}`} className={BTN}>{label("Selecionar TR")}</a>}
             </div>
           )}
         </StepRow>

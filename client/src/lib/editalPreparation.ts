@@ -8,6 +8,7 @@
  * autoridades existentes, cada uma com idempotência própria e CAS encadeado. A validação final é sempre do servidor.
  */
 import { LICITACOES_PROFILE_PATH } from "@/utils/orgPermissions";
+import { withDefinitionLabel, type DefinitionDocumentView } from "./editalTemplateBridge";
 
 /** Espelho da DSL de condições do servidor (`Cond2`). Só para mostrar/ocultar AO VIVO; a autoridade final é o composer. */
 export type Cond =
@@ -104,6 +105,8 @@ export interface PreparationStateView {
   participation: { default?: string; byLot?: Record<string, string>; byItem?: Record<string, string> } | null;
   participationPending: boolean;
   trPin: TrPinState;
+  /** PORT-04 — documento do Anexo I calculado no servidor (ausente ⇒ o modelo cita sempre o TR). */
+  definitionDocument?: DefinitionDocumentView;
   sections: PrepSection[]; facts: Record<string, unknown>; canonicalFields: CanonicalReadOnlyField[];
   orgProfile: { revision: number; hash: string | null } | null;
   upstream?: UpstreamView;
@@ -585,6 +588,7 @@ export function draftGapsSummary(p: PreflightView | undefined): string | null {
 }
 
 /** O botão "Gerar edital com modelo institucional" só é operacional com BOUND + TR exato + preflight READY (o backend segue fail-closed). */
+/** `hasTrPin`: há documento selecionado ou, quando o modelo admite minuta sem ele (PORT-04), nenhum a selecionar. */
 export function generateReady(bound: boolean, hasTrPin: boolean, preflight: PreflightView | undefined): { ready: boolean; reason?: string } {
   if (!bound) return { ready: true };
   if (!hasTrPin) return { ready: false, reason: "Confirme o TR exato (versão oficial emitida ou minuta exata do TR)." };
@@ -668,6 +672,9 @@ export function variableOriginLabel(path: string): string {
  * auditoria). Nunca expõe termos internos ("requiredWhen", "fontes canônicas", nomes de variável) como orientação.
  */
 export function revalidationIssueMessage(i: { code: string; path: string; message: string }): string {
+  return withDefinitionLabel(issueMessage(i), i.path.endsWith(":PROJETO_BASICO") ? "PROJETO_BASICO" : "TR");
+}
+function issueMessage(i: { code: string; path: string; message: string }): string {
   switch (i.code) {
     case "SOURCE_CHANGED":
       return "Os dados do processo mudaram depois da composição desta minuta: use \"Gerar novamente\" para recompô-la com os dados atuais (o texto anterior fica no histórico) e revise antes da emissão.";

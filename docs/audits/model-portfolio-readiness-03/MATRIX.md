@@ -3,7 +3,7 @@
 > Arquivo GERADO por `pnpm tsx scripts/model-portfolio-readiness.ts --write`. Não edite à mão: o teste de deriva compara com o registro real.
 > Evidência: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`. Pronto para revisão ≠ aprovado juridicamente ≠ distribuído ≠ vinculado num órgão.
 
-**20 modelos, 32 versões no registro, 5 distribuídas.** DISTRIBUIDO: 5 · RETIDO: 4 · BASE_PRESERVADA: 9 · PRONTO_PARA_REVISAO: 7 · BLOQUEADO_JURIDICO: 1 · PRONTO_PARA_REVISAO_COM_LIMITE: 6.
+**20 modelos, 35 versões no registro, 5 distribuídas.** DISTRIBUIDO: 5 · RETIDO: 4 · BASE_PRESERVADA: 12 · PRONTO_PARA_REVISAO: 10 · BLOQUEADO_JURIDICO: 1 · PRONTO_PARA_REVISAO_COM_LIMITE: 3.
 
 ## 1. Versões por família
 
@@ -18,9 +18,9 @@
 | PLANEJAMENTO | `PB_PROJETO_BASICO_ENGENHARIA` | 1.0.0-draft | — | BASE_PRESERVADA | não | SEM_ROTA | `e9754538` | 1 (`cf6adfc2`) | — | — |
 | EDITAL_PREGAO | `EDITAL_PREGAO_ELETRONICO_COMPRASGOV` | 1.0.0-draft | pregao / eletronica / compras-gov | BASE_PRESERVADA | não | SEM_ROTA | `4d02bd25` | 12 (`fbfd7cd4`) | — | — |
 | EDITAL_PREGAO | `EDITAL_PREGAO_PRESENCIAL` | 1.0.0-draft | pregao / presencial | BASE_PRESERVADA | não | SEM_ROTA | `5250d692` | 12 (`d5cd0899`) | — | — |
-| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_BLL` | 1.0.1-draft | concorrencia / eletronica / bll | BASE_PRESERVADA | não | SEM_ROTA | `9788e81b` | 18 (`d0bf3cc2`) | — | — |
-| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV` | 1.0.1-draft | concorrencia / eletronica / compras-gov | BASE_PRESERVADA | não | SEM_ROTA | `6ce2613c` | 18 (`dc8eaffb`) | — | — |
-| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_PRESENCIAL` | 1.0.1-draft | concorrencia / presencial | BASE_PRESERVADA | não | SEM_ROTA | `579fbfbb` | 20 (`8000217a`) | — | — |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_BLL` | 1.0.1-draft | concorrencia / eletronica / bll | BASE_PRESERVADA | não | SEM_ROTA | `9788e81b` | 18 (`d0bf3cc2`) | PORT-04 | GAP-DOCREF-CONDICIONAL |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV` | 1.0.1-draft | concorrencia / eletronica / compras-gov | BASE_PRESERVADA | não | SEM_ROTA | `6ce2613c` | 18 (`dc8eaffb`) | PORT-04 | GAP-DOCREF-CONDICIONAL |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_PRESENCIAL` | 1.0.1-draft | concorrencia / presencial | BASE_PRESERVADA | não | SEM_ROTA | `579fbfbb` | 20 (`8000217a`) | PORT-04 | GAP-DOCREF-CONDICIONAL |
 | CONTRATACAO_DIRETA | `CD_INSTRUCAO_CONTRATACAO_DIRETA` | 1.0.0-draft | — | BASE_PRESERVADA | não | SEM_ROTA | `8ba77b46` | 0 (`8f0523f1`) | — | — |
 | CONTRATO | `CT_CONTRATO_AQUISICAO_BENS` | 1.0.0-draft | bens | PRONTO_PARA_REVISAO | não | ALLOWLIST_RASCUNHO | `c952ed38` | 0 (`225ebd47`) | JUR-REV, DOC-D08-D10, DOC-D09-PRAZO, OWN-02, OWN-DIST | — |
 | CONTRATO | `CT_CONTRATO_OBRAS_ENGENHARIA` | 1.0.0-draft | obras-engenharia | PRONTO_PARA_REVISAO | não | ALLOWLIST_RASCUNHO | `08b6e2e5` | 0 (`4d259df4`) | JUR-REV, DOC-D08-D10, DOC-D09-PRAZO, OWN-02, OWN-DIST | — |
@@ -33,14 +33,17 @@
 | EDITAL_PREGAO | `EDITAL_PREGAO_ELETRONICO_BLL` | 1.0.2-draft.dr01 | pregao / eletronica / bll | RETIDO (fora de promoção; aguarda OWN-01 (implica o delta da 1.0.2)) | não | SEM_ROTA | `aa9d22e3` | 13 (`b0f78c68`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-02, OWN-01, OWN-DIST | GAP-NATUREZA-PREGAO |
 | EDITAL_PREGAO | `EDITAL_PREGAO_ELETRONICO_COMPRASGOV` | 1.0.0-draft.dr01 | pregao / eletronica / compras-gov | PRONTO_PARA_REVISAO_COM_LIMITE | não | ALLOWLIST_RASCUNHO | `35b4b4e9` | 12 (`49323c35`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-02, OWN-02, OWN-DIST | GAP-NATUREZA-PREGAO |
 | EDITAL_PREGAO | `EDITAL_PREGAO_PRESENCIAL` | 1.0.0-draft.dr01 | pregao / presencial | PRONTO_PARA_REVISAO_COM_LIMITE | não | ALLOWLIST_RASCUNHO | `16f374a0` | 12 (`93929db2`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-01, PORT-02, PORT-03, OWN-02, OWN-DIST | GAP-NATUREZA-PREGAO |
-| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_BLL` | 1.0.1-draft.dr01 | concorrencia / eletronica / bll | PRONTO_PARA_REVISAO_COM_LIMITE | não | ALLOWLIST_RASCUNHO | `912e7e55` | 18 (`2e98f92b`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-04, OWN-02, OWN-DIST | GAP-DOCREF-CONDICIONAL |
-| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV` | 1.0.1-draft.dr01 | concorrencia / eletronica / compras-gov | PRONTO_PARA_REVISAO_COM_LIMITE | não | ALLOWLIST_RASCUNHO | `fde45d72` | 18 (`026d6e67`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-04, OWN-02, OWN-DIST | GAP-DOCREF-CONDICIONAL |
-| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_PRESENCIAL` | 1.0.1-draft.dr01 | concorrencia / presencial | PRONTO_PARA_REVISAO_COM_LIMITE | não | ALLOWLIST_RASCUNHO | `35024301` | 20 (`caa9329c`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-01, PORT-04, OWN-02, OWN-DIST | GAP-DOCREF-CONDICIONAL |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_BLL` | 1.0.1-draft.dr01 | concorrencia / eletronica / bll | BASE_PRESERVADA | não | ALLOWLIST_RASCUNHO | `912e7e55` | 18 (`2e98f92b`) | PORT-04 | GAP-DOCREF-CONDICIONAL |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV` | 1.0.1-draft.dr01 | concorrencia / eletronica / compras-gov | BASE_PRESERVADA | não | ALLOWLIST_RASCUNHO | `fde45d72` | 18 (`026d6e67`) | PORT-04 | GAP-DOCREF-CONDICIONAL |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_PRESENCIAL` | 1.0.1-draft.dr01 | concorrencia / presencial | BASE_PRESERVADA | não | ALLOWLIST_RASCUNHO | `35024301` | 20 (`caa9329c`) | PORT-04 | GAP-DOCREF-CONDICIONAL |
 | PLANEJAMENTO | `PP_PESQUISA_PRECOS` | 1.0.0-draft.dr01 | — | DISTRIBUIDO | sim | CATALOGO_DA_PLATAFORMA | `c9a759c9` | 0 (`407cc22b`) | JUR-REV, JUR-05, ACERVO | — |
 | PLANEJAMENTO | `TR_TERMO_REFERENCIA_BENS_SERVICOS` | 1.0.0-draft.dr01 | — | DISTRIBUIDO | sim | CATALOGO_DA_PLATAFORMA | `e78c12a3` | 1 (`64c4af99`) | JUR-REV, JUR-05, PORT-06, ACERVO | — |
 | PLANEJAMENTO | `PB_PROJETO_BASICO_ENGENHARIA` | 1.0.0-draft.dr01 | — | PRONTO_PARA_REVISAO | não | ALLOWLIST_RASCUNHO | `d13577dd` | 1 (`481dc655`) | JUR-REV, JUR-05, ENG-01, ACERVO, OWN-02, OWN-DIST | — |
 | CONTRATACAO_DIRETA | `CD_INSTRUCAO_CONTRATACAO_DIRETA` | 1.0.0-draft.dr01 | — | RETIDO (fora de promoção; aguarda JUR-05/D12 e D12-TESE) | não | ALLOWLIST_RASCUNHO | `1856aad2` | 0 (`f4aa7251`) | JUR-REV, JUR-05, D12-TESE, PORT-05, OWN-DIST | GAP-PB-NA-DIRETA |
 | CONTRATACAO_DIRETA | `CD_INSTRUCAO_CONTRATACAO_DIRETA` | 1.0.0-draft.dr01.cdp1 | — | RETIDO (fora de promoção; registro restrito ao destino exato do pino, preservado em rascunho) | não | ALLOWLIST_RASCUNHO_DESTINO_EXATO | `9a140bfb` | 0 (`ac64078a`) | JUR-REV, JUR-05, D12-TESE, PORT-05, OWN-DIST | GAP-PB-NA-DIRETA |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_BLL` | 1.0.1-draft.dr01.port04 | concorrencia / eletronica / bll | PRONTO_PARA_REVISAO | não | SEM_ROTA | `72ea40cf` | 18 (`6abb2b97`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-04-REV, OWN-02, OWN-DIST | — |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV` | 1.0.1-draft.dr01.port04 | concorrencia / eletronica / compras-gov | PRONTO_PARA_REVISAO | não | SEM_ROTA | `9b6bc76e` | 18 (`b7cdcd4f`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-04-REV, OWN-02, OWN-DIST | — |
+| EDITAL_CONCORRENCIA | `EDITAL_CONCORRENCIA_PRESENCIAL` | 1.0.1-draft.dr01.port04 | concorrencia / presencial | PRONTO_PARA_REVISAO | não | SEM_ROTA | `b3f59c22` | 20 (`49906e14`) | JUR-REV, JUR-05, JUR-01, D07-a, JUR-06, PORT-01, PORT-04-REV, OWN-02, OWN-DIST | — |
 
 ## 2. Decisões humanas pendentes (agrupadas)
 
@@ -68,13 +71,14 @@
 | PORT-01 | Curadoria do acervo e Jurídico | No presencial, o protocolo antecipado dos envelopes pode terminar no mesmo dia da sessão? | (1) exigir dia anterior (regra atual da Concorrência Presencial) também no Pregão Presencial; (2) admitir o mesmo dia, como sugere o catálogo da própria Concorrência ("Anterior ou igual à abertura"), e ajustar a regra dela; (3) comparar data e hora (depende do motor de regras) | 2 |
 | PORT-02 | Curadoria do acervo e Jurídico e Owner da plataforma | Como impedir que um edital de Pregão sirva a obra, serviço especial de engenharia ou serviço técnico especializado de natureza predominantemente intelectual (art. 29, parágrafo único)? | (1) nova revisão candidata dos três editais com a natureza do objeto no catálogo e regra governada; (2) checagem comum no motor pela natureza governada do processo; (3) manter como orientação e decisão humana da modalidade | 5 |
 | PORT-03 | Jurídico e Curadoria do acervo | O Pregão Presencial deve perguntar e vedar transferência voluntária da União, como faz a Concorrência Presencial? | (1) levar a mesma decisão e regra a uma nova revisão candidata; (2) manter a diferença, com justificativa registrada | 1 |
-| PORT-04 | Curadoria do acervo e Jurídico e Engenharia | Como a Concorrência de obra deve citar o Projeto Básico no Anexo I (o item 1.1.1 o prevê, mas a referência exata do anexo só aceita Termo de Referência)? | (1) nova revisão candidata com Anexo I condicional, após o motor aceitar referência condicional; (2) modelo próprio de concorrência para obras; (3) restringir por regra os modelos atuais a bens e serviços especiais | 3 |
+| PORT-04 | Curadoria do acervo e Jurídico e Engenharia | Como a Concorrência de obra deve citar o Projeto Básico no Anexo I (o item 1.1.1 o prevê, mas a referência exata do anexo só aceita Termo de Referência)? | (1) nova revisão candidata com Anexo I condicional, após o motor aceitar referência condicional; (2) modelo próprio de concorrência para obras; (3) restringir por regra os modelos atuais a bens e serviços especiais | 6 |
+| PORT-04-REV | Jurídico e Engenharia | Aceitar a redação PORT-04 das Concorrências: Anexo I como Termo de Referência ou Projeto Básico conforme a decisão do processo, e item 1.1.1 estendendo aos anexos a equivalência das menções genéricas ao Termo de Referência? | (1) aceitar a redação proposta; (2) ajustar e trocar também as menções genéricas, uma a uma; (3) recusar e adotar outra alternativa de PORT-04 | 3 |
 | PORT-05 | Curadoria do acervo e Jurídico e Engenharia | A instrução da contratação direta deve citar o Projeto Básico quando o objeto for obra ou serviço de engenharia? | (1) variante de catálogo com a citação do Projeto Básico; (2) manter o Termo de Referência só para obra ou serviço comum de engenharia na hipótese do art. 18, § 3º, demonstrada no estudo técnico | 2 |
 | PORT-06 | Curadoria do acervo e Engenharia e Jurídico | O Termo de Referência de bens e serviços pode servir a serviço especial de engenharia? Hoje só recusa obra, enquanto as Concorrências exigem Projeto Básico para os dois. | (1) estender a recusa a serviço especial de engenharia (altera regra de modelo distribuído); (2) manter, com justificativa registrada | 1 |
 
 ## 3. Lacunas técnicas
 
-- **GAP-DOCREF-CONDICIONAL**: Para obra, o item 1.1.1 diz que o Anexo I é o projeto básico, mas o anexo tem título e referência exata só de Termo de Referência: o Projeto Básico oficial não pode ser citado. O Anexo I condicional depende de o motor comum deixar de exigir pino de `docRef` em ramo não selecionado e de nova revisão candidata.
+- **GAP-DOCREF-CONDICIONAL**: Para obra, o item 1.1.1 diz que o Anexo I é o projeto básico, mas o anexo tem título e referência exata só de Termo de Referência: o Projeto Básico oficial não pode ser citado. Resolvida nas revisões candidatas `.port04`, com a referência condicional do motor comum; permanece em todas as versões anteriores, que não foram alteradas.
 - **GAP-NATUREZA-PREGAO**: O catálogo do edital não declara `processo.naturezaObjeto`; nenhuma regra governada pode recusar obra.
 - **GAP-PB-NA-DIRETA**: O catálogo da instrução da contratação direta cita só o Termo de Referência.
 - **GAP-SERIE-INDICE**: Não há série oficial do índice nem cálculo da variação: o percentual do reajuste por apostila não pode ser digitado como se fosse calculado. A ficha F.17 mantém a produção bloqueada.
