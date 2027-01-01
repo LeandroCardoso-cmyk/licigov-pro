@@ -26,25 +26,27 @@ const CARDS: Array<{ key: string; label: string; alert?: boolean }> = [
   { key: "pendingRequests", label: "Solicitações pendentes" },
 ];
 
-export default function OperationalIndicators({ compact: _compact = false }: OperationalIndicatorsProps) {
-  const { data, isLoading } = trpc.departmentOperation.indicators.useQuery({});
-  const ind = (data?.indicators ?? {}) as Record<string, number>;
+export default function OperationalIndicators({ compact = false }: OperationalIndicatorsProps) {
+  const { data, isError } = trpc.departmentOperation.indicators.useQuery({});
+  const ind = (data?.indicators ?? null) as Record<string, number> | null;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className={compact ? "grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" : "grid grid-cols-2 gap-3 sm:grid-cols-4"}>
       {CARDS.map((c) => {
-        const value = ind[c.key] ?? 0;
-        const flagged = Boolean(c.alert) && value > 0;
+        // Sem resposta do servidor não há número: zero afirmaria algo que não foi lido.
+        const value = ind?.[c.key] ?? null;
+        const flagged = Boolean(c.alert) && (value ?? 0) > 0;
         return (
           <div
             key={c.key}
-            className={`relative overflow-hidden rounded-lg border border-border bg-card p-4 ${flagged ? "border-l-2 border-l-red-500 dark:border-l-red-400" : ""}`}
+            className={`relative overflow-hidden rounded-lg border border-border bg-card ${compact ? "flex items-center gap-2 px-3 py-1.5" : "p-4"} ${flagged ? "border-l-2 border-l-red-500 dark:border-l-red-400" : ""}`}
           >
-            <p className="text-3xl font-bold tabular-nums leading-none text-foreground">{isLoading ? "—" : value}</p>
-            <p className="mt-1.5 text-xs text-muted-foreground">{c.label}</p>
+            <p className={`${compact ? "text-xl" : "text-3xl"} font-bold tabular-nums leading-none text-foreground`}>{value ?? "—"}</p>
+            <p className={`${compact ? "leading-tight" : "mt-1.5"} text-xs text-muted-foreground`}>{c.label}</p>
           </div>
         );
       })}
+      {isError && <p role="alert" className="col-span-full text-xs text-destructive">Não foi possível atualizar os indicadores.</p>}
     </div>
   );
 }

@@ -69,6 +69,7 @@ import TirarDuvidas from "./pages/TirarDuvidas";
 import AuthorizeConnection from "./components/integrations/AuthorizeConnection";
 import ConnectionsPage from "./components/integrations/ConnectionsPage";
 import CentroOperacoes from "./pages/CentroOperacoes";
+import ModoTV from "./pages/ModoTV";
 import ExecutiveDashboard from "./pages/ExecutiveDashboard";
 import Register from "./pages/Register";
 import { useAuth } from "./_core/hooks/useAuth";
@@ -166,6 +167,8 @@ const LegalOpinionDetailsRoute = () => <AuthenticatedRoute component={LegalOpini
 // Ambos consomem SOMENTE endpoints já existentes (departmentOperation.*) — sem backend novo.
 const DashboardShellRoute = withAuthenticatedShell(ExecutiveDashboard);
 const OperationsHomeShellRoute = withAuthenticatedShell(CentroOperacoes);
+// Modo TV: autenticado, mas FORA do shell (tela cheia, sem menu nem ações). Só lê `departmentOperation.tvPanel`.
+const ModoTVRoute = () => <AuthenticatedRoute component={ModoTV} />;
 // PR B — /processos serve o fluxo canônico (Processo → DFD → ETP → TR → Edital).
 const ProcessosShellRoute = withAuthenticatedShell(ProcessoLicitatorio);
 const CentralJulgamentoShellRoute = withAuthenticatedShell(CentralJulgamento);
@@ -213,6 +216,7 @@ function Router() {
               /dashboard = visão executiva (leitura); /centro-operacoes = workspace de ação. */}
       <Route path={"/dashboard"} component={DashboardShellRoute} />
       <Route path={"/centro-operacoes"} component={OperationsHomeShellRoute} />
+      <Route path={"/centro-operacoes/tv"} component={ModoTVRoute} />
       {/* PR B — Seletor de módulos legado desativado: redireciona à home canônica. */}
       <Route path={"/modulos"} component={() => <Redirect to="/dashboard" replace />} />
       {/* RC-6 — Business Domains no shell (rotas críticas de homologação) */}

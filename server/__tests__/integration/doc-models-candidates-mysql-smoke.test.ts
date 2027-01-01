@@ -356,14 +356,23 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const trText = await contentOf("tr");
     expect(trText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(trText).toContain(`Estudo Técnico Preliminar ${cite(etpPin)}`);
-    await (await compose("projeto-basico", "projeto_basico", { ETP: etpPin })).gen();
+    // Edital candidato (Pregão Eletrônico — Compras.gov.br): docRef do TR EMITIDO, aplicabilidade pelo escopo declarado.
+    const trPin = await emit("tr");
+    // MODEL-PORTFOLIO-READINESS-03 — Projeto Básico é de ENGENHARIA: com a natureza "bem comum" do processo a composição é recusada pela regra
+    // governada ANTES de compor (nada gravado); só com a natureza de obra REGISTRADA (decisão sintética) o modelo compõe.
+    const pb = await compose("projeto-basico", "projeto_basico", { ETP: etpPin });
+    const pbRows = () => n("SELECT COUNT(*) n FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'projeto_basico'", [ORG_A, w.processId]);
+    expect((await err(pb.gen()))?.message).toMatch(/MODEL_RULE_VIOLATED/);
+    expect(await pbRows()).toBe(0);
+    revs = { ...revs, processRevision: await recordNature(mgr, w.processId, "obra", revs.processRevision) };
+    await pb.gen();
     const pbText = await contentOf("projeto_basico");
     expect(pbText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(pbText).toContain(cite(etpPin));
     await exportArtifact("A-licitacao/03b-projeto-basico", w.processId, "projeto_basico", await draftIdOf(w.processId, "projeto_basico"));
+    // A cadeia segue com o objeto original do processo sintético (bem comum), registrado de novo pela mesma rota governada.
+    revs = { ...revs, processRevision: await recordNature(mgr, w.processId, "bem comum", revs.processRevision) };
 
-    // Edital candidato (Pregão Eletrônico — Compras.gov.br): docRef do TR EMITIDO, aplicabilidade pelo escopo declarado.
-    const trPin = await emit("tr");
     // Cenário coerente com as REGRAS governadas do Edital (datas em ordem, faixas legais) — o mesmo do piloto BLL.
     const ed = await compose("edital-pregao-eletronico-comprasgov", "edital", { TR: trPin, ETP: etpPin, PESQUISA: pesquisaPin },
       { ...E2E_SCENARIO, ...XREF_SAFE });

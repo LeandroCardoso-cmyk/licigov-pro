@@ -13,7 +13,7 @@ import {
   ScrollText,
   Gauge,
 } from "lucide-react";
-import ProcessoLicitatorioHome from "@/components/procurement/ProcessoLicitatorioHome";
+import ProcessoLicitatorioHome, { INITIAL_PROCESS_FILTERS, type ProcessFilters } from "@/components/procurement/ProcessoLicitatorioHome";
 import NovoProcessoWizard from "@/components/procurement/NovoProcessoWizard";
 import ProcessOverview from "@/components/procurement/ProcessOverview";
 import DFDWorkspace from "@/components/procurement/DFDWorkspace";
@@ -79,6 +79,8 @@ export default function ProcessoLicitatorio() {
   const utils = trpc.useUtils();
   const perms = useProcessPermissions();
   const [view, setView] = useState<View>("list");
+  // Filtros e página da listagem sobrevivem a abrir um processo e voltar.
+  const [listFilters, setListFilters] = useState<ProcessFilters>(INITIAL_PROCESS_FILTERS);
   const [activeProcessId, setActiveProcessId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<StageTab>("overview");
   const [openItemId, setOpenItemId] = useState<string | null>(null);
@@ -150,9 +152,12 @@ export default function ProcessoLicitatorio() {
    */
   function invalidateProcessSurfaces() {
     utils.procurementProcess.listProcesses.invalidate();
+    utils.procurementProcess.searchProcesses.invalidate();
     utils.departmentOperation.dashboard.invalidate();
     utils.departmentOperation.indicators.invalidate();
     utils.departmentOperation.monitoringPanel.invalidate();
+    utils.departmentOperation.monitoringPage.invalidate();
+    utils.departmentOperation.agenda.invalidate();
   }
 
   function openProcess(processId: string, tab: StageTab = "overview") {
@@ -213,6 +218,8 @@ export default function ProcessoLicitatorio() {
           </p>
         )}
         <ProcessoLicitatorioHome
+          filters={listFilters}
+          onFiltersChange={setListFilters}
           onCreateProcess={() => setView("new")}
           onOpenProcess={(id: string) => { setNotFoundNotice(false); openProcess(id); }}
         />

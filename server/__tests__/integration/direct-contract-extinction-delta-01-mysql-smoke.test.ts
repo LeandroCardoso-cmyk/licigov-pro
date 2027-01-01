@@ -37,6 +37,7 @@ import {
 import { sampleValue } from "../helpers/institutionalTemplatesBllHarness";
 import { createFromProcurement } from "../../services/contractService";
 import { isExtinctionPath } from "../../domain/institutionalTemplates/governedSources";
+import { processNumberParts } from "../../domain/institutionalTemplates/processYear";
 
 const aiCalls = vi.hoisted(() => ({ llm: 0 }));
 vi.mock("../../_core/llm", async (orig) => {
@@ -46,6 +47,11 @@ vi.mock("../../_core/llm", async (orig) => {
 
 const DB = process.env.DATABASE_URL;
 const RUN = Date.now().toString(36);
+/**
+ * Número do processo com a sequência SEMPRE numérica: o sufixo do relógio em base 36 pode sair só com letras, e aí o número não tem exercício
+ * reconhecido (`processNumberParts`), o que reprovava a composição conforme o instante da execução.
+ */
+const processNumberAt = (ms: number) => `DDE-${ms}/2026`;
 const ORG = 998201;
 const ORG_X = 998202;
 const ORGS = [ORG, ORG_X];
@@ -113,6 +119,16 @@ describe.skipIf(!DB)("DIRECT-CONTRACT-EXTINCTION-DELTA-01 — termo de extinçã
     expect(aiCalls.llm).toBe(0);
   });
 
+  it("número do processo da fixture tem exercício em qualquer instante, inclusive nos que reprovavam antes", () => {
+    const onlyLetters = parseInt("mkabcdef", 36);                                                                     // relógio cujo sufixo em base 36 não tem algarismo
+    expect(processNumberParts(`DDE${onlyLetters.toString(36)}/2026`).year).toBeNull();                                // a causa: número montado como antes
+    for (const ms of [onlyLetters, onlyLetters + 1, Date.parse("2026-12-31T23:59:59.999-03:00"), Date.parse("2027-01-01T00:00:00Z"), Date.now()]) {
+      const number = processNumberAt(ms);
+      expect(number.length).toBeLessThanOrEqual(60);                                                                     // process_number varchar(60)
+      expect(processNumberParts(number)).toEqual({ year: 2026, sequence: `DDE-${ms}` });
+    }
+  });
+
   it("Direta ratificada → contrato → composição do termo de extinção → pin/adoção; negativos; instrução da Direta intacta", async () => {
     const mgr = await caller(U[`${ORG}:manager`], ORG);
     const opr = await caller(U[`${ORG}:operator`], ORG);
@@ -123,7 +139,7 @@ describe.skipIf(!DB)("DIRECT-CONTRACT-EXTINCTION-DELTA-01 — termo de extinçã
     await mgr.institutionalTemplates.governed.recordOrganizationFields({ source: "IDENTITY", catalogVersion: ext.catalog.version, fields: governedFieldsFor("IDENTITY", {}, ext.catalog as any), expectedRevision: 0, confirm: true, idempotencyKey: key("org-id"), decision: decision() } as any);
 
     // Contratação Direta: fatos da INSTRUÇÃO (natureza do objeto, objeto resumido) registrados ANTES da ratificação, como no fluxo real.
-    const dws = (await opr.directProcurement.createProcess({ processNumber: `DDE1${RUN}/2026`.slice(0, 20), object: "Contratação direta sintética (MECHANISM_ONLY)", procurementType: "inexigibilidade", startOption: "sem_dfd", legalBasis: "Art. 74, III, f" } as never)).workspace.id as string;
+    const dws = (await opr.directProcurement.createProcess({ processNumber: processNumberAt(Date.now()), object: "Contratação direta sintética (MECHANISM_ONLY)", procurementType: "inexigibilidade", startOption: "sem_dfd", legalBasis: "Art. 74, III, f" } as never)).workspace.id as string;
     const pf = governedFieldsFor("PROCESS", { ...E2E_SCENARIO, "processo.naturezaObjeto": "serviço comum" }, ext.catalog as any);
     delete pf.numeroProcesso; delete pf.ano;
     const extinctionFields = Object.fromEntries(Object.entries(pf).filter(([path]) => isExtinctionPath(path)));

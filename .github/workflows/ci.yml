@@ -141,6 +141,10 @@ jobs:
       # Banco e contas dedicados e descartáveis. Migration que exigir privilégio novo quebra aqui, não no pre-deploy.
       - name: Smoke — contas MySQL com menor privilégio (runtime/migrator/backup/audit)
         run: pnpm exec vitest run server/__tests__/integration/sec-db-least-privilege-mysql-smoke.test.ts
+      # OPS-RELIABILITY-RELEASE-01 — o servidor real num processo à parte, em banco dedicado e descartável: só fica pronto com schema em dia,
+      # encerra com erro sem banco ou schema, tolera partida lenta dentro da janela, e a última migration reaplica sem efeito sob o lock.
+      - name: Smoke — partida do servidor e readiness fail-closed
+        run: pnpm exec vitest run server/__tests__/integration/ops-boot-readiness-mysql-smoke.test.ts
       # P0 piloto (hardening) — governança FAIL-CLOSED da identidade institucional: migration 0302
       # aborta em ambiguidade (órfão/multi-org/conflito/nome/cnpj) ANTES de mutar, sem discard silencioso;
       # tenant-scope, unicidade por org e remoção da duplicidade nome/cnpj.
@@ -165,6 +169,9 @@ jobs:
       # EXP-V21 (D) — despesas, câmbio e consumo de IA atribuído; ausência nunca vira zero.
       - name: Smoke — Economia gerencial do Control Center
         run: pnpm exec vitest run server/__tests__/integration/exp-v21-d-economics-mysql-smoke.test.ts
+      # CONTROL-CENTER-METERING-CLOSURE-02 — vínculo recuperado sem duplicar custo, execução sem medição nunca vira zero, replay e reserva fora do custo.
+      - name: Smoke — Cobertura e atribuição da medição de IA
+        run: pnpm exec vitest run server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts
       # EXP-V21 (A) — Central de Julgamento: 0332, isolamento por órgão e licitante, leitura retomável, retificação, conferência humana e minutas.
       - name: Smoke — Central de Julgamento
         run: pnpm exec vitest run server/__tests__/integration/exp-v21-a-judgment-mysql-smoke.test.ts
@@ -327,6 +334,11 @@ jobs:
       # gate, transação, replay, conflito sem sobrescrita, NOT_FOUND sem inserção). Dados sintéticos.
       - name: Smoke — ciclo de vida e backfill de agenda (Centro de Operações)
         run: pnpm exec vitest run server/__tests__/integration/operation-record-lifecycle-mysql-smoke.test.ts
+
+      # Centro de Operações, listagem de processos e Modo TV — tenant A×B em linhas, contagens e filtros, paginação com 300+ processos,
+      # payload mínimo da TV e recusa de vínculo revogado, sessão ausente e projeção do admin da plataforma. Dados sintéticos.
+      - name: Smoke — agenda, listagem de processos e Modo TV
+        run: pnpm exec vitest run server/__tests__/integration/ops-ux-tv-01-mysql-smoke.test.ts
 
       # PR C — idempotência canônica concorrência-safe (replay/conflito/em-andamento/falha/concorrência).
       - name: Smoke — idempotência canônica (PR C)

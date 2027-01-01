@@ -4,8 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ErrorBlock, LoadingBlock, formatCalendarDate } from "@/components/control-center/ControlCenterPage";
 import { formatCents } from "@/components/control-center/commercialUi";
-import { costLabel, formatMonth, Kpi } from "@/components/control-center/OwnerInsights";
-import { FxNote, INT, known, PartialMark, percentOf, Registered, Unavailable } from "./parts";
+import { formatMonth, Kpi } from "@/components/control-center/OwnerInsights";
+import { FxNote, INT, isFloor, known, PartialMark, percentOf, Registered, Unavailable, usageCost } from "./parts";
 
 export function ClientEconomicsCard({ clientId }: { clientId: number }) {
   const q = trpc.controlCenter.economics.client.useQuery({ clientId }, { retry: false });
@@ -42,8 +42,8 @@ export function ClientEconomicsCard({ clientId }: { clientId: number }) {
                     <TableRow key={m.month}>
                       <TableCell>{formatMonth(m.month)}</TableCell>
                       <TableCell className="text-right tabular-nums">{m.usage ? INT.format(m.usage.calls) : "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{m.usage ? costLabel(m.usage) : "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{known(m.aiCents)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{m.usage ? usageCost(m.usage, m.uncovered) : "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{known(m.aiCents)}<PartialMark show={m.aiCents !== null && m.gaps.some(isFloor)} /></TableCell>
                       <TableCell className="text-right tabular-nums"><Registered available={d.expensesAvailable} count={m.directCount} cents={m.directCents} withoutFx={m.directWithoutFx} /></TableCell>
                       <TableCell className="text-right tabular-nums">{known(m.balanceCents)}<PartialMark show={m.balanceCents !== null && !m.complete} /></TableCell>
                     </TableRow>

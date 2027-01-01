@@ -265,6 +265,8 @@ export interface EconomicSnapshot {
   /** Custo do mês corrente e dos 3 anteriores, por órgão (só meses com consumo entram na média). */
   readonly aiByOrganization: ReadonlyArray<{ organizationId: number; organizationName: string; clientId: number | null; currentMicroUsd: number; previousMicroUsd: readonly number[] }>;
   readonly configuredModel: { provider: string; model: string; priced: boolean; nextPriceFrom: string | null };
+  /** Data em que a tarifa do modelo em uso mudou dentro da janela comparada em `aiByOrganization`. */
+  readonly tariffChangedOn?: string | null;
   readonly unpricedModels: ReadonlyArray<{ provider: string; model: string; calls: number }>;
   readonly metering: { executions: number; missing: number; withoutTokens: number };
   /** Receita recorrente no fim do mês anterior e hoje; `null` = não comparável (contrato passou a não informar valor mensal). */
@@ -293,7 +295,7 @@ export function computeEconomicAlerts(s: EconomicSnapshot, today: string): Contr
     const total = history.reduce((a, b) => a + b, 0);
     if (o.currentMicroUsd * history.length <= total * c.atypicalMultiple) continue;
     add("ai_cost_atypical", String(o.organizationId), s.month, "warning", o.organizationName,
-      `Custo estimado de IA no mês: ${usd(o.currentMicroUsd)}, mais de ${c.atypicalMultiple} vezes a média de ${usd(Math.round(total / history.length))} dos meses anteriores com consumo.`,
+      `Custo estimado de IA no mês: ${usd(o.currentMicroUsd)}, mais de ${c.atypicalMultiple} vezes a média de ${usd(Math.round(total / history.length))} dos meses anteriores com consumo.${s.tariffChangedOn ? ` A tarifa do modelo em uso mudou em ${brDate(s.tariffChangedOn)}: parte da alta pode ser de preço, não de uso.` : ""}`,
       o.clientId ? `/admin/clientes/${o.clientId}` : finance);
   }
 

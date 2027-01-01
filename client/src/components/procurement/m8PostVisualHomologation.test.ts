@@ -173,7 +173,7 @@ describe("status em linguagem natural", () => {
     const overview = read("client/src/components/procurement/ProcessOverview.tsx");
     expect(overview).not.toMatch(/\{process\.status\}/);
     expect(overview).not.toMatch(/Rascunho: \{/);
-    expect(read("client/src/components/procurement/ProcessoLicitatorioHome.tsx")).toContain("processStatusLabel(p.status)");
+    expect(read("client/src/components/procurement/ProcessoLicitatorioHome.tsx")).toContain("processStatusLabel(status)");
   });
 });
 
