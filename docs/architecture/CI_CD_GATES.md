@@ -72,6 +72,8 @@ configuração operacional (fora do que o código controla):
    Railway faz deploy no push independentemente do CI — o `needs` do workflow **não** o impede.
 3. **Healthcheck do Railway:** `deploy.healthcheckPath` = `/readyz` já está declarado em
    [`railway.json`](../../railway.json); confirmar no painel que o healthcheck aponta para `/readyz`.
+   A Railway deixa de ler esse arquivo em 01/01/2027: os valores precisam estar no painel
+   ([runbook](../ops/RELEASE_HEALTH_WINDOW_RUNBOOK.md)).
 
 > **Não afirmar** que o deploy está bloqueado apenas porque o job `deploy` tem `needs`: o bloqueio
 > efetivo depende de (1) e (2) acima, que são ação operacional no GitHub e no Railway.
