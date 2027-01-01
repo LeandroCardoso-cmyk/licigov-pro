@@ -20695,8 +20695,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/port-04-definition-document-mysql-smoke.test.ts": {
-    "mtime": 1798829621.8985684,
-    "ast_hash": "58f10d0e8ac83bf8b002290855380967",
+    "mtime": 1798830237.9226198,
+    "ast_hash": "4c1c77f5b7d4d2bfccc7a3970214050b",
     "semantic_hash": ""
   },
   "server/__tests__/unit/port-04-concorrencia-candidates.test.ts": {
