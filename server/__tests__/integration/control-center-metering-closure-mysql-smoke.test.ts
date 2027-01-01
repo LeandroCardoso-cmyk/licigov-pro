@@ -10,6 +10,7 @@ import { setActiveProvider } from "../../_core/ai/providerAdapter";
 import type { AIProvider } from "../../_core/ai/types";
 import { runMigrations } from "../../bootstrap";
 import { getAiBreakdown, getClientProfile, getClientsEconomics, getConsolidated, getEconomicSnapshot, getOrganizationAiUsage, getReconciliation, getScenarioDefaults } from "../../db/controlCenterEconomics";
+import { getAiUsageSummary } from "../../db/controlCenterInsights";
 import { executeCognitiveTask } from "../../services/aiExecutionEngine";
 import { openCognitiveBudget } from "../../services/cognitiveCostBudget";
 
@@ -156,6 +157,13 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — atribuição e co
     // Saldo com lacuna não sustenta alerta de queda no mês seguinte.
     const s = await getEconomicSnapshot({ provider: "gemini", model: "m", priced: true, nextPriceFrom: null }, new Date("2032-06-10T12:00:00Z"));
     expect(s.clientBalances.find((c) => c.clientId === clientA)).toMatchObject({ afterCents: null });
+  });
+
+  it("na virada do mês em UTC, ainda dia anterior em São Paulo, a chamada entra na série do painel", async () => {
+    await call(A, { month: "2032-09" });
+    await conn.execute("UPDATE ai_usage_ledger SET created_at = '2032-09-01 00:30:00.000' WHERE organization_id = ? AND created_at >= '2032-09-01'", [A]);
+    const { months } = await getAiUsageSummary(new Date("2032-09-01T01:00:00Z"));
+    expect(months[months.length - 1]).toMatchObject({ month: "2032-09", calls: 1 });
   });
 
   it("virada de tarifa aparece no mês em que vale, e só para modelo usado", async () => {

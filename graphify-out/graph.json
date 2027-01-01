@@ -83637,7 +83637,7 @@
       "label": "[A, B]",
       "file_type": "code",
       "source_file": "server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts",
-      "source_location": "L16",
+      "source_location": "L17",
       "_origin": "ast",
       "id": "server_tests_integration_control_center_metering_closure_mysql_smoke_test_a_b",
       "community": 41,
@@ -83648,7 +83648,7 @@
       "label": "ORGS",
       "file_type": "code",
       "source_file": "server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts",
-      "source_location": "L17",
+      "source_location": "L18",
       "_origin": "ast",
       "id": "server_tests_integration_control_center_metering_closure_mysql_smoke_test_orgs",
       "community": 41,
@@ -623031,7 +623031,7 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_control_center_metering_closure_mysql_smoke_test",
-      "target": "server_services_aiexecutionengine",
+      "target": "server_db_controlcenterinsights",
       "confidence_score": 1.0
     },
     {
@@ -623043,7 +623043,7 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_control_center_metering_closure_mysql_smoke_test",
-      "target": "server_services_aiexecutionengine_executecognitivetask",
+      "target": "server_db_controlcenterinsights_getaiusagesummary",
       "confidence_score": 1.0
     },
     {
@@ -623055,7 +623055,7 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_control_center_metering_closure_mysql_smoke_test",
-      "target": "server_services_cognitivecostbudget",
+      "target": "server_services_aiexecutionengine",
       "confidence_score": 1.0
     },
     {
@@ -623067,6 +623067,30 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_control_center_metering_closure_mysql_smoke_test",
+      "target": "server_services_aiexecutionengine_executecognitivetask",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts",
+      "source_location": "L15",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_control_center_metering_closure_mysql_smoke_test",
+      "target": "server_services_cognitivecostbudget",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts",
+      "source_location": "L15",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_control_center_metering_closure_mysql_smoke_test",
       "target": "server_services_cognitivecostbudget_opencognitivebudget",
       "confidence_score": 1.0
     },
@@ -623074,7 +623098,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts",
-      "source_location": "L16",
+      "source_location": "L17",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_control_center_metering_closure_mysql_smoke_test",
@@ -623085,7 +623109,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts",
-      "source_location": "L17",
+      "source_location": "L18",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_control_center_metering_closure_mysql_smoke_test",
@@ -854566,18 +854590,6 @@
       "_origin": "ast",
       "source": "server_db_controlcenterinsights_getaiusagesummary",
       "target": "server_domain_aicostmethodology_costmillimicrousd"
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "server/db/controlCenterInsights.ts",
-      "source_location": "L266",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "server_db_controlcenterinsights_getaiusagesummary",
-      "target": "server_domain_licenseresolution_calendardateinsaopaulo"
     },
     {
       "relation": "imports",
@@ -1348373,5 +1348385,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "21f487d5303eecaf27b8d32e6acb89b5ccd400d9"
+  "built_at_commit": "66641aabe576c8ed06d130b5a30a14f6897b91de"
 }

@@ -16805,8 +16805,8 @@
     "semantic_hash": ""
   },
   "server/db/controlCenterInsights.ts": {
-    "mtime": 1798761479.1662588,
-    "ast_hash": "abd89e00f4983b6a215f3fc8b4d93d92",
+    "mtime": 1798764277.4120243,
+    "ast_hash": "d6960a2540ec84bbe606208f8406b512",
     "semantic_hash": ""
   },
   "server/db/platformSecurity.ts": {
@@ -20330,8 +20330,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts": {
-    "mtime": 1798762761.910562,
-    "ast_hash": "3f8eaa6154294dc7ca38e6e2dbf35f01",
+    "mtime": 1798764277.4126563,
+    "ast_hash": "4c0f149b5d0257a16bb2a6d9923dca62",
     "semantic_hash": ""
   },
   "docs/architecture/CONTROL_CENTER_AI_METERING_COVERAGE.md": {
