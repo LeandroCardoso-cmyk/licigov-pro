@@ -135,7 +135,7 @@ export async function getDocumentCurrency(ports: TemplatePorts | null, p: Scope 
     if (!fromTemplate(p.kind, draft)) return await generatedCurrency(p, p.kind, draft, object, base);
     return ports ? await templateCurrency(ports, p, p.kind, draft, object, base) : { ...base, composedByTemplate: true, state: "NOT_VERIFIABLE", reason: "Os modelos institucionais não estão disponíveis neste ambiente." };
   } catch (err) {
-    // Falha de leitura nunca vira "atual": a tela e o arquivo dizem que a conferência não foi possível.
+    // Falha de leitura nunca vira "atual": a tela diz que a conferência não foi possível (o arquivo não traz aviso).
     log.warn("document_currency_unavailable", { organizationId: p.organizationId, processId: p.processId, kind: p.kind, correlationId: p.correlationId, error: err instanceof Error ? err.message : "erro" });
     return { ...base, composedByTemplate: fromTemplate(p.kind, draft), state: "NOT_VERIFIABLE", reason: "Não foi possível conferir agora se as fontes desta minuta mudaram." };
   }
