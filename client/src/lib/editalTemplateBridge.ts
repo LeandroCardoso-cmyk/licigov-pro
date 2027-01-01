@@ -123,6 +123,15 @@ export function composedTrDraftSelectionId(
   return draft.documentId === pin.documentId && draft.revision === pin.revision && draft.contentHash === pin.contentHash ? trDraftSelectionId(draft) : null;
 }
 
+/**
+ * LICIGOV-FAST-DOC-JOURNEY-01 — base de "Atualizar minuta com fontes atuais": a MESMA minuta do TR já usada, na versão vigente que o alerta informa (o clique
+ * é a escolha). Havendo TR oficial emitido, minuta de outro documento, versão não confirmada ou minuta devolvida, a pessoa escolhe na lista.
+ */
+export function trPinForUpdate(candidates: readonly TrCandidateView[], draft: TrDraftCandidateView | null, composed: PreliminaryTrPin | null): PreliminaryTrPin | null {
+  if (!composed || !draft || candidates.length > 0 || draft.documentId !== composed.documentId) return null;
+  return trDraftPinOf(draft);
+}
+
 /** Pin exato do TR enviado ao servidor: SÓ o candidato vigente, escolhido por pessoa; o hash vem do servidor. */
 export function trPinOf(candidate: TrCandidateView | undefined | null) {
   return candidate && candidate.current ? { documentId: candidate.documentId, version: candidate.version, contentHash: candidate.contentHash } : null;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
-import { useSubjectScope } from "./contractingSubjectScope";
+import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
@@ -14,6 +14,8 @@ import DFDFieldSources from "./DFDFieldSources";
 import DFDJustificationSuggestionPanel from "./DFDJustificationSuggestionPanel";
 import OfficialPromotionSection from "./OfficialPromotionSection";
 import Disclosure from "./Disclosure";
+import DocumentWorkbench from "./DocumentWorkbench";
+import { DRAFT_STATUS_LABEL, type WorkbenchStage } from "@/lib/documentWorkbench";
 import DfdSourceFiles from "./DfdSourceFiles";
 import DocumentMarkdownView from "../documents/DocumentMarkdownView";
 import { dfdReadingText, supportsAssistedSections } from "./dfdDraftView";
@@ -54,10 +56,13 @@ export type DFDWorkspaceProps = {
   startWithImport?: boolean;
   /** LICIGOV-FAST PR-1 — informa edição não salva ao processo (protege a troca de etapa). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Abre a etapa dona de um dado (pendências da minuta). */
+  onOpenStage?: (stage: WorkbenchStage) => void;
 };
 
-export default function DFDWorkspace({ processId = "", startWithImport = false, onDirtyChange }: DFDWorkspaceProps) {
+export default function DFDWorkspace({ processId = "", startWithImport = false, onDirtyChange, onOpenStage }: DFDWorkspaceProps) {
   const sx = useSubjectScope();
+  const isLicitacao = useContractingSubject().kind === "licitacao";
   const utils = trpc.useUtils();
   // PROMPT 11 / Frente E — Visualizador: somente leitura (o backend recusa toda escrita abaixo de operator).
   const { canAuthor, readOnly } = useProcessPermissions();
@@ -186,42 +191,12 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
 
   const state = doc ? (STATUS_LABELS[doc.status] ?? doc.status) : "Inexistente";
 
-  return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">
-            DFD — Documento de Formalização da Demanda
-          </h1>
-          <p className="text-sm text-muted-foreground">Lei nº 14.133/2021, art. 12, VII, e art. 18</p>
-        </div>
-        <span
-          className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-            doc ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-          }`}
-        >
-          {state}
-        </span>
-      </div>
-      {/* Importar DFD existente ou ofício (P0 piloto: PDF com texto/DOCX, motor comum de ingestão → revisão → aprovação → rascunho; com a flag desligada o
-          caminho legado permanece congelado). Vem primeiro porque o documento é a fonte da minuta assistida logo abaixo. */}
-      {!isLoading && !doc && canAuthor && ingestionEnabled && <DocumentImportPanel kind="dfd" processId={processId} defaultOpen={startWithImport} onPromoted={invalidate} />}
-      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); o editor determinístico abaixo continua. */}
-      {processId && <BoundTemplateDraftSection kind="dfd" processId={processId} reference="" onModelBound={setModelBound} onComposed={invalidate} />}
-      {processId && <div className="mt-3 empty:hidden"><DfdSourceFiles processId={processId} /></div>}
-      <div className="mt-4">
-
-      {isLoading ? (
-        <div className="animate-pulse space-y-3">
-          <div className="h-24 rounded-xl bg-muted" />
-          <div className="h-40 rounded-xl bg-muted" />
-        </div>
-      ) : !doc && !canAuthor ? (
+  const absent = doc ? null : !canAuthor ? (
         <div className="space-y-3">
           {readOnly && <ReadOnlyNotice />}
           <div className="rounded-xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">O DFD deste processo ainda não foi elaborado.</div>
         </div>
-      ) : !doc ? (
+  ) : (
         <div className="space-y-4">
           {(() => {
             const manual = (
@@ -300,13 +275,42 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             </p>
           )}
         </div>
-      ) : (
-        <div className="space-y-3">
-          {readOnly && <ReadOnlyNotice />}
+  );
+
+  const reviewNotice = doc && (
+    <>
           <p className="text-xs text-amber-700 dark:text-amber-300">
             <strong>Revisão obrigatória.</strong> Minuta com as informações já conhecidas do processo. Leia, ajuste o que for preciso e salve.
             {assisted ? " Texto sugerido por IA só entra no DFD se você aceitar." : ""}
           </p>
+    </>
+  );
+  const fieldSources = doc && (
+    <>
+          {canAuthor && assistFields.length > 0 && (
+            <DFDFieldSources fields={assistFields} dirty={dirty} busyKey={reconcilingKey} onAction={onFieldAction} />
+          )}
+          {assist?.available && (assist.unlinkedItemRows ?? 0) > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {assist.unlinkedItemRows} linha(s) da tabela de itens deste DFD ainda não estão em “Itens da contratação”.
+              Use “Preparar a partir do DFD” naquela aba para aproveitá-las.
+            </p>
+          )}
+          {reconcileField.isError && reconcileField.error?.data?.code !== "CONFLICT" && (
+            <p className="text-sm text-destructive">{domainErrorMessage(reconcileField.error?.message, "Falha ao atualizar o campo.")}</p>
+          )}
+    </>
+  );
+  const replaceImport = (
+    <>
+          {/* Rascunho já existe: importar outro DFD exige substituição explícita (confirmação + motivo). */}
+          {canAuthor && ingestionEnabled && processId && (
+            <DocumentImportPanel kind="dfd" processId={processId} onPromoted={() => { loadedFor.current = null; void invalidate(); }} />
+          )}
+    </>
+  );
+  const minuta = doc && (
+    <>
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-foreground">Conteúdo do DFD</span>
             {canAuthor && (
@@ -334,18 +338,10 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             rows={18}
             className="w-full rounded-lg border border-input bg-card px-4 py-3 font-mono text-sm leading-7 text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
-          {canAuthor && assistFields.length > 0 && (
-            <DFDFieldSources fields={assistFields} dirty={dirty} busyKey={reconcilingKey} onAction={onFieldAction} />
-          )}
-          {assist?.available && (assist.unlinkedItemRows ?? 0) > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {assist.unlinkedItemRows} linha(s) da tabela de itens deste DFD ainda não estão em “Itens da contratação”.
-              Use “Preparar a partir do DFD” naquela aba para aproveitá-las.
-            </p>
-          )}
-          {reconcileField.isError && reconcileField.error?.data?.code !== "CONFLICT" && (
-            <p className="text-sm text-destructive">{domainErrorMessage(reconcileField.error?.message, "Falha ao atualizar o campo.")}</p>
-          )}
+    </>
+  );
+  const minutaActions = doc && (
+    <>
           {editorStale && (
             <div role="alert" data-testid="dfd-editor-stale" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
               O DFD foi atualizado (nova versão) depois que você começou a editar. Suas alterações continuam abaixo e não serão gravadas sobre a nova versão.
@@ -413,13 +409,10 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           {aiJustification.isError && (
             <p className="text-sm text-destructive" role="alert">{domainErrorMessage(aiJustification.error?.message, "Falha ao gerar a sugestão da justificativa.")}</p>
           )}
-          {/* Rascunho já existe: importar outro DFD exige substituição explícita (confirmação + motivo). */}
-          {canAuthor && ingestionEnabled && processId && (
-            <DocumentImportPanel kind="dfd" processId={processId} onPromoted={() => { loadedFor.current = null; void invalidate(); }} />
-          )}
-        </div>
-      )}
-      </div>
+    </>
+  );
+  const official = (
+    <>
       {/* PROMPT 15.2 — emissão OFICIAL do DFD pelo pipeline governado comum (Licitação e Contratação Direta). O review snapshot é o
           rascunho PERSISTIDO (conteúdo + hash) — edição não salva bloqueia a emissão; o backend revalida tudo. */}
       {doc && (
@@ -431,6 +424,68 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           importedDraft={Boolean(doc.importedOrigin)}
         />
       )}
+    </>
+  );
+  // Importar DFD existente ou ofício: vem primeiro porque o documento é a fonte da minuta assistida.
+  const firstImport = !isLoading && !doc && canAuthor && ingestionEnabled && <DocumentImportPanel kind="dfd" processId={processId} defaultOpen={startWithImport} onPromoted={invalidate} />;
+
+  // LICIGOV-FAST-DOC-JOURNEY-01 — na Licitação a minuta fica no centro; a Contratação Direta mantém a tela de sempre (mesmos componentes).
+  if (isLicitacao && processId) {
+    return (
+      <BoundTemplateDraftSection kind="dfd" processId={processId} reference="" onModelBound={setModelBound} onComposed={invalidate} workspace={(api) => (
+        <DocumentWorkbench
+          kind="dfd" processId={processId} title="DFD — Documento de Formalização da Demanda" basis="Lei nº 14.133/2021, art. 12, VII, e art. 18" status={doc ? DRAFT_STATUS_LABEL[doc.status] ?? doc.status : null}
+          draftHash={doc?.contentHash ?? null} update={api.update} onOpenStage={onOpenStage} editorFor={api.editorFor} onOpenDetails={api.openDetails} railTop={api.notices}
+          alerts={<>{api.alerts}{doc && readOnly && <ReadOnlyNotice />}{firstImport}</>} minuta={<div className="space-y-3">{minuta}{minutaActions}</div>}
+        >
+          {isLoading && <div className="h-40 animate-pulse rounded-xl bg-muted" />}
+          {reviewNotice}
+          {!isLoading && api.details}
+          {!isLoading && absent}
+          {fieldSources}
+          <div className="empty:hidden"><DfdSourceFiles processId={processId} /></div>
+          {doc && replaceImport}
+          {official}
+        </DocumentWorkbench>
+      )} />
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-foreground">
+            DFD — Documento de Formalização da Demanda
+          </h1>
+          <p className="text-sm text-muted-foreground">Lei nº 14.133/2021, art. 12, VII, e art. 18</p>
+        </div>
+        <span
+          className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+            doc ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {state}
+        </span>
+      </div>
+      {firstImport}
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); o editor determinístico abaixo continua. */}
+      {processId && <BoundTemplateDraftSection kind="dfd" processId={processId} reference="" onModelBound={setModelBound} onComposed={invalidate} />}
+      {processId && <div className="mt-3 empty:hidden"><DfdSourceFiles processId={processId} /></div>}
+      <div className="mt-4">
+        {isLoading ? (
+          <div className="animate-pulse space-y-3">
+            <div className="h-24 rounded-xl bg-muted" />
+            <div className="h-40 rounded-xl bg-muted" />
+          </div>
+        ) : !doc ? absent : (
+          <div className="space-y-3">
+            {readOnly && <ReadOnlyNotice />}
+            {reviewNotice}{minuta}{fieldSources}{minutaActions}{replaceImport}
+          </div>
+        )}
+      </div>
+      {official}
     </div>
   );
 }

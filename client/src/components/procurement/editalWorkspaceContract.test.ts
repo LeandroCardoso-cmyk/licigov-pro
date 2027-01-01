@@ -21,8 +21,11 @@ describe("P0 · EditalWorkspace (caminho vivo canônico)", () => {
 
   it("consulta o estado das fontes e exibe o alerta de desatualização (SOURCE_CHANGED)", () => {
     expect(SRC).toContain("procurementProcess.editalSourceState");
-    expect(SRC).toContain('"source_changed"');
-    expect(SRC).toContain("Documentos-base alterados");
+    // LICIGOV-FAST-DOC-JOURNEY-01 — o alerta é um só, para minuta de modelo ou do gerador anterior, e traz a atualização em um clique.
+    expect(SRC).toContain("useProcessCurrency(processId)");
+    expect(SRC).toContain("update={update}");
+    expect(readFileSync(path.join(ROOT, "client/src/components/procurement/DocumentWorkbench.tsx"), "utf8")).toContain("<DocumentCurrencyAlert");
+    expect(readFileSync(path.join(ROOT, "client/src/components/procurement/DocumentCurrencyAlert.tsx"), "utf8")).toContain("Esta minuta está desatualizada");
   });
 
   it("mostra explicabilidade mínima (GroundingNotice) e a origem contextual da minuta", () => {

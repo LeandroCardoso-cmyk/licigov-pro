@@ -254,12 +254,15 @@ async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | nu
   });
 }
 
+/** Só existe na minuta (a emissão exige a decisão sobre a divulgação): sai em linguagem do servidor, sem código interno. */
+export const UNDISCLOSED_PRICE = "aguardando decisão sobre a divulgação do orçamento";
+
 /** Linha do quadro da pesquisa de preços (valores em centavos; ausentes quando sigiloso ou não autoritativos). */
 export interface PriceResearchRow {
   readonly item: string; readonly descricao: string; readonly unidade: string; readonly quantidade?: number;
   readonly precoReferenciaUnitario?: number; readonly valorTotalReferencia?: number;
-  /** REFERENCIA_GOVERNADA | SIGILOSO | SEM_DECISAO_DIVULGACAO (nenhum valor) | PENDENTE (preço não autoritativo — nunca vira preço válido). */
-  readonly situacaoPreco: "REFERENCIA_GOVERNADA" | "SIGILOSO" | "SEM_DECISAO_DIVULGACAO" | "PENDENTE";
+  /** REFERENCIA_GOVERNADA | SIGILOSO | UNDISCLOSED_PRICE (sem decisão sobre a divulgação: nenhum valor) | PENDENTE (preço não autoritativo — nunca vira preço válido). */
+  readonly situacaoPreco: "REFERENCIA_GOVERNADA" | "SIGILOSO" | typeof UNDISCLOSED_PRICE | "PENDENTE";
 }
 
 async function priceResearchRows(rc: SourceReadContext, disclosure: BudgetDisclosure | null): Promise<PriceResearchRow[]> {
@@ -279,7 +282,7 @@ async function priceResearchRows(rc: SourceReadContext, disclosure: BudgetDisclo
   return items.map((it, i): PriceResearchRow => {
     const quantified = !undefinedQuantity.has(it.id);
     const base = { item: it.lotCode ? `Lote ${it.lotCode} — ${i + 1}` : String(i + 1), descricao: it.description, unidade: it.unit, ...(quantified ? { quantidade: it.quantity } : {}) };
-    if (disclosure === null) return { ...base, situacaoPreco: "SEM_DECISAO_DIVULGACAO" };
+    if (disclosure === null) return { ...base, situacaoPreco: UNDISCLOSED_PRICE };
     if (disclosure !== "publico") return { ...base, situacaoPreco: "SIGILOSO" };
     if (it.priceBlockedReason || !(it.averagePriceCents > 0)) return { ...base, situacaoPreco: "PENDENTE" };
     return { ...base, precoReferenciaUnitario: it.averagePriceCents, ...(quantified ? { valorTotalReferencia: Math.round(it.averagePriceCents * it.quantity) } : {}), situacaoPreco: "REFERENCIA_GOVERNADA" };

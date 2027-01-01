@@ -8,6 +8,8 @@ import DfdComplements from "./DfdComplements";
 import RequestingUnitField from "./RequestingUnitField";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 import Disclosure from "./Disclosure";
+import type { MinutaUpdate } from "./DocumentCurrencyAlert";
+import { dfdPendingSummary } from "./dfdDraftView";
 import GovernedFieldsCapture, { type GovernedCapture } from "./GovernedFieldsCapture";
 import { ContractingSubjectProvider, useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
@@ -32,8 +34,27 @@ type Props =
   | { kind: Exclude<BoundKind, "contrato" | "rescisao">; processId: string; reference: string; onComposed?: () => void | Promise<unknown> }
   | { kind: "contrato" | "rescisao"; contractId: string; reference: string; onComposed?: () => void | Promise<unknown> };
 
-export default function BoundTemplateDraftSection(props: Props & { onModelBound?: (bound: boolean) => void }) {
+/** LICIGOV-FAST-DOC-JOURNEY-01 — partes desta seção para a tela que põe a minuta no centro (jornada da Licitação). Sem `workspace`, nada muda. */
+export interface BoundWorkspaceApi {
+  /** Recomposição canônica com os dados atuais (`null` ⇒ sem modelo, sem minuta do modelo ou sem permissão). */
+  readonly update: MinutaUpdate | null;
+  /** Bloqueios, confirmação de substituição e resultado da última ação: sempre visíveis. */
+  readonly alerts: React.ReactNode;
+  /** Aviso de quantidade (DFD), ao lado do texto. */
+  readonly notices: React.ReactNode;
+  /** Minuta com leitura/edição nesta seção (só Pesquisa de Preços); nas demais o editor é o da etapa. */
+  readonly minuta: React.ReactNode;
+  /** Sem minuta: a elaboração, aberta. Com minuta: dados, propostas, documentos citados e modelo, recolhidos. */
+  readonly details: React.ReactNode;
+  readonly draft: { readonly contentHash: string } | null;
+  /** Campo governado de uma pendência registrada por este documento. */
+  readonly editorFor: (row: { readonly key: string }) => React.ReactNode | null;
+  readonly openDetails: () => void;
+}
+
+export default function BoundTemplateDraftSection(props: Props & { onModelBound?: (bound: boolean) => void; workspace?: (api: BoundWorkspaceApi) => React.ReactNode }) {
   const scoped = useSubjectScope();
+  const utils = trpc.useUtils();
   const { kind: scopedKind } = useContractingSubject();
   const { hasRole } = useOrgRole();
   const canAuthor = hasRole("operator");
@@ -68,6 +89,8 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   const [editing, setEditing] = React.useState<string | null>(null);
   const [exportOpen, setExportOpen] = React.useState(false);
   const [referencesOpen, setReferencesOpen] = React.useState<boolean | null>(null);
+  const [detailsOpen, setDetailsOpen] = React.useState(false);
+  const [modelOpen, setModelOpen] = React.useState(false);
   const [divergencesOpen, setDivergencesOpen] = React.useState(false);
   const editKey = React.useRef<string | null>(null);
   // LICIGOV-FAST-UX-01 — a edição nasce de uma versão EXATA (hash + texto). Se a minuta persistida mudar (ex.: recomposição), o editor não fica com
@@ -97,11 +120,18 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
 
   // As releituras da tela que hospeda a minuta começam JUNTO com as desta seção: em sequência, o painel de emissão ficava com o resumo
   // anterior (e sem sinal de atualização) enquanto esta seção relia a composição.
-  const refresh = async () => { await Promise.all([props.onComposed?.(), base.refetch(), pinned ? withPins.refetch() : Promise.resolve()]); };
+  const refresh = async () => {
+    // Registrar um dado não muda a minuta, mas muda a atualidade e as pendências dela.
+    if (props.workspace) { void utils.procurementProcess.documentCurrency.invalidate({ processId: procId }); void utils.procurementProcess.processReview.invalidate({ processId: procId }); }
+    await Promise.all([props.onComposed?.(), base.refetch(), pinned ? withPins.refetch() : Promise.resolve()]);
+  };
 
-  if (base.isLoading) return <div className="h-16 animate-pulse rounded-lg bg-muted" />;
-  if (base.error) return <p role="alert" className="text-xs text-red-700 dark:text-red-300">{plainMessage(base.error.message)}</p>;
-  if (!view) return null;
+  // Com a tela da minuta, a leitura desta seção nunca esconde o texto: só as ações do modelo ficam à espera.
+  const without = (alerts: React.ReactNode) => (props.workspace
+    ? <>{props.workspace({ update: null, alerts, notices: null, minuta: null, details: null, draft: null, editorFor: () => null, openDetails: () => undefined })}</> : <>{alerts}</>);
+  if (base.isLoading) return without(<div className="h-16 animate-pulse rounded-lg bg-muted" />);
+  if (base.error) return without(<p role="alert" className="text-xs text-red-700 dark:text-red-300">{plainMessage(base.error.message)}</p>);
+  if (!view) return without(null);
   const { model, preflight, draft, review } = view;
   const label = BOUND_KIND_LABEL[props.kind];
   const processId = view.processId;
@@ -183,8 +213,8 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
     }
   };
 
-  return (
-    <section aria-label={`Minuta pelo modelo institucional — ${label}`} className="mt-4 space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs" data-testid={`bound-template-${props.kind}`}>
+  const workspace = props.workspace;
+  const headerEl = (<>
       <header className="space-y-1">
         <h3 className="text-base font-semibold text-foreground">{label} — minuta pelo modelo institucional</h3>
         {model.status === "BOUND" ? (
@@ -197,19 +227,33 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
           </p>
         )}
       </header>
-
+  </>);
+  const blockedEl = (<>
       {preflight?.status === "BLOCKED" && (
         <ul className="space-y-1 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" data-testid="bound-template-blocked">
           {preflight.issues.slice(0, 6).map((i, n) => <li key={n}>{i.code === "CHOICE_NOT_EXACTLY_ONE" && choices.length > 0 ? `Falta uma decisão para elaborar a minuta: ${choices.join("; ")}.` : plainMessage(i.message) || i.code}</li>)}
         </ul>
       )}
+  </>);
+  const quantityEl = (<>
       {model.status === "BOUND" && props.kind === "dfd" && view.itemsQuantity && (
         <DemandQuantityNotice processId={processId} view={view.itemsQuantity} onRecorded={refresh} />
       )}
+  </>);
+  const cannotEl = (<>
       {model.status === "BOUND" && !view.canCompose && view.compositionBlockedReason && preflight?.status !== "BLOCKED" && (
         <p className="text-xs text-amber-700 dark:text-amber-300">{plainMessage(view.compositionBlockedReason)}</p>
       )}
-
+  </>);
+  const replaceEl = (<>
+          {needsReplaceConfirm && (
+            <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+              A minuta atual tem conteúdo de outra origem ou alterações feitas por pessoa. Recompor substitui o texto atual (a versão anterior fica no histórico).
+              <button type="button" onClick={() => void doCompose(true, pendingExecution.current)} className="ml-2 font-medium underline">Substituir e recompor</button>
+            </div>
+          )}
+  </>);
+  const composeEl = (<>
       {canAuthor && model.status === "BOUND" && view.canCompose && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {assist?.available && (
@@ -227,34 +271,39 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
           {(assist?.suggestions ?? 0) > 0 && (
             <button type="button" disabled={!canCompose} onClick={() => void doCompose(false, null, "Sugestões da IA retiradas da minuta; a versão anterior fica no histórico.")} className="text-xs font-medium underline disabled:text-muted-foreground">Retirar sugestões da IA</button>
           )}
-          {needsReplaceConfirm && (
-            <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-              A minuta atual tem conteúdo de outra origem ou alterações feitas por pessoa. Recompor substitui o texto atual (a versão anterior fica no histórico).
-              <button type="button" onClick={() => void doCompose(true, pendingExecution.current)} className="ml-2 font-medium underline">Substituir e recompor</button>
-            </div>
-          )}
+          {!workspace && replaceEl}
           <p className="text-2xs text-muted-foreground">
             {assist?.available ? "A minuta assistida faz uma chamada de IA: lê o documento importado e os dados do processo e marca cada sugestão para conferência. " : ""}
             Elaborar a minuta pelo modelo não emite, não publica, não altera a etapa e não usa IA.
           </p>
         </div>
       )}
-
+  </>);
+  const unitEl = (<>
       {!isContract && scopedKind === "licitacao" && model.status === "BOUND" && (props.kind === "dfd" || view.governed?.contextFields?.some((f) => f.destination === "requesting_unit")) && (
         <RequestingUnitField processId={processId!} onRecorded={refresh} />
       )}
+  </>);
+  const proposalsEl = (<>
       {/* Propostas no ETP, no TR e na Pesquisa de Preços: só na Licitação (na Contratação Direta, o painel continua restrito ao DFD). */}
       {proposalKind && (proposalKind === "dfd" || scopedKind === "licitacao") && canAuthor && model.status === "BOUND" && draft?.status !== "aprovado" && view.governed && view.governed.blockingFields.length + (view.governed.contextFields?.length ?? 0) > 0 && (
         <DfdAssistedProposals key={processId} kind={proposalKind} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} provided={providedSet} viaAssistedDraft={!!assist?.available && !assist.executionId} />
       )}
+  </>);
+  const changedEl = (<>
       {fastKind && model.status === "BOUND" && draft?.composedByTemplate && !view.itemsQuantity?.draftOutdated && review?.issues.some((i) => i.code === "SOURCE_CHANGED") && (
         <p role="status" data-testid={`${fastKind}-source-changed`} className="text-xs text-amber-700 dark:text-amber-300">Há dados do processo mais recentes do que esta minuta. Recomponha para incluí-los; nada é alterado automaticamente.</p>
       )}
+  </>);
+  const staleEl = (<>
       {assistedStale && (
         <p role="status" data-testid={`${props.kind}-assisted-stale`} className="text-xs text-amber-700 dark:text-amber-300">O documento importado ou os dados do processo mudaram depois das sugestões da IA que estão na minuta. Ao recompor, elas saem; para obter novas, refaça a minuta assistida.</p>
       )}
+  </>);
+  const noticeEl = (<>
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
-
+  </>);
+  const currentEl = (<>
       {draft && (
         <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4" data-testid="bound-template-current">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -296,6 +345,8 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
           {!fastKind && <p className="text-2xs text-muted-foreground">{view.reviewNotice}</p>}
         </div>
       )}
+  </>);
+  const referencesEl = (<>
       {model.status === "BOUND" && references.length > 0 && (
         <Disclosure id={`${props.kind}-documentos-citados`} open={referencesOpen ?? selectable} onToggle={setReferencesOpen} title={`Documentos citados (${references.length})`}
           hint={selectable ? "Há versão oficial disponível para escolher." : "Sem versão oficial escolhida, a citação fica como pendência na minuta."}>
@@ -316,10 +367,13 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
           ))}
         </Disclosure>
       )}
-
+  </>);
+  const complementsEl = (<>
       {model.status === "BOUND" && (
         <DfdComplements kind={props.kind} processId={processId} governed={capturable ? view.governed : null} target={captureTarget} gaps={preflight?.status === "READY_FOR_COMPOSITION" ? preflight : null} blocked={preflight?.status === "BLOCKED"} onRecorded={refresh} />
       )}
+  </>);
+  const divergencesEl = (<>
       {fastKind && model.status === "BOUND" && (view as { textDivergences?: GovernedCapture | null }).textDivergences && (
         <Disclosure id={`${fastKind}-divergencias`} open={divergencesOpen} onToggle={setDivergencesOpen}
           title={`Texto diferente do documento anterior (${(view as { textDivergences: GovernedCapture }).textDivergences.blockingFields.length})`}
@@ -328,12 +382,64 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
             legend="Textos registrados que diferem do documento anterior" note="A diferença pode ser intencional. Se quiser, use o texto do documento anterior ou ajuste o atual, registre e recomponha a minuta." />
         </Disclosure>
       )}
+  </>);
+  const exportingEl = (<>
       {exportOpen && draft && processId && (
         // Contrato derivado da Direta: o sujeito tipado do processo de origem é declarado ao servidor (a Licitação mantém o payload inalterado).
         <ContractingSubjectProvider kind={isContract && view.subjectKind === "direta" ? "direta" : scopedKind}>
           <DraftSnapshotExportDialog processId={processId} kind={props.kind} subject={exportSubjectOf(props.kind, isContract ? props.contractId : undefined)} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
         </ContractingSubjectProvider>
       )}
+  </>);
+
+  if (!workspace) return (
+    <section aria-label={`Minuta pelo modelo institucional — ${label}`} className="mt-4 space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs" data-testid={`bound-template-${props.kind}`}>
+      {headerEl}{blockedEl}{quantityEl}{cannotEl}{composeEl}{unitEl}{proposalsEl}{changedEl}{staleEl}{noticeEl}{currentEl}{referencesEl}{complementsEl}{divergencesEl}{exportingEl}
     </section>
+  );
+
+  // ── Minuta no centro (jornada da Licitação) ──
+  const bound = model.status === "BOUND";
+  const pendingHere = dfdPendingSummary(capturable ? view.governed?.blockingFields ?? [] : [], preflight?.status === "READY_FOR_COMPOSITION" ? preflight : null, view.governed?.elsewhere).total;
+  const openDetails = () => { setDetailsOpen(true); window.setTimeout(() => document.getElementById(`${props.kind}-dados`)?.scrollIntoView({ block: "center" }), 0); };
+  const editorFor = (row: { readonly key: string }): React.ReactNode | null => {
+    const field = bound && capturable ? view.governed?.blockingFields.find((f) => f.name === row.key) : undefined;
+    if (field) return <GovernedFieldsCapture processId={processId} governed={{ ...view.governed!, blockingFields: [field] }} onRecorded={refresh} testId={`pending-editor-${row.key}`} legend="Registrar no processo" note="O valor fica no processo e vale para todos os documentos. Depois, atualize a minuta." {...captureTarget} />;
+    return bound && view.governed?.contextFields?.some((f) => f.name === row.key && f.destination === "requesting_unit") ? <RequestingUnitField processId={processId!} onRecorded={refresh} /> : null;
+  };
+  const choose = bound && selectable && !!draft && (
+    <p role="status" className="rounded-lg border border-border bg-card px-4 py-2 text-sm">Há versão oficial emitida para citar nesta minuta. <button type="button" className="font-medium text-primary underline" onClick={openDetails}>Escolher o documento citado</button></p>
+  );
+  return (
+    <>
+      {workspace({
+        update: canAuthor && bound && draft?.composedByTemplate && draft.status !== "aprovado" ? { run: () => void doCompose(false, keptExecution, "Minuta atualizada com as fontes atuais; a versão anterior fica no histórico."), busy: compose.isPending || assisting, blocked: view.canCompose ? null : plainMessage(view.compositionBlockedReason ?? undefined) ?? "A recomposição não está disponível agora." } : null,
+        alerts: draft ? <>{blockedEl}{cannotEl}{replaceEl}{noticeEl}{choose}</> : null,
+        notices: draft ? quantityEl : null, draft, editorFor, openDetails,
+        minuta: SECTION_EDITABLE_KINDS.has(props.kind) ? currentEl : null,
+        details: (
+          <div data-testid={`bound-template-${props.kind}`}>
+            {draft ? (
+              <div className="space-y-3">
+                <Disclosure id={`${props.kind}-dados`} open={detailsOpen} onToggle={setDetailsOpen} title={`Dados e propostas desta minuta${pendingHere ? ` (${pendingHere} ${pendingHere === 1 ? "pendente" : "pendentes"})` : ""}`}
+                  hint="Registrar o que falta, conferir propostas da IA e escolher os documentos citados.">
+                  {unitEl}{proposalsEl}{complementsEl}{divergencesEl}{referencesEl}
+                </Disclosure>
+                <Disclosure id={`${props.kind}-modelo`} open={modelOpen} onToggle={setModelOpen} title="Modelo e recomposição" hint={bound ? `Modelo vinculado: ${model.displayName}, revisão ${model.revision}.` : "Modelo institucional não aplicado a esta minuta."}>
+                  {headerEl}{composeEl}{staleEl}
+                  {!SECTION_EDITABLE_KINDS.has(props.kind) && <button type="button" onClick={() => setExportOpen(true)} className="rounded-md border border-input bg-card px-3 py-1.5 text-sm font-medium hover:bg-accent">Exportar uma versão (PDF/DOCX)</button>}
+                </Disclosure>
+              </div>
+            ) : (
+              <section aria-label={`Elaborar ${label}`} className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs">
+                <p className="text-base font-semibold text-foreground" data-testid="minuta-absent">A minuta ainda não foi elaborada.</p>
+                {composeEl}{replaceEl}{noticeEl}{blockedEl}{cannotEl}{quantityEl}{unitEl}{proposalsEl}{referencesEl}{complementsEl}{divergencesEl}{headerEl}
+              </section>
+            )}
+            {exportingEl}
+          </div>
+        ),
+      })}
+    </>
   );
 }

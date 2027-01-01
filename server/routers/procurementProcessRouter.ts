@@ -73,6 +73,12 @@ import { getRequestingUnitState, recordRequestingUnit, REQUESTING_UNIT_MAX } fro
 import { storedProposalSet } from "../services/authoring/dfdProposalAcceptance";
 import { recordContextProposals } from "../services/authoring/contextProposalService";
 import { getProcessReview } from "../services/processReviewService";
+import { getDocumentCurrency, getProcessCurrency } from "../services/documentCurrencyService";
+import { currencyFileNotices } from "../domain/documentCurrency";
+import { withSuggestionTrail } from "../domain/suggestionTrail";
+import { listSuggestionTrail } from "../services/suggestionTrailService";
+import { getPriceResearchReview } from "../services/institutionalTemplates/priceResearchSourcesService";
+import { REVIEW_DOCUMENTS } from "../domain/processReview";
 import { ADJUDICATION_FORMS } from "../domain/adjudicationFormSelection";
 import { getOrganizationById, getOrganizationMemberNames } from "../db/organizations";
 import { getLatestOfficialPromotion, listLatestOfficialEmissions, officialEmissionsOf, officialVersionsOf } from "../db/officialDocumentPromotions";
@@ -199,6 +205,11 @@ const STATUS_SLUGS: Record<string, string> = {
 
 /** Bridge Edital → Modelos Institucionais: ports de composição quando integrados (senão, feature OFF) e relógio do servidor. */
 const bridgeDeps = (): BridgeDeps => ({ ports: templateCompositionPortsConfigured() ? getTemplateCompositionPorts() : null, now: () => new Date().toISOString() });
+/** Atualidade da minuta exportada (só a jornada da Licitação); tipo sem comparação ⇒ `null`, e o arquivo sai como antes. */
+async function currencyForExport(subjectKind: string | undefined, organizationId: number, processId: string, kind: string, correlationId: string) {
+  const document = REVIEW_DOCUMENTS.find((k) => k === kind);
+  return !document || subjectKind === "direta" ? null : getDocumentCurrency(bridgeDeps().ports ?? null, { organizationId, processId, kind: document, correlationId });
+}
 
 const TR_PIN = z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().length(64) }).strict();
 /** PROMPT 14.3 — minuta EXATA do TR (rascunho canônico: id + versão do ledger + hash), validada no servidor. Disjunta do TR oficial. */
@@ -322,12 +333,14 @@ export const procurementProcessRouter = router({
       const orgId = ctx.organizationId!;
       const process = await getProcess(input.processId, orgId);
       if (!process) return { process: null, items: [], timeline: [], documents: [], officialVersions: {} };
-      const [items, timeline, documents, official] = await Promise.all([
+      const [items, events, documents, official, suggestions] = await Promise.all([
         listIntelligentItems(input.processId, orgId),
         listProcessTimeline(input.processId, orgId),
         listGeneratedDocuments(input.processId, orgId),
         listLatestOfficialEmissions(orgId, [input.processId]),
+        listSuggestionTrail(orgId, input.processId),
       ]);
+      const timeline = withSuggestionTrail(events, suggestions);
       // Autoria registrada nos eventos é o id do usuário (texto): resolve o nome só entre membros DESTA organização.
       // Formatos registrados: "5" e "user:5" (serviços diferentes); "sistema"/outros ficam sem nome.
       const actorId = (a: string): number | null => { const m = /^(?:user:)?(\d+)$/.exec(a); return m ? Number(m[1]) : null; };
@@ -504,7 +517,10 @@ export const procurementProcessRouter = router({
           isDraft: true,
           draftMarking: UNISSUED_DRAFT_MARKING,
           // Pós-M8 — o MESMO aviso da prévia (fonte única), no cabeçalho do arquivo exportado do rascunho.
-          notices: input.kind === "dfd" ? [] : [demonstrativePriceNotice(await listIntelligentItems(input.processId, orgId))].filter((n): n is string => !!n),
+          notices: [
+            ...(input.kind === "dfd" ? [] : [demonstrativePriceNotice(await listIntelligentItems(input.processId, orgId))].filter((n): n is string => !!n)),
+            ...currencyFileNotices(await currencyForExport(input.subjectKind, orgId, input.processId, input.kind, ctx.correlationId)),
+          ],
           version,
           revisionLabel: identity.revisionLabel,
           contentIdLabel: identity.contentIdLabel,
@@ -553,6 +569,8 @@ export const procurementProcessRouter = router({
       const process = await requireContractingSubject(input.processId, orgId, input.subjectKind);
       assertDocumentKindForSubject(input.subjectKind, input.kind);
       const org = await getOrganizationById(orgId);
+      const currency = await currencyForExport(input.subjectKind, orgId, input.processId, input.kind, ctx.correlationId);
+      const currentRevision = currency?.revision ?? null;
       let result;
       try {
         result = await exportDraftSnapshot({
@@ -560,7 +578,10 @@ export const procurementProcessRouter = router({
           disposition: input.disposition,
           presentation: {
             organizationName: org?.nome || undefined, processNumber: process.processNumber, object: process.object,
-            notices: input.kind === "dfd" ? [] : [demonstrativePriceNotice(await listIntelligentItems(input.processId, orgId))].filter((n): n is string => !!n),
+            notices: [
+              ...(input.kind === "dfd" ? [] : [demonstrativePriceNotice(await listIntelligentItems(input.processId, orgId))].filter((n): n is string => !!n)),
+              ...currencyFileNotices(currency, currentRevision !== null ? { revision: input.pin.revision, currentRevision } : null),
+            ],
           },
           exportedAtLabel: formatBrazilianDateTime(new Date()),
         });
@@ -1281,6 +1302,22 @@ export const procurementProcessRouter = router({
       const ports = bridgeDeps().ports;
       if (!ports) return null;
       return getProcessReview(ports, { organizationId: ctx.organizationId!, processId: input.processId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId });
+    }),
+
+  /**
+   * LICIGOV-FAST-DOC-JOURNEY-01 — atualidade das cinco minutas (fontes mudaram depois da elaboração?), pela revalidação canônica já existente.
+   * Somente leitura, sem IA; não recompõe nem altera nada.
+   */
+  documentCurrency: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20) }))
+    .query(async ({ input, ctx }) => getProcessCurrency(bridgeDeps().ports ?? null, { organizationId: ctx.organizationId!, processId: input.processId, correlationId: ctx.correlationId })),
+
+  /** LICIGOV-FAST-DOC-JOURNEY-01 — cotações que entraram ou ficaram de fora do relatório, preços discrepantes e amostra pequena. Somente leitura. */
+  priceResearchReview: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20) }))
+    .query(async ({ input, ctx }) => {
+      if (!(await getProcess(input.processId, ctx.organizationId!))) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
+      return getPriceResearchReview(ctx.organizationId!, input.processId);
     }),
 
   /** Escopo do Edital (modalidade/forma/plataforma) escolhido antes da 1ª geração — somente leitura. */

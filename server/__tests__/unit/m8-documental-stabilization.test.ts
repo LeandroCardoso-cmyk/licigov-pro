@@ -72,7 +72,7 @@ describe("Correção 1 — aviso de valores demonstrativos (fonte única; só ro
   it("router: a MESMA função alimenta a prévia (reviewableDraft.priceNotice) e o cabeçalho do arquivo do rascunho (meta.notices)", () => {
     const src = readFileSync(path.resolve("server/routers/procurementProcessRouter.ts"), "utf8");
     expect(src).toContain("priceNotice: await listIntelligentItems(input.processId, orgId).then(demonstrativePriceNotice)");
-    expect(src).toMatch(/notices: input\.kind === "dfd" \? \[\] : \[demonstrativePriceNotice\(await listIntelligentItems\(input\.processId, orgId\)\)\]/);
+    expect(src).toMatch(/notices: \[\s*\.\.\.\(input\.kind === "dfd" \? \[\] : \[demonstrativePriceNotice\(await listIntelligentItems\(input\.processId, orgId\)\)\]/);
     for (const f of ["EditalWorkspace", "TRWorkspace", "ETPWorkspace"]) {
       expect(readFileSync(path.resolve(`client/src/components/procurement/${f}.tsx`), "utf8")).toContain("<DemonstrativePriceNotice notice={reviewable.data?.draft?.priceNotice} />");
     }

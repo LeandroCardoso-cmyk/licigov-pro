@@ -41,10 +41,14 @@ export type DocumentJourneyBarProps = {
   /** Há edição não salva na etapa aberta (o arquivo usa o último conteúdo salvo). */
   hasUnsavedEdits?: boolean;
   loading?: boolean;
+  /** LICIGOV-FAST-DOC-JOURNEY-01 — minutas cujas fontes mudaram depois da elaboração. */
+  outdatedKinds?: readonly string[];
+  /** Aviso de atualidade do arquivo que será baixado (ao lado das ações). */
+  currencyNote?: string | null;
 };
 
 export default function DocumentJourneyBar({
-  current, states, onNavigate, onExport, pendingAction = null, exportBusy = false, hasUnsavedEdits = false, loading = false,
+  current, states, onNavigate, onExport, pendingAction = null, exportBusy = false, hasUnsavedEdits = false, loading = false, outdatedKinds = [], currencyNote = null,
 }: DocumentJourneyBarProps) {
   const currentState = states.find((s) => s.kind === current);
   const nextKind = nextJourneyKind(current);
@@ -52,7 +56,7 @@ export default function DocumentJourneyBar({
   const canExport = !loading && !!currentState?.exportable;
 
   return (
-    <section aria-label="Jornada documental" data-testid="document-journey" className="border-b border-border bg-card px-4 py-3 sm:px-6">
+    <section aria-label="Jornada documental" data-testid="document-journey" className="border-b border-border bg-card px-4 py-2 sm:px-6">
       <ol className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="Documentos do processo">
         {states.map((s, i) => {
           const active = s.kind === current;
@@ -62,15 +66,15 @@ export default function DocumentJourneyBar({
                 type="button"
                 onClick={() => onNavigate(s.kind)}
                 aria-current={active ? "step" : undefined}
-                title={`${JOURNEY_LABELS[s.kind].long} — ${s.label}`}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                title={`${JOURNEY_LABELS[s.kind].long} — ${s.label}${outdatedKinds.includes(s.kind) ? " — desatualizada" : ""}`}
+                className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-foreground hover:bg-accent"
                 }`}
               >
                 {s.phase === "official" && <Check className="size-4" aria-hidden="true" />}
                 <span>{JOURNEY_LABELS[s.kind].short}</span>
-                <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${PHASE_CLASSES[s.phase]}`}>
-                  {loading ? "…" : s.label}
+                <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${outdatedKinds.includes(s.kind) ? "bg-amber-500/25 font-semibold text-amber-800 dark:text-amber-200" : PHASE_CLASSES[s.phase]}`}>
+                  {loading ? "…" : outdatedKinds.includes(s.kind) ? (s.phase === "official" ? `${s.label} · minuta desatualizada` : "Minuta desatualizada") : s.label}
                 </span>
               </button>
               {i < states.length - 1 && <ChevronRight className="hidden size-4 shrink-0 text-muted-foreground/60 sm:block" aria-hidden="true" />}
@@ -79,13 +83,19 @@ export default function DocumentJourneyBar({
         })}
       </ol>
 
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <JourneyExportButtons kind={current} canExport={canExport} onExport={onExport} pendingAction={pendingAction} exportBusy={exportBusy} />
+        {canExport && (currencyNote || hasUnsavedEdits) && (
+          <p role="note" data-testid="export-currency-note" className="max-w-xl text-xs font-medium text-amber-800 dark:text-amber-200">{[currencyNote, hasUnsavedEdits ? UNSAVED_EXPORT_NOTE : null].filter(Boolean).join(" ")}</p>
+        )}
+        {!loading && currentState && (currentState.exportable
+          ? <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Como sai o arquivo</summary><JourneyExportNote state={currentState} /></details>
+          : <JourneyExportNote state={currentState} />)}
         {nextState && (
           <button
             type="button"
             onClick={() => onNavigate(nextState.kind)}
-            className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
+            className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-auto sm:self-auto"
           >
             {nextActionLabel(nextState)}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -93,7 +103,6 @@ export default function DocumentJourneyBar({
         )}
       </div>
 
-      {!loading && currentState && <JourneyExportNote state={currentState} hasUnsavedEdits={hasUnsavedEdits} />}
     </section>
   );
 }

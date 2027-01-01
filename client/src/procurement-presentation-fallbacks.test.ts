@@ -21,7 +21,10 @@ const state = vi.hoisted(() => ({
 const mutation = vi.hoisted(() => () => ({ mutate: () => {}, isPending: false, isError: false, isSuccess: false, error: null, data: undefined }));
 vi.mock("@/components/procurement/BudgetDisclosureCard", () => ({ default: () => null }));
 // HOM-MODEL-JOURNEY-01 — seção do modelo institucional com testes próprios; aqui só as capabilities da ingestão.
-vi.mock("@/components/procurement/BoundTemplateDraftSection", () => ({ default: () => null }));
+vi.mock("@/components/procurement/BoundTemplateDraftSection", () => ({ default: (p: { workspace?: (api: unknown) => React.ReactNode }) => p.workspace?.({ update: null, alerts: null, notices: null, minuta: null, details: null, draft: null, editorFor: () => null, openDetails: () => undefined }) ?? null }));
+// LICIGOV-FAST-DOC-JOURNEY-01 — a mesa da minuta tem testes próprios; aqui ela só mostra o que a etapa lhe entrega.
+vi.mock("@/components/procurement/DocumentWorkbench", () => ({ default: (p: { title: string; basis?: string; status?: string | null; alerts?: React.ReactNode; minuta: React.ReactNode; children?: React.ReactNode }) => createElement("div", null, p.title, p.basis, p.status, p.alerts, p.minuta, p.children) }));
+vi.mock("@/components/procurement/PriceResearchReviewNotes", () => ({ default: () => null }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
       // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.
@@ -29,6 +32,7 @@ vi.mock("@/lib/trpc", () => ({
     // M8 — histórico somente leitura das importações (painel do item e Pesquisa de Preços).
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: [], hasMore: false }, isLoading: false, error: null }) } },
     useUtils: () => ({ procurementProcess: { listItems: { invalidate: () => {} } } }),
+    itemIntelligence: { getCATMATThreshold: { useQuery: () => ({ data: { threshold: 80, updatedAt: null }, isLoading: false, error: null }) } },
     procurementProcess: {
       searchProcesses: { useQuery: () => state.processes },
       // PROMPT 14 / INT-029 — histórico de importações por texto reutiliza a timeline do processo.

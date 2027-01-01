@@ -13,6 +13,8 @@ import TrStructuredParamsSection from "./TrStructuredParamsSection";
 import { BudgetPendingNotice } from "./BudgetPendingNotice";
 import Disclosure from "./Disclosure";
 import DraftEditor from "./DraftEditor";
+import DocumentWorkbench from "./DocumentWorkbench";
+import { DRAFT_STATUS_LABEL, type WorkbenchStage } from "@/lib/documentWorkbench";
 import GroundingNotice from "./GroundingNotice";
 import RegenerationConfirmDialog from "./RegenerationConfirmDialog";
 import RegenerationBlockedNotice from "./RegenerationBlockedNotice";
@@ -41,9 +43,11 @@ export type TRWorkspaceProps = {
   startWithImport?: boolean;
   /** LICIGOV-FAST PR-1 — informa edição não salva ao processo (protege a troca de etapa). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Abre a etapa dona de um dado (pendências da minuta). */
+  onOpenStage?: (stage: WorkbenchStage) => void;
 };
 
-export default function TRWorkspace({ processId = "", startWithImport = false, onDirtyChange }: TRWorkspaceProps) {
+export default function TRWorkspace({ processId = "", startWithImport = false, onDirtyChange, onOpenStage }: TRWorkspaceProps) {
   const { canAuthor, readOnly } = useProcessPermissions();
   const [object, setObject] = useState("");
   const utils = trpc.useUtils();
@@ -105,6 +109,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
     utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" }),
     utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" }),
     utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" }),
+    utils.procurementProcess.documentCurrency.invalidate({ processId }),
     utils.procurementProcess.boundTemplateComposition.invalidate(), // hash da minuta usado ao recompor e pendências
   ]);
   const draft = reviewable.data?.draft ?? null;
@@ -191,30 +196,20 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
     </>
   );
 
-  return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-6">
-      <h1 className="text-xl font-semibold text-foreground">
-        TR — Termo de Referência
-      </h1>
-      <p className="text-sm text-muted-foreground">Art. 6º, XXIII da Lei 14.133/2021</p>
-      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
-      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={refreshDraft} onModelBound={setModelBound} />}
-      {outsideNotices}
-
-      {draft && (
-        <div className="mt-6">
+  const editor = draft && (
+    // C.4B.3B — edição humana governada do rascunho persistido.
+    <DraftEditor processId={processId} kind="tr" content={draft.content} contentHash={draft.contentHash} onDirtyChange={setEditorDirty} />
+  );
+  const draftNotices = draft && (
+    <>
           {/* A2 — explicabilidade mínima de fundamentação (estado + nº de evidências reais). */}
           <GroundingNotice grounding={reviewable.data?.draft?.grounding ?? null} content={draft.content} />
           <DemonstrativePriceNotice notice={reviewable.data?.draft?.priceNotice} />
           <DraftReviewNotice origin="Gerado com base no processo ou importado." />
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h2 className="mb-2 font-semibold text-foreground">{draft.title}</h2>
-            {/* C.4B.3B — edição humana governada do rascunho persistido. */}
-            <DraftEditor processId={processId} kind="tr" content={draft.content} contentHash={draft.contentHash} onDirtyChange={setEditorDirty} />
-          </div>
-        </div>
-      )}
-
+    </>
+  );
+  const rest = (
+    <>
       {!modelBound && otherStarts}
 
       {/* CONTEXT_REUSE 2.0 — camada estruturada do MESMO fluxo do TR: o Edital e o texto do TR consomem estes fatos. */}
@@ -242,6 +237,47 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       {processId && isLicitacao && reviewable.data?.draft && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="finalizing" draftBudgetDigest={reviewable.data.draft.budgetDigest} />}
       {/* PROMPT 15.1 — emissão oficial pelo pipeline comum também na Contratação Direta (sujeito tipado no payload). */}
       <OfficialPromotionSection processId={processId} kind="tr" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />
+    </>
+  );
+
+  // LICIGOV-FAST-DOC-JOURNEY-01 — na Licitação a minuta fica no centro; a Contratação Direta mantém a tela de sempre (mesmos componentes).
+  if (isLicitacao && processId) {
+    return (
+      <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={refreshDraft} onModelBound={setModelBound} workspace={(api) => (
+        <DocumentWorkbench
+          kind="tr" processId={processId} title="TR — Termo de Referência" basis="Art. 6º, XXIII da Lei 14.133/2021" status={draft ? DRAFT_STATUS_LABEL[draft.status] ?? draft.status : null}
+          draftHash={draft?.contentHash ?? null} update={api.update} onOpenStage={onOpenStage} editorFor={api.editorFor} onOpenDetails={api.openDetails} railTop={api.notices}
+          alerts={<>{api.alerts}{modelBound && readOnly && <ReadOnlyNotice />}</>} minuta={editor}
+        >
+          {draftNotices}
+          {api.details}
+          {rest}
+        </DocumentWorkbench>
+      )} />
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
+      <h1 className="text-xl font-semibold text-foreground">
+        TR — Termo de Referência
+      </h1>
+      <p className="text-sm text-muted-foreground">Art. 6º, XXIII da Lei 14.133/2021</p>
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
+      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={refreshDraft} onModelBound={setModelBound} />}
+      {outsideNotices}
+
+      {draft && (
+        <div className="mt-6">
+          {draftNotices}
+          <div className="rounded-xl border border-border bg-card p-5">
+            <h2 className="mb-2 font-semibold text-foreground">{draft.title}</h2>
+            {editor}
+          </div>
+        </div>
+      )}
+
+      {rest}
     </div>
   );
 }

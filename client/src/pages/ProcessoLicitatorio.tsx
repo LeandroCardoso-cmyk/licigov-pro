@@ -30,6 +30,8 @@ import DocumentJourneyBar from "@/components/procurement/DocumentJourneyBar";
 import { useJourneyExport } from "@/components/procurement/useJourneyExport";
 import { canLeaveStage, isJourneyKind, journeyStates, unsavedLeaveMessage } from "@/lib/documentJourney";
 import { useLeaveGuard } from "@/lib/leaveGuard";
+import { useProcessCurrency } from "@/components/procurement/useDocumentCurrency";
+import { exportCurrencyNote } from "@/lib/documentWorkbench";
 
 /**
  * PR B — Processo Licitatório (fluxo canônico, jornada única).
@@ -108,6 +110,8 @@ export default function ProcessoLicitatorio() {
   const journeyKind = view === "process" && isJourneyKind(activeTab) ? activeTab : null;
   const [stageDirty, setStageDirty] = useState(false);
   const journeyExport = useJourneyExport(activeProcessId ?? "");
+  // LICIGOV-FAST-DOC-JOURNEY-01 — a jornada mostra quais minutas ficaram desatualizadas (mesma leitura da tela da minuta).
+  const currency = useProcessCurrency(activeProcessId ?? "", view === "process" && !!journeyKind).documents;
   // ETP/TR/Edital gravam pelo rascunho revisável (não invalidam `loadProcess`): quando o rascunho da etapa aberta
   // muda (gerado, salvo, importado, emitido), relê o processo para a jornada refletir o estado real.
   const draftKind = journeyKind && journeyKind !== "dfd" ? journeyKind : null;
@@ -326,6 +330,8 @@ export default function ProcessoLicitatorio() {
           pendingAction={journeyExport.pending?.kind === journeyKind ? journeyExport.pending.action : null}
           exportBusy={!!journeyExport.pending}
           hasUnsavedEdits={stageDirty}
+          outdatedKinds={currency?.filter((c) => c.state === "OUTDATED").map((c) => c.kind)}
+          currencyNote={exportCurrencyNote(currency?.find((c) => c.kind === journeyKind))}
         />
       )}
 
@@ -371,22 +377,23 @@ function StagePanel({
     case "overview":
       return <ProcessOverview processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} />;
     case "dfd":
-      return <DFDWorkspace processId={processId} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
+      return <DFDWorkspace processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
     case "price":
-      return <PesquisaPrecosWorkspace processId={processId} onReviewItems={() => onNavigate?.("items")} />;
+      return <PesquisaPrecosWorkspace processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} onReviewItems={() => onNavigate?.("items")} />;
     case "contract_items":
-      return <ProcurementItemsWorkspace processId={processId} />;
+      return <ProcurementItemsWorkspace processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} />;
     case "items":
       return (
         <ItemIntelligenceWorkspace
           processId={processId}
           onOpenItem={onOpenItem}
+          onOpenContractItems={() => onNavigate?.("contract_items")}
         />
       );
     case "etp":
-      return <ETPWorkspace processId={processId} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
+      return <ETPWorkspace processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
     case "tr":
-      return <TRWorkspace processId={processId} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
+      return <TRWorkspace processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
     case "edital":
       return <EditalWorkspace processId={processId} onOpenTr={() => onNavigate?.("tr")} onOpenStage={(stage) => onNavigate?.(stage)} onDirtyChange={onDirtyChange} />;
     default:

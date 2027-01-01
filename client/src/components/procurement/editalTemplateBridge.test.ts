@@ -86,7 +86,8 @@ describe("guardas estruturais", () => {
   });
   it("em BOUND envia o pin EXATO do TR (nunca latest) e o botão deixa claro o motor", () => {
     // PROMPT 14.3 — o pin exato vai como `officialPins` (TR oficial) OU `preliminaryPins` (minuta do TR), decidido por `trPinsPayload`.
-    expect(ws).toContain("...trPinsPayload(trPin), idempotencyKey: editalKey");
+    expect(ws).toContain("const pin = updatePin ?? trPin;"); // atualização em um clique: a minuta do TR que a pessoa viu como atual; o servidor confere
+    expect(ws).toContain("...trPinsPayload(pin), idempotencyKey: editalKey");
     // O botão agora vive em EditalGenerateCta (CTA ciente de prontidão); a workspace só soma as regras de desabilitação.
     expect(ws).toContain("<EditalGenerateCta");
     expect(read("client/src/components/procurement/EditalGenerateCta.tsx")).toContain("Gerar edital com modelo institucional");

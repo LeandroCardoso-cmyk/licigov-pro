@@ -104,7 +104,7 @@ describe("tela do Edital", () => {
   it("a proposta e a minuta usam o mesmo TR exato; a confirmação repete o mesmo pedido", () => {
     expect(src).toContain("assisted.request({ ...boundParams, ...trPinsPayload(trPin) })");
     expect(src).toContain("aiExecutionIds: [execution]");
-    expect(src).toContain("handleGenerate(true, pendingRequest.current.execution, pendingRequest.current.okText)");
+    expect(src).toContain("handleGenerate(true, pendingRequest.current.execution, pendingRequest.current.okText, pendingRequest.current.pin)");
   });
   it("proposta recebida e ainda não usada é reaproveitada; sem proposta nova ou sem o estado da minuta, a atual não é recomposta", () => {
     const hook = readFileSync(path.resolve("client/src/components/procurement/EditalAssistedDraft.tsx"), "utf8");

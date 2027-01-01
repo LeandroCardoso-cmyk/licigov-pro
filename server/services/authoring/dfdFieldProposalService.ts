@@ -17,6 +17,7 @@ import { CANONICAL_INGESTION_FLAG } from "../ingestionUploadService";
 import { generatePayloadHash, reviveIdempotent, runReplaySafeGeneration } from "../procurementProcessService";
 import { resolveProcurementContext } from "../canonicalContextService";
 import { listProvenanceByCorrelation } from "../../db/cognitiveProvenance";
+import { demandTableOf } from "../demandDocumentService";
 import { businessDomainOfSubject } from "../../db/contractingSubject";
 import { recordProcessEvent } from "../../db/procurement";
 import { canonicalDigest } from "../../domain/canonicalJson";
@@ -105,6 +106,15 @@ export function buildFieldProposalPrompt(p: { facts: readonly string[]; fields: 
   ].join("\n");
 }
 
+/** Proposta da quantidade a partir da tabela do documento: valor completo, com a própria tabela (trecho literal) como evidência; vai para conferência como as demais. */
+function withDemandTable(r: DfdProposalResult, pending: readonly ProposalField[], table: ReturnType<typeof demandTableOf>): DfdProposalResult {
+  const field = pending.find((f) => f.name === QUANTITY);
+  if (!field || table === null) return r;
+  const proposals = new Map(r.proposals.map((p) => [p.name, p]));
+  proposals.set(QUANTITY, { name: QUANTITY, label: field.label, kind: "fato_extraido", value: table.text, evidence: { origin: "documento", excerpt: table.excerpt } });
+  return { ...r, proposals: pending.flatMap((f) => proposals.get(f.name) ?? []), gaps: r.gaps.filter((g) => g.name !== QUANTITY) };
+}
+
 const executionKey = (clientKey: string): string => `dfdf:${createHash("sha256").update(clientKey, "utf8").digest("base64url")}`;
 
 /** Compatibilidade da rota e dos consumidores do DFD. */
@@ -152,6 +162,8 @@ export async function proposeDocumentFields(params: {
     truncated: staging.content.length > MAX_SOURCE_CHARS, ...(isDfd ? {} : { documentKind: imported!.kind }),
   } : null;
 
+  // Quantidades em TABELA no documento são lidas pelo próprio servidor (linhas da importação), como o contato: não dependem da IA.
+  const demandTable = isDfd && staging ? demandTableOf(staging.content) : null;
   const pendingNames = new Set(pending.map((f) => f.name));
   const recorded = isDfd ? governed.currentBySource.PROCESS ?? {} : {};
   const quantity = composition.itemsQuantity?.itemsText ?? (typeof recorded[QUANTITY] === "string" ? recorded[QUANTITY] as string : null);
@@ -168,7 +180,7 @@ export async function proposeDocumentFields(params: {
   // O contato é lido pelo servidor; sem documento, só a redação que admite apoio nos dados do processo é pedida.
   const asked = [...pending, ...(document === null ? [] : known)].filter((f) => {
     const policy = Object.hasOwn(profile.policy, f.name) ? profile.policy[f.name] : undefined;
-    return !!policy && f.name !== CONTACT && (document !== null || policy.mode === "technical" || (policy.mode === "writing" && !policy.documentOnly));
+    return !!policy && f.name !== CONTACT && !(f.name === QUANTITY && demandTable !== null && pendingNames.has(QUANTITY)) && (document !== null || policy.mode === "technical" || (policy.mode === "writing" && !policy.documentOnly));
   });
   if (document === null && asked.length === 0) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Nenhum documento importado legível neste processo e nada pode ser proposto só com os dados registrados. Informe os campos em \"Complementar informações\"." });
@@ -228,7 +240,7 @@ export async function proposeDocumentFields(params: {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "A IA respondeu fora do formato esperado e a resposta foi descartada. Nada foi alterado. Tente de novo ou informe os campos manualmente." });
         }
       }
-      const interpreted = interpretProposals(parsed, { pending, registered: known, source: document, facts: facts.join("\n"), policy: profile.policy });
+      const interpreted = withDemandTable(interpretProposals(parsed, { pending, registered: known, source: document, facts: facts.join("\n"), policy: profile.policy }), pending, demandTable);
       const assistedDraftId = canonicalDigest({ op: "assisted_draft", org: params.organizationId, user: params.actorUserId, key: params.idempotencyKey, payloadHash }).slice(0, 20);
       const basis: ProposalBasis = { contextDigest: processFactsDigest(ctx), texts: Object.fromEntries(texts.map((t) => [t.path, registeredTextHash(t.value)])), absentImports };
       const warnings = [
