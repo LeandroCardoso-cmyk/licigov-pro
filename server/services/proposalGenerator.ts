@@ -9,10 +9,8 @@
  * Todos os documentos incluem justificativa técnica baseada na Lei 14.133/2021
  */
 
-import { Document, Packer, Paragraph, TextRun, AlignmentType, HeadingLevel } from 'docx';
+import { Document, Packer, Paragraph, AlignmentType, HeadingLevel } from 'docx';
 import PDFDocument from 'pdfkit';
-import fs from 'fs';
-import path from 'path';
 
 interface ProposalData {
   orgaoNome: string;

@@ -194,10 +194,10 @@ export interface AnswerConsultationParams {
 }
 
 /**
- * Vigência — os valores em reais escritos na Lei nº 14.133 são atualizados todo ano por ato do Poder Executivo federal (art. 182), e o ato do ano não
+ * Vigência — os valores em reais escritos na Lei nº 14.133 são atualizados todo ano por decreto (art. 182), e o decreto do ano não
  * está no acervo. Citar o valor do texto da lei sem este aviso induziria a erro.
  */
-const STATUTORY_VALUES_NOTE = "Os valores em reais do texto da Lei nº 14.133/2021 são atualizados todo ano por ato do Poder Executivo federal (art. 182). O ato do ano não está no acervo consultado: confirme o valor vigente antes de usar.";
+const STATUTORY_VALUES_NOTE = "Os valores em reais do texto da Lei nº 14.133/2021 são atualizados todo ano por decreto (art. 182). O decreto do ano não está no acervo consultado: confirme o valor vigente antes de usar.";
 const quotesStatutoryValue = (a: InstitutionalConsultationAnswer): boolean =>
   /R\$\s?\d|\d\s*(?:mil|milh(?:ão|ões))\s*(?:de\s+)?reais/i.test(a.answer) && a.passages.some((p) => /R\$\s?\d/.test(p.text) && a.documents.some((d) => d.documentId === p.documentId && /14\.?133/.test(d.title)));
 

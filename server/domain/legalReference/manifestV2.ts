@@ -19,7 +19,7 @@
 import { sha256Hex } from "./contentHash";
 import { byLocatorAndStart } from "./storedSetIntegrity";
 import {
-  LEGAL_REFERENCE_V1_ENTRIES, LEGAL_REFERENCE_V1_META, LEGAL_REFERENCE_V1_OVERRIDES,
+  LEGAL_REFERENCE_V1_ENTRIES, LEGAL_REFERENCE_V1_META,
   type LegalReferenceEntryV1, type ManifestHashes,
 } from "./manifestV1";
 
