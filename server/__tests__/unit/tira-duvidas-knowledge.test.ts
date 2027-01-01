@@ -351,9 +351,13 @@ describe("normas de 2027", () => {
     expect(read(q, Y27)).toMatch(/art\. 75, caput, inciso I/);
   });
   it("2028 não recebe a ficha de 2027", () => expect(read("Qual o limite de dispensa para compras?", Y28)).not.toMatch(/68\.817,19|65\.492,11/));
-  it("MEI ao lado de ME/EPP não tira a base da cota; só MEI traz o inciso IV", () => {
-    for (const q of ["Existe cota reservada para MEI, ME e EPP em bens divisíveis?", "A licitação exclusiva para ME, EPP e MEI é obrigatória até que valor?"]) expect(read(q, Y27)).toContain("25%");
-    expect(read("Posso fazer licitação exclusiva para MEI?", Y27)).toContain("IV -");
+  it("pergunta de ME, EPP ou MEI traz sempre o teto, a cota e a exclusividade de MEI; informática não traz o art. 44-A", () => {
+    for (const q of ["Existe cota reservada para MEI, ME e EPP em bens divisíveis?", "A licitação exclusiva para ME, EPP e MEI é obrigatória até que valor?", "A cota reservada para MEI e pequenas empresas é obrigatória?", "Licitação exclusiva para microempreendedor individual e pequenas empresas: até que valor?", "Me explica a licitação exclusiva para MEI?", "Posso fazer licitação exclusiva para MEI?"]) {
+      const text = read(q, Y27);
+      expect(text, q).toContain("25%");
+      expect(text, q).toContain("IV -");
+      expect(text, q).toContain("R$ 137.634,36");
+    }
     expect(read("Quero comprar equipamentos de informática para a secretaria de saúde, como faço o ETP?", Y27)).not.toContain("44-A");
   });
 

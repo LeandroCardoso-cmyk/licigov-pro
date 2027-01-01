@@ -20380,13 +20380,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/tira-duvidas-knowledge.test.ts": {
-    "mtime": 1798789231.233774,
-    "ast_hash": "4cd37050130afab43d432eac5ef4a003",
+    "mtime": 1798789443.6004343,
+    "ast_hash": "52e13914bb034436a9355370fe54ff09",
     "semantic_hash": ""
   },
   "server/domain/consultationKnowledge/catalog.ts": {
-    "mtime": 1798789231.233774,
-    "ast_hash": "d9c15b61cc67d2d46ed409f8c58fe7d7",
+    "mtime": 1798789443.599631,
+    "ast_hash": "3318b2336f9f321e349b211bf09f0d51",
     "semantic_hash": ""
   },
   "server/domain/consultationKnowledge/excerpt.ts": {
