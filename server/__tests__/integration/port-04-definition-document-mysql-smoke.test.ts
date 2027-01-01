@@ -36,8 +36,8 @@ import { resolvePendingSlotsForTest } from "../helpers/slotResolutionFixture";
 
 const DB = process.env.DATABASE_URL;
 const RUN = Date.now().toString(36);
-const ORG = 996471;
-const ORG_X = 996472;
+const ORG = 996561;
+const ORG_X = 996562;
 const VERSION = `${PORT_04_BASE_VERSION}${PORT_04_SUFFIX}`;
 const TR = "Termo de Referência", PB = "Projeto Básico";
 const NEUTRAL = "[texto sintético de teste de mecanismo; sem revisão humana]";

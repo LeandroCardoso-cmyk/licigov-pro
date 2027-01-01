@@ -117,6 +117,7 @@ describe("recoverComposedEditalContext — somente leitura", () => {
       scope: { modality: "pregao", form: "eletronico", platform: "bll" },
       trPin: { documentId: "TR-DOC", version: 2, contentHash: "c".repeat(64) },
       trPreliminaryPin: null,   // PROMPT 14.3 — composto com o TR oficial: nenhuma referência preliminar
+      definitionKind: "TR",     // PORT-04 — tipo do documento do Anexo I usado na composição
     });
     expect(tplDb.listBindings).toHaveBeenCalledWith(2, { documentKind: "edital" });
   });

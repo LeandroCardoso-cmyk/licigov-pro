@@ -28,9 +28,10 @@ describe("ampliação progressiva por tipo documental", () => {
     expect(progressiveScopeFor("contr_direta")).toEqual({ absentDocumentRefs: true, governedLifecycle: true });
     // preparação ≠ emissão: citação ausente de DFD/Pesquisa/ETP vira lacuna explícita; a emissão recompõe em STRICT sem escopo
     expect(progressiveScopeFor("projeto_basico")).toEqual({ absentDocumentRefs: true, governedLifecycle: true });
-    // LICIGOV-FAST MINUTA PRIMEIRO (HD-01-A): a minuta pode vir antes dos itens; o Edital não ganha nenhuma outra ampliação (pino preliminar do TR próprio)
+    // LICIGOV-FAST MINUTA PRIMEIRO (HD-01-A): a minuta pode vir antes dos itens; o Edital não ganha a ampliação geral de citações (pino preliminar do TR próprio)
     for (const k of ["etp", "pesquisa_precos", "tr"] as const) expect(progressiveScopeFor(k)).toEqual({ absentDocumentRefs: true, governedLifecycle: true, absentItems: true });
-    expect(progressiveScopeFor("edital")).toEqual({ absentItems: true });
+    // PORT-04: só o documento citado DENTRO de ramo (Anexo I como TR ou Projeto Básico) pode faltar na minuta; TR incondicional continua exigido.
+    expect(progressiveScopeFor("edital")).toEqual({ absentItems: true, absentBranchDocumentRefs: true });
     // sem ampliação: DFD (não cita outros), contratos e pareceres
     for (const k of ["dfd", "contrato", "aditivo", "apostilamento", "parecer"] as const) expect(progressiveScopeFor(k)).toBeUndefined();
   });

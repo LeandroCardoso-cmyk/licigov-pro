@@ -15375,8 +15375,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/m8-visual-homologation.test.ts": {
-    "mtime": 1798662182.6152534,
-    "ast_hash": "633c4f8041d1576bbc717542d3028e04",
+    "mtime": 1798819369.1267855,
+    "ast_hash": "51c9f950963733943c737fc3c4263408",
     "semantic_hash": ""
   },
   "shared/documentMarkers.ts": {
@@ -18635,8 +18635,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/direct-procurement-progressive-draft-01.test.ts": {
-    "mtime": 1798761294.3389935,
-    "ast_hash": "bd147bb5da8cb3ec4398bc44f9ddfcd4",
+    "mtime": 1798819369.1258705,
+    "ast_hash": "6d5a8c543e8f2401e17f7dad5c223f6c",
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
@@ -20385,7 +20385,7 @@
     "semantic_hash": ""
   },
   "docs/audits/model-portfolio-readiness-03/matrix.json": {
-    "mtime": 1798818063.7251487,
+    "mtime": 1798818880.3051972,
     "ast_hash": "91d7c0e7efdb1fd9560893012070a39f",
     "semantic_hash": ""
   },
@@ -20410,7 +20410,7 @@
     "semantic_hash": ""
   },
   "docs/audits/model-portfolio-readiness-03/MATRIX.md": {
-    "mtime": 1798818063.7251487,
+    "mtime": 1798818880.3051972,
     "ast_hash": "492924900fb6afe7e30b3264d3ab81f5",
     "semantic_hash": ""
   },
@@ -20695,8 +20695,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/port-04-definition-document-mysql-smoke.test.ts": {
-    "mtime": 1798818661.9899216,
-    "ast_hash": "b001b0b28dc406600a0c6f50eae14e41",
+    "mtime": 1798819369.125055,
+    "ast_hash": "9c032c41d638febcaf2cc4a05197bafb",
     "semantic_hash": ""
   },
   "server/__tests__/unit/port-04-concorrencia-candidates.test.ts": {
