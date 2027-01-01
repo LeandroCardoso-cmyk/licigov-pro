@@ -36,6 +36,8 @@ export default function OperationRecordWizard({ onCreated }: OperationRecordWiza
       void utils.departmentOperation.dashboard.invalidate();
       void utils.departmentOperation.indicators.invalidate();
       void utils.departmentOperation.monitoringPanel.invalidate();
+      void utils.departmentOperation.monitoringPage.invalidate();
+      void utils.departmentOperation.agenda.invalidate();
       void utils.departmentOperation.calendar.invalidate();
       onCreated?.(res.record.id);
       setNumber(""); setObject(""); setModality(""); setCurrentStage("");

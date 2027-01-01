@@ -53,10 +53,16 @@ export function normalizeSearch(text: string): string {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-/** Exercício: o ano que consta no número do processo; sem ano no número, o ano de criação do registro. */
+const localYear = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric" });
+
+/**
+ * Exercício: o ano que consta no número do processo; sem ano no número, o de criação do registro (horário de Brasília). Quando dois
+ * grupos parecem ano ("1987/2026"), vale o que coincide com a criação; senão, o último.
+ */
 export function exerciseOf(row: Pick<ProcessListRow, "processNumber" | "createdAt">): string {
-  const inNumber = /(?:^|\D)((?:19|20)\d{2})(?!\d)/.exec(row.processNumber);
-  return inNumber ? inNumber[1] : row.createdAt.slice(0, 4);
+  const created = localYear.format(new Date(row.createdAt));
+  const inNumber: readonly string[] = row.processNumber.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/g) ?? [];
+  return inNumber.length === 0 || inNumber.includes(created) ? created : inNumber[inNumber.length - 1];
 }
 
 const distinct = (values: readonly string[]): string[] => [...new Set(values.filter(Boolean))].sort();

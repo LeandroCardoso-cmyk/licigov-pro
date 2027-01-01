@@ -30,6 +30,8 @@ export default function OperationalRecordList({ focusRecordId }: { focusRecordId
     void utils.departmentOperation.dashboard.invalidate();
     void utils.departmentOperation.indicators.invalidate();
     void utils.departmentOperation.monitoringPanel.invalidate();
+    void utils.departmentOperation.monitoringPage.invalidate();
+    void utils.departmentOperation.agenda.invalidate();
     void utils.departmentOperation.calendar.invalidate();
     void utils.departmentOperation.timeline.invalidate();
   };

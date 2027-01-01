@@ -19,7 +19,7 @@ const panel = (items: TvItem[] = [], scope = "a"): TvPanel => ({
 const ready = (at = 1_000): TvState => tvReducer(INITIAL_TV_STATE, { type: "ok", panel: panel([item(1)]), at });
 
 describe("estado da leitura", () => {
-  it.each([["UNAUTHORIZED", "session"], ["FORBIDDEN", "access"], ["NOT_FOUND", "access"], ["BAD_REQUEST", "context"]])("%s ⇒ bloqueia e apaga os dados", (code, blocked) => {
+  it.each([["UNAUTHORIZED", "session"], ["FORBIDDEN", "access"], ["NOT_FOUND", "access"], ["BAD_REQUEST", "organization"]])("%s ⇒ bloqueia e apaga os dados", (code, blocked) => {
     const s = tvReducer(ready(), { type: "error", code });
     expect(s).toMatchObject({ panel: null, lastOkAt: null, scope: null, blocked });
     // Bloqueado não volta sozinho, nem por resposta atrasada.
@@ -41,6 +41,14 @@ describe("estado da leitura", () => {
     expect(isStale(s, 1_001)).toBe(true);
     expect(tvReducer(s, { type: "tick", at: 1_000 + EXPIRE_AFTER_MS - 1 }).panel).not.toBeNull();
     expect(tvReducer(s, { type: "tick", at: 1_000 + EXPIRE_AFTER_MS })).toMatchObject({ panel: null, expired: true });
+  });
+  it("na pausa a tela não muda, mas o acesso continua conferido e a recusa apaga", () => {
+    const s = tvReducer(ready(), { type: "ok", panel: panel([item(9)]), at: 500_000, frozen: true });
+    expect([s.panel?.items[0].key, s.lastOkAt, s.checkedAt]).toEqual(["1", 1_000, 500_000]);
+    expect(isStale(s, 500_000)).toBe(true);
+    expect(tvReducer(s, { type: "tick", at: 1_000 + EXPIRE_AFTER_MS }).panel).not.toBeNull();
+    expect(tvReducer(s, { type: "ok", panel: panel([], "b"), at: 600_000, frozen: true }).blocked).toBe("context");
+    expect(tvReducer(s, { type: "error", code: "FORBIDDEN" })).toMatchObject({ panel: null, blocked: "access" });
   });
   it("sem falha só fica desatualizado após o limite (pausa)", () => {
     expect([isStale(ready(), 1_000 + STALE_AFTER_MS - 1), isStale(ready(), 1_000 + STALE_AFTER_MS)]).toEqual([false, true]);
@@ -67,6 +75,10 @@ describe("apresentação", () => {
     const out = html(panel(), "dia");
     expect(out).toContain("Nenhum compromisso registrado para hoje.");
     expect(out).toContain("<strong>0</strong>");
+  });
+  it("virada do dia sem leitura nova: contadores de ontem não são exibidos como de hoje", () => {
+    const out = renderToStaticMarkup(createElement(TvBoard, { panel: panel([item(1)]), today: "2027-01-01", view: "dia" }));
+    expect(out).toContain("<strong>—</strong>");
   });
   it("relógio e data no fuso do painel (virada do dia em Brasília, não em UTC)", () => {
     const at = Date.parse("2027-01-01T01:30:00Z");

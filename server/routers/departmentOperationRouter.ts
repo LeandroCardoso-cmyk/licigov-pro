@@ -6,9 +6,10 @@
  * relatórios. Apenas consolida/acompanha/recomenda — nunca cria licitações/contratos/
  * pareceres. tenantProcedure, multi-tenant.
  */
-import { createHash } from "crypto";
+import { createHmac } from "crypto";
 import { z } from "zod";
 import { institutionalProcedure, router, tenantProcedure } from "../_core/trpc";
+import { AUTH_CONFIG } from "../config/auth";
 import { getOrganizationById } from "../db";
 import { AGENDA_CATEGORIES, AGENDA_PERIODS, AGENDA_URGENCIES } from "../../shared/operationalAgenda";
 import { validLocalDate } from "../domain/operationRecordSchedule";
@@ -81,7 +82,7 @@ export const departmentOperationRouter = router({
       const organization = await getOrganizationById(organizationId);
       return getTvPanel({
         organizationId, organizationName: organization?.nome ?? "", elevatedSession: ctx.institutionalAuthority.role !== "viewer",
-        scope: createHash("sha256").update(`tv:${organizationId}:${ctx.user.id}`).digest("hex").slice(0, 16),
+        scope: createHmac("sha256", AUTH_CONFIG.jwtSecret).update(`tv:${organizationId}:${ctx.user.id}`).digest("hex").slice(0, 16),
         today: todayIso(), now: new Date().toISOString(),
       });
     }),

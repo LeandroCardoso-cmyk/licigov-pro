@@ -12,12 +12,14 @@ export const EXPIRE_AFTER_MS = 10 * 60_000;
 const BACKOFF_BASE_MS = 15_000;
 const BACKOFF_MAX_MS = 5 * 60_000;
 
-export type TvBlock = "session" | "access" | "context";
+export type TvBlock = "session" | "access" | "context" | "organization";
 
 export interface TvState {
   readonly panel: TvPanel | null;
   /** Instante local da última resposta aceita. */
   readonly lastOkAt: number | null;
+  /** Última vez em que o servidor confirmou o acesso (na pausa, a tela não muda, mas o acesso continua sendo conferido). */
+  readonly checkedAt: number | null;
   readonly failures: number;
   readonly blocked: TvBlock | null;
   /** Leitura retirada da tela por falta de reconferência. */
@@ -27,15 +29,15 @@ export interface TvState {
 }
 
 export type TvAction =
-  | { type: "ok"; panel: TvPanel; at: number }
+  | { type: "ok"; panel: TvPanel; at: number; frozen?: boolean }
   | { type: "error"; code: string | null }
   | { type: "tick"; at: number }
   | { type: "context" }
   | { type: "restart" };
 
-export const INITIAL_TV_STATE: TvState = { panel: null, lastOkAt: null, failures: 0, blocked: null, expired: false, scope: null };
+export const INITIAL_TV_STATE: TvState = { panel: null, lastOkAt: null, checkedAt: null, failures: 0, blocked: null, expired: false, scope: null };
 
-const BLOCK_BY_CODE: Readonly<Record<string, TvBlock>> = { UNAUTHORIZED: "session", FORBIDDEN: "access", BAD_REQUEST: "context", NOT_FOUND: "access" };
+const BLOCK_BY_CODE: Readonly<Record<string, TvBlock>> = { UNAUTHORIZED: "session", FORBIDDEN: "access", BAD_REQUEST: "organization", NOT_FOUND: "access" };
 
 const block = (reason: TvBlock): TvState => ({ ...INITIAL_TV_STATE, blocked: reason });
 
@@ -45,15 +47,16 @@ export function tvReducer(state: TvState, action: TvAction): TvState {
   switch (action.type) {
     case "ok":
       if (state.scope !== null && state.scope !== action.panel.scope) return block("context");
-      return { panel: action.panel, lastOkAt: action.at, failures: 0, blocked: null, expired: false, scope: action.panel.scope };
+      if (action.frozen && state.panel) return { ...state, checkedAt: action.at, failures: 0 };
+      return { panel: action.panel, lastOkAt: action.at, checkedAt: action.at, failures: 0, blocked: null, expired: false, scope: action.panel.scope };
     case "error": {
       const reason = action.code ? BLOCK_BY_CODE[action.code] : undefined;
       return reason ? block(reason) : { ...state, failures: state.failures + 1 };
     }
     // Sessão ou órgão mudou em outra aba: some já; a leitura seguinte confirma (mesmo escopo) ou bloqueia.
-    case "context": return { ...state, panel: null, lastOkAt: null };
+    case "context": return { ...state, panel: null, lastOkAt: null, checkedAt: null };
     case "tick":
-      return state.panel && state.lastOkAt !== null && action.at - state.lastOkAt >= EXPIRE_AFTER_MS
+      return state.panel && state.checkedAt !== null && action.at - state.checkedAt >= EXPIRE_AFTER_MS
         ? { ...state, panel: null, expired: true } : state;
     default: return state;
   }

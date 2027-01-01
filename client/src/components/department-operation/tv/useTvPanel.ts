@@ -6,6 +6,8 @@ import { errorCode, INITIAL_TV_STATE, nextDelay, tvReducer } from "./tvState";
 const REQUEST_TIMEOUT_MS = 20_000;
 
 /**
+ * Na pausa a tela congela, mas o acesso continua sendo reconferido: revogação e sessão encerrada valem no mesmo intervalo.
+ *
  * Leitura periódica do Modo TV. A resposta fica SÓ no estado deste componente: não entra no cache de consultas nem em storage, então
  * sair da tela, bloquear ou expirar não deixa cópia. Nenhuma chamada renova ou prolonga a sessão.
  */
@@ -17,13 +19,16 @@ export function useTvPanel(paused: boolean) {
   const client = useRef(utils.client);
   client.current = utils.client;
 
-  const load = useCallback(async () => {
+  const frozen = useRef(paused);
+  frozen.current = paused;
+
+  const load = useCallback(async (force = false) => {
     const id = ++request.current;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
       const panel = await client.current.departmentOperation.tvPanel.query(undefined, { signal: controller.signal });
-      if (id === request.current) dispatch({ type: "ok", panel, at: Date.now() });
+      if (id === request.current) dispatch({ type: "ok", panel, at: Date.now(), frozen: frozen.current && !force });
     } catch (error) {
       if (id === request.current) dispatch({ type: "error", code: errorCode(error) });
     } finally {
@@ -39,10 +44,10 @@ export function useTvPanel(paused: boolean) {
 
   // Agenda a próxima leitura só depois que a anterior termina (nunca há duas em paralelo por temporizador).
   useEffect(() => {
-    if (nonce === 0 || paused || state.blocked) return;
+    if (nonce === 0 || state.blocked) return;
     const t = setTimeout(() => void load(), nextDelay(state.failures));
     return () => clearTimeout(t);
-  }, [nonce, paused, state.blocked, state.failures, load]);
+  }, [nonce, state.blocked, state.failures, load]);
 
   useEffect(() => {
     const t = setInterval(() => dispatch({ type: "tick", at: Date.now() }), 5_000);

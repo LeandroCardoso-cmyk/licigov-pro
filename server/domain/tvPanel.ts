@@ -35,17 +35,17 @@ const NUMBER_ACRONYMS = new Set([
   "ARP", "ATA", "CC", "CD", "CE", "CP", "CR", "CRED", "CT", "CTR", "DISP", "DL", "IN", "INEX", "PA", "PE", "PL", "PP", "PROC", "RP", "SRP", "TP",
 ]);
 
+/** Sequencial/ano ("12/2026", "0001-5/26", "1.234/2026") ou ano/sequencial ("2026/0012"), com até duas siglas antes. */
+const ADMINISTRATIVE_NUMBER = /^(?:[A-Z]{1,5}[ .-]{0,2}){0,2}(?:(?:\d{1,6}|\d{1,3}\.\d{3})(?:-\d{1,3})?\/(?:(?:19|20)\d{2}|\d{2})|(?:19|20)\d{2}\/\d{1,6})$/;
+
 /**
- * Número administrativo exibível: só dígitos, siglas administrativas conhecidas e separadores (ex.: "2026/0012", "PE-012/2026"). O campo
- * é de digitação livre, então qualquer outra forma (nome de pessoa, 11 dígitos que podem ser CPF) é omitida, nunca truncada.
+ * Número administrativo exibível. O campo é de digitação livre, então qualquer outra forma (nome, CPF, RG, telefone, data) é omitida,
+ * nunca truncada.
  */
 export function safeAdministrativeNumber(raw: string | null | undefined): string | null {
   const text = (raw ?? "").trim();
-  if (text.length === 0 || text.length > 30 || !/\d/.test(text)) return null;
-  if (!/^[0-9A-Z ./-]+$/.test(text)) return null;
-  if ((text.match(/[A-Z]+/g) ?? []).some((letters) => !NUMBER_ACRONYMS.has(letters))) return null;
-  const digits = text.replace(/\D/g, "");
-  return digits.length === 11 || digits.length > 12 ? null : text;
+  if (text.length > 30 || !ADMINISTRATIVE_NUMBER.test(text)) return null;
+  return (text.match(/[A-Z]+/g) ?? []).every((letters) => NUMBER_ACRONYMS.has(letters)) ? text : null;
 }
 
 const referenceKey = (type: string, id: string): string => `${type}|${id}`;
@@ -63,11 +63,15 @@ export function buildTvPanel(input: {
   readonly references: ReadonlyMap<string, TvReference>;
 }): TvPanel {
   const seen = new Set<string>();
+  const slot = (e: TvSourceEvent): string => `${referenceKey(e.referenceType, e.referenceId ?? "")}|${e.eventDate}|${e.eventTime}`;
+  const specific = new Set(input.events.filter((e) => e.referenceId && e.eventType !== "manual" && e.alertOffsetDays === 0).map(slot));
   const projected: Array<Omit<TvItem, "key">> = [];
   for (const e of input.events) {
     if (e.alertOffsetDays > 0 || !TV_EVENT_TYPES.has(e.eventType) || !isIsoDate(e.eventDate)) continue;
     const ref = e.referenceId ? input.references.get(referenceKey(e.referenceType, e.referenceId)) : undefined;
     if (ref?.recordType && HIDDEN_RECORD_TYPES.has(ref.recordType)) continue;
+    // A agenda genérica do registro cede lugar ao evento específico do mesmo registro, dia e horário.
+    if (e.eventType === "manual" && e.referenceId && specific.has(slot(e))) continue;
     // Mesmo compromisso registrado duas vezes (agenda do registro + evento vinculado) aparece uma vez.
     const identity = e.referenceId ? `${referenceKey(e.referenceType, e.referenceId)}|${e.eventType}|${e.eventDate}|${e.eventTime}` : e.id;
     if (seen.has(identity)) continue;

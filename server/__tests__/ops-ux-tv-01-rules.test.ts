@@ -92,8 +92,12 @@ describe("listagem de processos", () => {
     expect(page).toMatchObject({ total: 1, totalAll: 3, facets: { years: ["2026", "2025"], stages: ["DFD", "TR"], statuses: ["em_andamento", "rascunho"] } });
   });
   it("exercício: ano do número; sem ano, o de criação", () => {
-    expect(exerciseOf({ processNumber: "0012/2025", createdAt: "2026-01-01" })).toBe("2025");
-    expect(exerciseOf({ processNumber: "PE 12", createdAt: "2026-01-01" })).toBe("2026");
+    expect(exerciseOf({ processNumber: "0012/2025", createdAt: "2026-01-02T12:00:00Z" })).toBe("2025");
+    expect(exerciseOf({ processNumber: "PE 12", createdAt: "2026-01-02T12:00:00Z" })).toBe("2026");
+    expect(exerciseOf({ processNumber: "1987/2026", createdAt: "2026-05-01T12:00:00Z" })).toBe("2026");
+    expect(exerciseOf({ processNumber: "2026/2001", createdAt: "2026-05-01T12:00:00Z" })).toBe("2026");
+    // 31/12 às 22h de Brasília ainda é o exercício que termina.
+    expect(exerciseOf({ processNumber: "PE 12", createdAt: "2027-01-01T01:00:00Z" })).toBe("2026");
   });
 });
 
@@ -106,8 +110,8 @@ describe("Modo TV — projeção mínima", () => {
     elevatedSession: false, incomplete: false, events, references: new Map(references),
   });
   it("número: só formatos administrativos; nome, CPF e texto livre são omitidos", () => {
-    for (const ok of ["2026/0012", "PE-012/2026", "12/2026", "ATA 3/2026"]) expect(safeAdministrativeNumber(ok)).toBe(ok);
-    for (const bad of ["MARIA 2026", "Contrato João 1", "123.456.789-09", "12345678909", "12.345.678/0001-95", "sem numero", "", null, "PE 1 <b>"]) expect(safeAdministrativeNumber(bad)).toBeNull();
+    for (const ok of ["2026/0012", "PE-012/2026", "12/2026", "ATA 3/2026", "0001-5/26", "1.234/2026"]) expect(safeAdministrativeNumber(ok)).toBe(ok);
+    for (const bad of ["MARIA 2026", "Contrato João 1", "123.456.789-09", "12345678909", "12.345.678/0001-95", "sem numero", "12.345.678-9", "44 3532-1234", "12/10/1990", "", null, "PE 1 <b>"]) expect(safeAdministrativeNumber(bad)).toBeNull();
   });
   it("campo extra na origem (título, objeto, responsável) nunca chega ao payload", () => {
     const panel = build([{ ...ev({ id: "interno-1", referenceType: "operation_record", referenceId: "r1" }), title: "Reunião com MARIA DA SILVA", object: "sigiloso" } as TvSourceEvent], [["operation_record|r1", { number: "MARIA 1", recordType: "outro" }]]);
@@ -124,6 +128,11 @@ describe("Modo TV — projeção mínima", () => {
   });
   it("mesmo compromisso em duas fontes aparece e conta uma vez", () => {
     expect(build([ev({ id: "1", referenceType: "procurement_process", referenceId: "p" }), ev({ id: "2", referenceType: "procurement_process", referenceId: "p" })]).counters.today).toBe(1);
+  });
+  it("agenda genérica do registro cede ao evento específico do mesmo dia e horário", () => {
+    const ref = { referenceType: "operation_record", referenceId: "r" };
+    const panel = build([ev({ id: "1", eventType: "manual", ...ref }), ev({ id: "2", eventType: "certame", ...ref }), ev({ id: "3", eventType: "manual", eventTime: "15:00", ...ref })]);
+    expect(panel.items.map((i) => `${i.eventType} ${i.time}`)).toEqual(["certame 09:00", "manual 15:00"]);
   });
   it("sessões em 7 dias: hoje e mais seis, como na visão semanal", () => {
     expect(build([ev({ id: "1" }), ev({ id: "2", eventDate: "2027-01-06" }), ev({ id: "3", eventDate: "2027-01-07" })]).counters.sessions7d).toBe(2);

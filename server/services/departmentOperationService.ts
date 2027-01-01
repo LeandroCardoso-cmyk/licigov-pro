@@ -247,7 +247,10 @@ async function withDocumentProgress(organizationId: number, rows: readonly Monit
 }
 
 async function monitoringRows(params: { organizationId: number; today: string }): Promise<MonitoringRow[]> {
-  const { processes, directs, records } = await collect(params.organizationId);
+  const [processes, directs, records] = await Promise.all([
+    listProcesses(params.organizationId, READ_LIMIT), listDirectProcurementWorkspaces(params.organizationId, READ_LIMIT),
+    listOperationRecords(params.organizationId, READ_LIMIT, "active"),
+  ]);
   const concluded = new Set(["emitido", "arquivado", "concluido", "publicado"]);
 
   const fromProcesses: MonitoringRow[] = processes.map(p => ({
@@ -274,7 +277,7 @@ async function monitoringRows(params: { organizationId: number; today: string })
 export async function getCalendar(params: { organizationId: number; from: string; to: string }) {
   const [events, records] = await Promise.all([
     listOperationalEvents(params.organizationId, { from: params.from, to: params.to, limit: READ_LIMIT }),
-    listScheduledOperationRecords(params.organizationId, params.from, params.to),
+    listScheduledOperationRecords(params.organizationId, params.from, params.to, READ_LIMIT),
   ]);
   const sessions = await certameSessionEvents(params.organizationId, { from: params.from, to: params.to }, events);
   return [...events.map(e => ({ ...e, eventEndDate: "" })), ...records.map(recordCalendarEvent), ...sessions]
@@ -316,7 +319,7 @@ export async function getTvPanel(params: {
   ]);
   const sessions = await readCertameSessions(org, window, events);
   const source: TvSourceEvent[] = [
-    ...events.map(e => ({ ...e, eventEndDate: "" })), ...records.map(recordCalendarEvent), ...sessions.events,
+    ...events.map(e => ({ ...e, eventEndDate: "" })), ...records.filter(r => !isFinalizedOperationRecord(r.currentStage)).map(recordCalendarEvent), ...sessions.events,
   ];
   const idsOf = (...types: string[]): string[] => [...new Set(source.filter(e => types.includes(e.referenceType) && e.referenceId).map(e => e.referenceId as string))];
   const [processes, contracts, recordRefs] = await Promise.all([
@@ -372,8 +375,11 @@ export interface OperationalRecommendation {
  */
 export async function getRecommendations(params: { organizationId: number; today: string }): Promise<OperationalRecommendation[]> {
   assertKernelAccess(DOMAIN, "explainability");
-  const { legalPending, requestsPending } = await collect(params.organizationId);
-  const events = await listExpiringContractEvents(params.organizationId, params.today);
+  const [legalPending, requestsPending, events] = await Promise.all([
+    listLegalOpinionWorkspaces(params.organizationId, { activeOnly: true, limit: READ_LIMIT }),
+    listPendingForDomain(params.organizationId, LEGAL_DOMAIN, READ_LIMIT),
+    listExpiringContractEvents(params.organizationId, params.today),
+  ]);
   const out: OperationalRecommendation[] = [];
 
   const expiring = expiringContractRefs(events, params.today);

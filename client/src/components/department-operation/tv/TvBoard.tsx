@@ -41,7 +41,7 @@ function WeekView({ panel, today }: { panel: TvPanel; today: string }) {
         return (
           <div key={day} className="tv-day tv-card" data-today={day === today}>
             <h3>{day === today ? "Hoje" : shortDay(day)}</h3>
-            {items.length === 0 ? <p className="tv-empty">Sem compromissos</p> : <Items items={items} limit={WEEK_LIMIT} lead={timeOn(day)} />}
+            {items.length === 0 ? <p className="tv-empty">Sem registros</p> : <Items items={items} limit={WEEK_LIMIT} lead={timeOn(day)} />}
           </div>
         );
       })}
@@ -73,15 +73,16 @@ function MonthView({ panel, today }: { panel: TvPanel; today: string }) {
 
 export default function TvBoard({ panel, today, view }: { panel: TvPanel; today: string; view: TvViewMode }) {
   const next = upcoming(panel, today);
-  const { counters } = panel;
+  // Contadores são do dia da leitura: na virada do dia, sem leitura nova, não valem para hoje.
+  const counters = panel.today === today ? panel.counters : null;
   return (
     <div className="tv-body">
       {view === "dia" ? <DayView panel={panel} today={today} /> : view === "semana" ? <WeekView panel={panel} today={today} /> : <MonthView panel={panel} today={today} />}
       <aside className="tv-rail" aria-label="Resumo">
         <div className="tv-counters">
-          <div><strong>{counters.today}</strong><span>Compromissos hoje</span></div>
-          <div><strong>{counters.sessions7d}</strong><span>Sessões em 7 dias</span></div>
-          <div><strong>{counters.expirations30d}</strong><span>Vencimentos em 30 dias</span></div>
+          <div><strong>{counters?.today ?? "—"}</strong><span>Compromissos hoje</span></div>
+          <div><strong>{counters?.sessions7d ?? "—"}</strong><span>Sessões em 7 dias</span></div>
+          <div><strong>{counters?.expirations30d ?? "—"}</strong><span>Vencimentos em 30 dias</span></div>
         </div>
         <section className="tv-card" aria-label="Próximos compromissos">
           <h2>Próximos compromissos</h2>

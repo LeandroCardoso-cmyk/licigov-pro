@@ -86,6 +86,7 @@ describe.skipIf(!DB)("OPS-UX-TV-01 (MySQL real)", { timeout: 120_000 }, () => {
     ]);
     await bulk("operation_records", ["id", "organization_id", "record_type", "number", "object", "current_stage", "notes", "event_date", "event_time"], [
       ["otvr-tarefa", ORG, "tarefa", "5/2026", `Tarefa ${SECRET}`, "Em andamento", SECRET, addDays(TODAY, -3), ""],
+      ["otvr-final", ORG, "tarefa", "777/2026", "Tarefa concluída", "Finalizado", "", TODAY, "16:00"],
       ["otvr-parecer", ORG, "parecer_externo", "444/2026", `Parecer ${SECRET}`, "Em análise", SECRET, TODAY, "14:00"],
     ]);
   }, 180_000);
@@ -132,7 +133,7 @@ describe.skipIf(!DB)("OPS-UX-TV-01 (MySQL real)", { timeout: 120_000 }, () => {
     const { indicators } = await c.dashboard();
     expect(indicators).toMatchObject({ contractsExpiring: CONTRACTS, pendingTasks: 1 });
     const page = await c.monitoringPage({ pageSize: 10 });
-    expect(page.totalAll).toBe(PROCESSES + 2);
+    expect(page.totalAll).toBe(PROCESSES + 3);
     expect(page.rows).toHaveLength(10);
     expect(await c.monitoringPage({ search: "77/2019" })).toMatchObject({ total: 0 });
   });
@@ -142,7 +143,7 @@ describe.skipIf(!DB)("OPS-UX-TV-01 (MySQL real)", { timeout: 120_000 }, () => {
     expect(Object.keys(panel).sort()).toEqual(["counters", "elevatedSession", "generatedAt", "incomplete", "items", "organizationName", "scope", "timeZone", "today"]);
     for (const i of panel.items) expect(Object.keys(i).sort()).toEqual(["category", "date", "endDate", "eventType", "key", "number", "time"]);
     const text = JSON.stringify(panel);
-    for (const leak of [SECRET, "MARIA", "444/2026", "888/2026", "otv", "Sessão", "outro órgão"]) expect(text).not.toContain(leak);
+    for (const leak of [SECRET, "MARIA", "444/2026", "888/2026", "777/2026", "otv", "Sessão", "outro órgão"]) expect(text).not.toContain(leak);
     expect(panel).toMatchObject({ elevatedSession: false, incomplete: false, counters: { today: 2, sessions7d: 1, expirations30d: CONTRACTS } });
     expect(panel.items.find((i) => i.eventType === "assinatura")?.number).toBeNull();
     expect(panel.items.some((i) => i.number === `1/${year}`)).toBe(true);

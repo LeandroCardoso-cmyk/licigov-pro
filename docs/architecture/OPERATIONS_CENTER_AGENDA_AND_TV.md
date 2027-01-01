@@ -13,7 +13,7 @@ Origem: OPS-UX-TV-01. Nenhuma tabela, migration, flag ou permissão foi criada.
 - `procurementProcess.searchProcesses`: busca (número, objeto, unidade requisitante), filtros, ordem e página no servidor. As linhas já
   chegam restritas ao órgão e à geração ativa, então contagens e opções de filtro não revelam outro órgão.
 - **Etapa registrada**, **Situação** e **Documentos** são colunas separadas: minuta ou versão emitida nunca altera a etapa.
-- Exercício: o ano que consta no número; sem ano no número, o de criação do registro.
+- Exercício: o ano que consta no número; sem ano no número, o de criação do registro (horário de Brasília).
 
 ## Modo TV (`/centro-operacoes/tv`)
 - `departmentOperation.tvPanel` usa `institutionalProcedure("viewer")`: vínculo real e ativo, relido do banco a cada atualização.
@@ -22,8 +22,11 @@ Origem: OPS-UX-TV-01. Nenhuma tabela, migration, flag ou permissão foi criada.
   responsável, observação, documento, minuta, parecer e id interno não têm campo. Número fora do formato administrativo é omitido.
 - Os dados ficam só na memória da tela. Sessão encerrada, recusa, vínculo revogado ou troca de usuário/órgão apaga e bloqueia. Falha de
   rede mantém a última leitura sinalizada como desatualizada e a retira após 10 minutos sem confirmação.
-- Leitura a cada 60 s; com falha, tentativas em 15, 30, 60 s e assim por diante, até 5 min. Pausar interrompe leitura e alternância.
-- A sessão segue o prazo normal da conta: ao expirar, alguém precisa entrar de novo.
+- Leitura a cada 60 s; com falha, tentativas em 15, 30, 60 s e assim por diante, até 5 min. Pausar congela a tela e a
+  alternância, mas o acesso continua sendo reconferido no mesmo intervalo.
+- A sessão segue o prazo normal da conta: ao expirar, alguém precisa entrar de novo. Conta com mais de um vínculo escolhe o órgão antes de reabrir.
+- Se o banco ficar indisponível durante uma leitura, a autenticação não se confirma e a tela bloqueia (falha fechada): é preciso entrar
+  ou reabrir o Modo TV.
 
 ### Roteiro para homologação em TV física (ainda não realizada)
 1. Entrar com conta de **Visualizador** de um órgão sintético e abrir Centro de Operações → Modo TV.

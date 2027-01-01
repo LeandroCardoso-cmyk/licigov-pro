@@ -15,6 +15,7 @@ import "@/components/department-operation/tv/tv.css";
 const BLOCK_TEXT: Record<TvBlock, { title: string; text: string }> = {
   session: { title: "Sessão encerrada", text: "A agenda foi retirada da tela. Entre novamente para voltar a exibir o painel." },
   access: { title: "Acesso não autorizado", text: "Esta conta não tem vínculo ativo com o órgão. A agenda foi retirada da tela." },
+  organization: { title: "Selecione o órgão", text: "Esta conta tem acesso a mais de um ambiente. Escolha o órgão no menu e abra o Modo TV de novo." },
   context: { title: "Usuário ou órgão alterado", text: "A sessão mudou neste navegador. A agenda anterior foi retirada da tela." },
 };
 const EXIT_PATH = "/centro-operacoes?aba=calendario";
@@ -42,7 +43,8 @@ export default function ModoTV() {
     return () => clearTimeout(t);
   }, [rotate, paused, view, Boolean(panel)]);
 
-  const exit = React.useCallback(() => { leaveTvFullscreen(); navigate(EXIT_PATH); }, [navigate]);
+  const leaveTo = React.useCallback((path: string) => { leaveTvFullscreen(); navigate(path); }, [navigate]);
+  const exit = React.useCallback(() => leaveTo(EXIT_PATH), [leaveTo]);
 
   // Esc: em tela cheia o navegador só encerra a tela cheia (sem entregar a tecla); sair dela também sai do Modo TV.
   React.useEffect(() => {
@@ -102,19 +104,21 @@ export default function ModoTV() {
         <div role="alert" className="tv-message">
           <h2>{BLOCK_TEXT[blocked].title}</h2>
           <p>{BLOCK_TEXT[blocked].text}</p>
-          <button type="button" onClick={blocked === "session" ? () => { leaveTvFullscreen(); navigate("/login?returnTo=%2Fcentro-operacoes%2Ftv"); } : restart}>{blocked === "session" ? "Entrar" : "Tentar novamente"}</button>
+          {blocked === "session" ? <button type="button" onClick={() => leaveTo("/login?returnTo=%2Fcentro-operacoes%2Ftv")}>Entrar</button>
+            : blocked === "organization" ? <button type="button" onClick={() => leaveTo("/dashboard")}>Escolher órgão</button>
+              : <button type="button" onClick={restart}>Tentar novamente</button>}
         </div>
       ) : panel ? <TvBoard panel={panel} today={today} view={view} /> : state.expired ? (
         <div role="alert" className="tv-message">
           <h2>Agenda retirada da tela</h2>
-          <p>{paused ? "A atualização ficou pausada por mais de 10 minutos." : "O servidor não responde há mais de 10 minutos. Novas tentativas continuam."}</p>
-          <button type="button" onClick={() => { setPaused(false); void reload(); }}>Atualizar agora</button>
+          <p>O servidor não responde há mais de 10 minutos. Novas tentativas continuam.</p>
+          <button type="button" onClick={() => { setPaused(false); void reload(true); }}>Atualizar agora</button>
         </div>
       ) : state.failures > 0 ? (
         <div role="alert" className="tv-message">
           <h2>Não foi possível carregar a agenda</h2>
           <p>Uma nova tentativa será feita em instantes.</p>
-          <button type="button" onClick={() => void reload()}>Tentar agora</button>
+          <button type="button" onClick={() => void reload(true)}>Tentar agora</button>
         </div>
       ) : <div role="status" className="tv-message"><p>Carregando a agenda…</p></div>}
 
@@ -127,7 +131,7 @@ export default function ModoTV() {
         <div className="tv-controls" role="group" aria-label="Controles de exibição">
           {TV_VIEWS.map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{TV_VIEW_LABELS[v]}</button>)}
           <button type="button" aria-pressed={rotate} onClick={() => setRotate((r) => !r)}>Alternar visões</button>
-          <button type="button" aria-pressed={paused} onClick={() => { if (paused) void reload(); setPaused((p) => !p); }}>{paused ? "Retomar" : "Pausar"}</button>
+          <button type="button" aria-pressed={paused} onClick={() => { if (paused) void reload(true); setPaused((p) => !p); }}>{paused ? "Retomar" : "Pausar"}</button>
           <button type="button" onClick={toggleTheme}>Tema {resolvedTheme === "dark" ? "claro" : "escuro"}</button>
           <button type="button" onClick={requestTvFullscreen}>Tela cheia</button>
           <button type="button" onClick={exit}>Sair (Esc)</button>

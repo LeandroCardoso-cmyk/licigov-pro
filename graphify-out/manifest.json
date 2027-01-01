@@ -835,13 +835,13 @@
     "semantic_hash": ""
   },
   "client/src/components/department-operation/LegacyImportWizard.tsx": {
-    "mtime": 1798761439.4739587,
-    "ast_hash": "a637dec2bdd91a8a1a4ace17179981b3",
+    "mtime": 1798763110.2100582,
+    "ast_hash": "adeb25d7801b6781ef92a40a48ddd68c",
     "semantic_hash": ""
   },
   "client/src/components/department-operation/OperationRecordWizard.tsx": {
-    "mtime": 1798761439.4739587,
-    "ast_hash": "e8cff0b2801a8f9f131a20c8cf5f510f",
+    "mtime": 1798763110.2126026,
+    "ast_hash": "1132dc323e8e65a9eec3a177ae3d3880",
     "semantic_hash": ""
   },
   "client/src/components/department-operation/OperationalCalendar.test.ts": {
@@ -885,8 +885,8 @@
     "semantic_hash": ""
   },
   "client/src/components/department-operation/OperationalRecordList.tsx": {
-    "mtime": 1798761439.477959,
-    "ast_hash": "87b51c5efd99dd986987a0e6d295bd00",
+    "mtime": 1798763110.2132728,
+    "ast_hash": "bdbc7a2e2c2d7d1654a6371d623b3f4b",
     "semantic_hash": ""
   },
   "client/src/components/department-operation/OperationalTimeline.tsx": {
@@ -8725,8 +8725,8 @@
     "semantic_hash": ""
   },
   "server/routers/departmentOperationRouter.ts": {
-    "mtime": 1798761726.027729,
-    "ast_hash": "b45017170f5a4de71b9e198b1d31c6b7",
+    "mtime": 1798763110.2026308,
+    "ast_hash": "e413095c5926c54075364feedb21456d",
     "semantic_hash": ""
   },
   "server/routers/departmentTasksRouter.ts": {
@@ -9440,8 +9440,8 @@
     "semantic_hash": ""
   },
   "server/services/departmentOperationService.ts": {
-    "mtime": 1798761726.0273597,
-    "ast_hash": "cc42c9afc5a297f420d1b597a10735fd",
+    "mtime": 1798763110.202431,
+    "ast_hash": "d969f52e8d370fe0b4716e66f7914291",
     "semantic_hash": ""
   },
   "server/services/deploymentValidationService.ts": {
@@ -20340,8 +20340,8 @@
     "semantic_hash": ""
   },
   "client/src/components/department-operation/tv/TvBoard.tsx": {
-    "mtime": 1798762568.6923475,
-    "ast_hash": "65ccf7cdf563a7a2c9d9c3269b0e25a6",
+    "mtime": 1798763244.2067752,
+    "ast_hash": "7e0a695d9cfbdba1fa4fae2ea18cfc96",
     "semantic_hash": ""
   },
   "client/src/components/department-operation/tv/fullscreen.ts": {
@@ -20350,13 +20350,13 @@
     "semantic_hash": ""
   },
   "client/src/components/department-operation/tv/modoTv.test.ts": {
-    "mtime": 1798762246.044752,
-    "ast_hash": "dac7a954ba0b4dceca9c22947866958b",
+    "mtime": 1798763110.2137363,
+    "ast_hash": "1de77581681638fc20c70e76b3b9a037",
     "semantic_hash": ""
   },
   "client/src/components/department-operation/tv/tvState.ts": {
-    "mtime": 1798761940.3690221,
-    "ast_hash": "f38c689869cc99ea9bd9497d217ecfa9",
+    "mtime": 1798763110.2029624,
+    "ast_hash": "1c7b189db1402d5a32acc8ffba4bf554",
     "semantic_hash": ""
   },
   "client/src/components/department-operation/tv/tvView.ts": {
@@ -20365,8 +20365,8 @@
     "semantic_hash": ""
   },
   "client/src/components/department-operation/tv/useTvPanel.ts": {
-    "mtime": 1798761940.370245,
-    "ast_hash": "5f4729dc5b4bc0f6f8b4345550b67869",
+    "mtime": 1798763110.2031412,
+    "ast_hash": "be2316df4071162c353a3ea76d3fbbda",
     "semantic_hash": ""
   },
   "client/src/components/ui/ListPagination.tsx": {
@@ -20380,28 +20380,28 @@
     "semantic_hash": ""
   },
   "client/src/pages/ModoTV.tsx": {
-    "mtime": 1798762042.9677248,
-    "ast_hash": "5fa34e68f9fdb5102bc16397f2fda455",
+    "mtime": 1798763110.203458,
+    "ast_hash": "e700b01d9975a0d804665d9fae7bf768",
     "semantic_hash": ""
   },
   "server/__tests__/integration/ops-ux-tv-01-mysql-smoke.test.ts": {
-    "mtime": 1798762332.329173,
-    "ast_hash": "0185b0bc2604d2a8bc7d4082dcecbf4d",
+    "mtime": 1798763123.9490683,
+    "ast_hash": "f8905a6a778750b1b342f5ec2fc259f0",
     "semantic_hash": ""
   },
   "server/__tests__/ops-ux-tv-01-rules.test.ts": {
-    "mtime": 1798762568.6933076,
-    "ast_hash": "4851e26a0eb51e0938a00ab9abb53f9b",
+    "mtime": 1798763110.213492,
+    "ast_hash": "facaca076b4b77ed7b64ecf19e51e49e",
     "semantic_hash": ""
   },
   "server/domain/processListing.ts": {
-    "mtime": 1798761652.6934352,
-    "ast_hash": "b9dff3c896b2317bf9ca2d6af3b65cb7",
+    "mtime": 1798763189.1619194,
+    "ast_hash": "75d90966b9dd2b153ba8914ac61300f6",
     "semantic_hash": ""
   },
   "server/domain/tvPanel.ts": {
-    "mtime": 1798762568.6930747,
-    "ast_hash": "98b5c03dd453da523212f835132e4a8e",
+    "mtime": 1798763110.2016468,
+    "ast_hash": "dde67cc1fe3f212188c210ede56447ac",
     "semantic_hash": ""
   },
   "server/services/processListingService.ts": {
@@ -20420,8 +20420,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/OPERATIONS_CENTER_AGENDA_AND_TV.md": {
-    "mtime": 1798762766.6039371,
-    "ast_hash": "3d46491b43dc2e6fa6f6a38acaf76f91",
+    "mtime": 1798763110.2142675,
+    "ast_hash": "e7fe63eeb8d80baf99752604baddbed7",
     "semantic_hash": ""
   }
 }

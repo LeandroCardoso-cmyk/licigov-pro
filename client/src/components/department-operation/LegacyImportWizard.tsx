@@ -28,6 +28,8 @@ export default function LegacyImportWizard({ onImported }: LegacyImportWizardPro
       void utils.departmentOperation.dashboard.invalidate();
       void utils.departmentOperation.indicators.invalidate();
       void utils.departmentOperation.monitoringPanel.invalidate();
+      void utils.departmentOperation.monitoringPage.invalidate();
+      void utils.departmentOperation.agenda.invalidate();
       onImported?.(res.record.id);
     },
   });
