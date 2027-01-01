@@ -197,6 +197,8 @@ export interface AnswerConsultationParams {
   userContext?: { state?: string | null; municipality?: string | null };
   now?: () => number;
   createdAt?: () => string;
+  /** Momento que decide redação e valores em vigor. Replay usa o da original: mesmo contexto, mesmo depois da virada do ano. */
+  knowledgeAskedAt?: string;
   /** Replay real de uma execução anterior (define replayOfExecutionId + replayId). */
   replayOfExecutionId?: string | null;
 }
@@ -306,7 +308,7 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     // mesmo resultado) e NUNCA deve ser re-executada por um retry de geração (RAG-QUALITY-003) —
     // reexecutá-la duplicaria os eventos de observabilidade de recuperação sem necessidade.
     const contextPackage = resolveConsultationKnowledge(getOfficialCorpus(), {
-      question, askedAt: createdAt, dropOutsideDomain: !!turn && !turn.materialGrounds,
+      question, askedAt: params.knowledgeAskedAt ?? createdAt, dropOutsideDomain: !!turn && !turn.materialGrounds,
       tenantId: params.organizationId, businessDomain: CONSULTATION_DOMAIN_CODE, taskType: TASK_TYPE,
       query: turn?.retrievalQuery ?? question, correlationId: params.correlationId, userContext,
       maxPassagesPerDocument: CONSULTATION_MAX_PASSAGES_PER_DOC, maxPassageChars: CONSULTATION_MAX_PASSAGE_CHARS,
@@ -437,6 +439,6 @@ export async function replayConsultation(params: { organizationId: number; userI
   if (!original) throw new Error("Execução original não encontrada para replay.");
   return answerConsultation({
     organizationId: params.organizationId, userId: params.userId, question: original.question,
-    correlationId: params.correlationId, replayOfExecutionId: original.executionId,
+    correlationId: params.correlationId, replayOfExecutionId: original.executionId, knowledgeAskedAt: original.createdAt,
   });
 }

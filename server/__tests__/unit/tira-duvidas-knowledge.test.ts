@@ -13,7 +13,7 @@ import { InMemoryConversationRepository, setConversationRepository } from "../..
 import { sendMessage } from "../../services/assistantConversationService";
 import { brasiliaDate, isLegible, legibleCorpus, readKnowledgeAudit, resolveConsultationKnowledge } from "../../services/consultationKnowledgeService";
 import { InMemoryConsultationRepository, resetConsultationRepository, setConsultationRepository } from "../../services/institutionalConsultationRepository";
-import { answerConsultation, getOfficialCorpus, setInstitutionalProfileResolverForTests } from "../../services/institutionalConsultationService";
+import { answerConsultation, getOfficialCorpus, replayConsultation, setInstitutionalProfileResolverForTests } from "../../services/institutionalConsultationService";
 import { spyProvider, type SpyProvider } from "../helpers/assistantFixtures";
 
 const ORG = 910_061;
@@ -221,6 +221,13 @@ describe("avisos com data", () => {
 });
 
 describe("conversa", () => {
+  it("replay depois da virada do ano lê o mesmo contexto da original", async () => {
+    const original = await answerConsultation({ organizationId: ORG, userId: 1, question: "Qual o limite de valor da dispensa para compras?", correlationId: "virada-1", createdAt: () => "2026-12-15T12:00:00.000Z" });
+    const replay = await replayConsultation({ organizationId: ORG, userId: 1, originalExecutionId: original.executionId, correlationId: "virada-2" });
+    expect(replay.contextReplayHash).toBe(original.contextReplayHash);
+    expect(replay.executionId).not.toBe(original.executionId);
+  });
+
   it("guarda a procedência de cada fonte e a reabre sem nova execução", async () => {
     const { turn } = await ask("Quais documentos de habilitação técnica posso exigir?");
     const lei = turn.sources.find((s) => s.title.includes("14.133"))!;
