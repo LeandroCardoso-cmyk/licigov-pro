@@ -31,7 +31,9 @@ interface SourceSpec {
 /** Documentos oficiais prioritários (fontes reais em `data/`). */
 const SOURCES: SourceSpec[] = [
   // ── FASE 1/2 — FEDERAL ──────────────────────────────────────────────────────
-  { file: "lei_14133_2021.txt", buildTree: true, classification: { normId: "lei-14133-2021", documentType: "lei", authority: "Congresso Nacional", jurisdiction: "federal", effectiveDate: "2021-04-01", source: "planalto.gov.br", version: "1.0.0", status: "vigente" } },
+  // LEGAL-READINESS-2027-01 — 1.1.0: + Leis nº 15.210/2025 (art. 44-A), 15.266/2025 (arts. 79, 87, 174 e 175) e 15.471/2026 (art. 75, XVI), do texto
+  // consolidado do Planalto obtido em 01/01/2027. Art. 87, caput, e art. 79, § 1º (antigo parágrafo único), foram substituídos; o resto foi acrescentado.
+  { file: "lei_14133_2021.txt", buildTree: true, classification: { normId: "lei-14133-2021", documentType: "lei", authority: "Congresso Nacional", jurisdiction: "federal", effectiveDate: "2021-04-01", source: "planalto.gov.br", version: "1.1.0", status: "vigente" } },
   { file: "decreto_11462_2023.txt", classification: { normId: "decreto-11462-2023", documentType: "decreto", authority: "Presidência da República", jurisdiction: "federal", effectiveDate: "2023-03-31", source: "planalto.gov.br", version: "1.0.0", status: "vigente" } },
   { file: "in_seges_65_2021.txt", classification: { normId: "in-seges-65-2021", documentType: "instrucao_normativa", authority: "SEGES/ME", jurisdiction: "federal", effectiveDate: "2021-07-08", source: "in.gov.br", version: "1.0.0", status: "vigente" } },
   // DOC-MODELS (pós-#389) — 1.1.0: + redação da LC 238/2026 (arts. 48, I e IV; 49, III), efeitos a partir de 01/01/2027 (texto anterior preservado).

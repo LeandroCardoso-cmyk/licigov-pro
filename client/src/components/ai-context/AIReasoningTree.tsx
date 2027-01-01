@@ -48,7 +48,7 @@ const MOCK_RESULT: ReasoningResult = {
       type: "deductive",
       label: "Análise de Enquadramento Legal",
       confidenceScore: 0.94,
-      output: "O contrato se enquadra no art. 75, II da Lei 14.133/2021 por atender ao critério de valor (R$ 57.200,00 < R$ 59.906,02) e natureza de serviço comum.",
+      output: "O contrato se enquadra no art. 75, II da Lei 14.133/2021 por atender ao critério de valor (valor estimado inferior ao limite vigente no exercício) e natureza de serviço comum.",
       children: [
         {
           id: "r1a",

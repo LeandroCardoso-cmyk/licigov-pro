@@ -55,8 +55,8 @@ Módulo dedicado à gestão de contratações diretas (Dispensa e Inexigibilidad
 #### 3. **Controle de Limites e Alertas**
 
 **Limites de Dispensa (Art. 75, I e II):**
-- Obras e serviços de engenharia: até R$ 100.000,00
-- Compras e outros serviços: até R$ 50.000,00
+- Valores inferiores ao limite vigente no exercício (atualização anual, art. 182), lidos da referência normativa governada
+  (`server/domain/legalReference/`); sem valor fixo no código
 - Sistema alerta quando valor ultrapassa limite
 
 **Dashboard de Contratações Diretas:**

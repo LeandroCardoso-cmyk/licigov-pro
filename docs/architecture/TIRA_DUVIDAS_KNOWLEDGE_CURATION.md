@@ -1,6 +1,6 @@
 # Tira-Dúvidas — curadoria do conhecimento
 
-> Curadoria `2027-01-01.v4`. Mapeia o que o Tira-Dúvidas lê, de onde vem, o que foi conferido e o que falta. Conferir fonte aqui é
+> Curadoria `2027-01-01.v5`. Mapeia o que o Tira-Dúvidas lê, de onde vem, o que foi conferido e o que falta. Conferir fonte aqui é
 > trabalho de engenharia, não validação jurídica: o gabarito ainda depende do Owner e, quando preciso, de profissional jurídico.
 
 ## Como funciona
@@ -23,7 +23,7 @@ Não há segundo acervo, banco, índice semântico nem motor. Os temas só apont
 
 | Fonte | Natureza | Situação conferida | Uso no Tira-Dúvidas |
 |---|---|---|---|
-| Lei nº 14.133/2021 | Norma nacional | Consolidação sem as Leis nº 15.266/2025 (arts. 79, 87, 174 e 175) e nº 15.471/2026 (art. 75, XVI) | Base; avisa nos quatro artigos da primeira lei e no art. 75, XVI |
+| Lei nº 14.133/2021 | Norma nacional | Consolidação com as Leis nº 15.210/2025 (art. 44-A), nº 15.266/2025 (arts. 79, 87, 174 e 175) e nº 15.471/2026 (art. 75, XVI), do Planalto em 01/01/2027 | Base |
 | LC nº 123/2006 | Norma nacional | Traz a LC nº 238/2026, com efeitos desde 1º/01/2027 | Só em pergunta sobre ME/EPP; redação escolhida pela data |
 | Decreto nº 11.462/2023 | Norma federal | Administração federal | Só em registro de preços |
 | IN SEGES/ME nº 65/2021 | Norma federal | Administração federal; referência para município | Só em pesquisa de preços |
@@ -82,8 +82,8 @@ Para repetir: `EVAL_REPORT=1 npx vitest run tira-duvidas-knowledge-evaluation`.
 ## Lacunas para decisão do Owner
 
 1. Confirmar quem confere, todo fim de ano, o ato com os valores do ano seguinte.
-2. Atualizar o texto da Lei nº 14.133/2021 no acervo compartilhado (Leis nº 15.266/2025 e nº 15.471/2026).
-   Conferido no Planalto em 01/01/2027: só mudaram os arts. 75, XVI, 79, 87, 174 e 175, que já têm aviso.
+2. Feito em LEGAL-READINESS-2027-01: texto da Lei nº 14.133/2021 atualizado no acervo compartilhado (Leis nº 15.210/2025,
+   nº 15.266/2025 e nº 15.471/2026). Os avisos de redação desatualizada saíram.
 3. Manual do TCU: substituir a extração ilegível. A licença de reprodução do conteúdo não está confirmada; até lá, só link.
 4. Manual do TCE-PR: autorização de uso e permanência no acervo, já que é de 2021 e de lei revogada.
 5. Endereço e data do Prejulgado nº 27 do TCE-PR.
@@ -100,4 +100,4 @@ Para repetir: `EVAL_REPORT=1 npx vitest run tira-duvidas-knowledge-evaluation`.
   O campo "Artigo/Trecho" sai certo.
 - O acervo grava leis com `bindingLevel` "referencia" por falta de preenchimento, e outros consumidores as tratam como não vinculantes. O
   Tira-Dúvidas corrige só para si.
-- `legalReference/manifestV1.ts` mantém os valores de 2026 sem data final: desde 1º/01/2027 outras telas podem mostrar valor vencido.
+- As fichas de valores de 2026 e 2027 leem o conjunto normativo V2 (`legalReference/manifestV2.ts`); ano novo entra lá, não aqui.

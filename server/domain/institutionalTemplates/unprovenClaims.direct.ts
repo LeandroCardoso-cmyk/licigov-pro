@@ -41,10 +41,10 @@ const hasRow = (v: ClaimValues, test: RegExp, ok: (r: Row) => boolean = () => tr
 const recorded = (name: string) => (v: ClaimValues): boolean => isRecorded(v[name]);
 const allRecorded = (...names: readonly string[]) => (v: ClaimValues): boolean => names.every((n) => isRecorded(v[n]));
 const cents = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-/** Somatório, valor da contratação, total e limite registrados; o total é a soma exata e cabe no limite. */
+/** Somatório, valor da contratação, total e limite registrados; o total é a soma exata e é INFERIOR ao limite (art. 75, I e II: "valores inferiores a"). */
 const withinLimit = (v: ClaimValues): boolean => {
   const [spent, value, total, limit] = ["cd.somatorioExercicio", "cd.valorContratacao", "cd.totalExercicioComContratacao", "normativo.limiteDispensaAplicavel"].map((n) => cents(v[n]));
-  return spent !== undefined && value !== undefined && total !== undefined && limit !== undefined && spent >= 0 && value > 0 && Math.round(total - spent - value) === 0 && total <= limit;
+  return spent !== undefined && value !== undefined && total !== undefined && limit !== undefined && spent >= 0 && value > 0 && Math.round(total - spent - value) === 0 && total < limit;
 };
 const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const daysInMonth = (y: number, m: number): number => (m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);

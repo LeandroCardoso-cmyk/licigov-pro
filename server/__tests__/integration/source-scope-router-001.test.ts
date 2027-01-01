@@ -97,7 +97,7 @@ describe("SOURCE-SCOPE-ROUTER-001 · escopo aplicado ao retrieval (integração)
     const { audit } = scoped("Qual artigo da Lei 14.133 trata da contratação direta?");
     expect(audit.includedNormIds).toEqual(["lei-14133-2021"]);
     expect(audit.discardedNormIds).toEqual(expect.arrayContaining([
-      "decreto-11462-2023", "in-seges-65-2021", "manual-tce-pr", "prejulgado-27-tce-pr", "lei-municipal-769-2021-moreira-sales",
+      "decreto-11462-2023", "in-seges-65-2021", "prejulgado-27-tce-pr", "lei-municipal-769-2021-moreira-sales",
     ]));
   });
 
@@ -119,10 +119,14 @@ describe("SOURCE-SCOPE-ROUTER-001 · escopo aplicado ao retrieval (integração)
     expect(audit.includedNormIds).toContain("decreto-11462-2023");
   });
 
-  it("pergunta sobre TCE-PR → inclui o corpus do TCE-PR", () => {
+  it("pergunta sobre TCE-PR → inclui o prejulgado; o manual de 2021 e o do TCU ilegível ficam só no catálogo", () => {
     const { audit } = scoped("Qual o entendimento do TCE-PR sobre dispensa de licitação?");
     expect(audit.intent).toBe("jurisprudencial");
-    expect(audit.includedNormIds.some(n => n === "manual-tce-pr" || n === "prejulgado-27-tce-pr")).toBe(true);
+    expect(audit.includedNormIds).toContain("prejulgado-27-tce-pr");
+    expect([...audit.includedNormIds, ...audit.discardedNormIds]).not.toEqual(expect.arrayContaining(["manual-tce-pr"]));
+    expect([...audit.includedNormIds, ...audit.discardedNormIds]).not.toEqual(expect.arrayContaining(["manual-tcu-licitacoes-5ed"]));
+    const catalogue = getOfficialCorpus().registry.documents.map((d) => d.normId);
+    expect(catalogue).toEqual(expect.arrayContaining(["manual-tce-pr", "manual-tcu-licitacoes-5ed"]));
   });
 
   it("pergunta municipal → inclui a norma municipal (tenant de Moreira Sales)", () => {

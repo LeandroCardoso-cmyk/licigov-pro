@@ -20,6 +20,7 @@ import { brasiliaDateIso } from "../domain/brazilianDateTime";
 import {
   legacyCheckBlocks, legacyDispensaLimitRule, legacyDispensaValueMessage, type LegacyDispensaValueCheck,
 } from "../domain/legalReference/legacyDispensaValue";
+import { annualValueIssue, LegalReferenceError } from "../domain/legalReference/readiness";
 import {
   ART75_LOCATORS, ART75_NATURE_INCISO, assessArt75Value, priorSums, recordedNature, recordedManagingUnit,
   type Art75Assessment, type Art75Inciso, type Art75ObjectNature, type Art75Parameter, type Art75QualifiedEntity,
@@ -121,8 +122,10 @@ export async function suggestLegalArticle(
     .map((i) =>
       `${i.canonicalDisplay} (${i.procurementType}): ${i.hypothesisSummary}\n` +
       (i.valueCents != null
-        ? `Limite de valor vigente: R$ ${(i.valueCents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
-        : `Limite de valor: não se aplica (sem limite governado)`)
+        ? `Limite de valor vigente em ${asOfDate} (a contratação precisa ser de valor INFERIOR a ele): R$ ${(i.valueCents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+        : i.valueIssue
+          ? `Limite de valor: EXISTE, mas NÃO está verificado para ${asOfDate} (${i.valueIssue}). Não informe valor de limite nem afirme que o valor se enquadra; registre a pendência em "warnings".`
+          : `Limite de valor: não se aplica (sem limite governado)`)
     )
     .join("\n---\n");
 
@@ -180,6 +183,9 @@ ${hasExclusiveSupplier !== undefined ? `- Fornecedor exclusivo: ${hasExclusiveSu
     throw new Error(`Tipo divergente do reference set para ${matched.canonicalDisplay}: IA="${parsed.articleType}" vs governado="${matched.procurementType}".`);
   }
 
+  // A pendência do limite é determinística: não depende de a IA tê-la mencionado.
+  const limitWarning = matched.valueIssue ? [`Limite de ${matched.canonicalDisplay} não verificado para ${asOfDate}: ${matched.valueIssue}.`] : [];
+
   return {
     legalReferenceEntryId: matched.legalReferenceEntryId,
     canonicalLocator: matched.canonicalLocator,
@@ -188,7 +194,7 @@ ${hasExclusiveSupplier !== undefined ? `- Fornecedor exclusivo: ${hasExclusiveSu
     articleNumber: matched.canonicalDisplay, // display canônico governado
     confidence: parsed.confidence,
     reasoning: parsed.reasoning,
-    warnings: parsed.warnings,
+    warnings: [...limitWarning, ...parsed.warnings],
     requiresHumanValidation: true,
     suggestedDocuments: parsed.requiredDocuments, // assistivo (não autoritativo)
     resolvedValueCents: matched.valueCents,
@@ -230,15 +236,20 @@ export async function generateJustification(
 
   // Resolução de autoridade em DOMÍNIO ÚNICO (governado preferencial; legado como compatibilidade).
   let legal: ResolvedLegalContext;
+  let limitUnverified = false;
   if (params.canonicalLocator) {
     const asOfDate = params.asOfDate ?? brasiliaDateIso();
     const resolved = await db.resolveGovernedReference(params.canonicalLocator, asOfDate);
+    const issue = resolved.valueCents != null && resolved.override ? annualValueIssue(resolved.override, asOfDate) : null;
+    limitUnverified = issue != null;
     legal = {
       display: resolved.entry.canonicalDisplay,
       description:
         `${resolved.entry.hypothesisSummary}` +
-        (resolved.valueCents != null
-          ? `\nLimite de valor vigente (reference set v${resolved.referenceSetVersion}): R$ ${(resolved.valueCents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+        (issue
+          ? `\nLimite de valor: NÃO VERIFICADO para ${asOfDate} (${issue}).`
+          : resolved.valueCents != null
+          ? `\nLimite de valor vigente em ${asOfDate}; a contratação precisa ser de valor INFERIOR a ele (reference set v${resolved.referenceSetVersion}): R$ ${(resolved.valueCents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
           : ""),
     };
   } else {
@@ -285,7 +296,9 @@ Descrição: ${legal.description}
    - Justificar a escolha do fornecedor (se inexigibilidade)
 
 4. **ANÁLISE DE VALOR**
-   - Demonstrar que o valor está dentro dos limites legais
+   - ${limitUnverified
+    ? "O limite legal do exercício NÃO está verificado: não cite valor de limite nem afirme enquadramento; escreva [REVISAR: conferir o limite vigente do art. 75]"
+    : "Confrontar o valor com o limite informado acima, quando houver (o valor precisa ser inferior a ele); sem limite informado, não citar valor de limite"}
    - Justificar a razoabilidade do preço
 
 5. **CONCLUSÃO**
@@ -343,6 +356,8 @@ export async function validateGovernedValue(params: {
   const asOfDate = params.asOfDate ?? brasiliaDateIso();
   const resolved = await db.resolveGovernedReference(params.canonicalLocator, asOfDate);
   const limitCents = resolved.valueCents;
+  const issue = limitCents != null && resolved.override ? annualValueIssue(resolved.override, asOfDate) : null;
+  if (issue) throw new LegalReferenceError("ANNUAL_UPDATE_NOT_CONFIRMED", `${resolved.entry.canonicalDisplay}: ${issue}.`);
 
   if (limitCents == null) {
     return {
@@ -390,6 +405,14 @@ export type NormativeLimit =
 
 export async function resolveNormativeLimit(canonicalLocator: string, asOfDate: string): Promise<NormativeLimit> {
   try {
+    if (canonicalLocator === ART75_LOCATORS.PAR7) {
+      // Não é hipótese de contratação direta: o valor vem de `referenceValues` do conjunto ativo (ausente no V1 ⇒ indisponível, como antes).
+      const { value, referenceSetVersion } = await db.resolveGovernedValue(canonicalLocator, asOfDate);
+      return {
+        status: "verificado", canonicalLocator, display: value.display, asOfDate, valueCents: value.valueCents, effectiveFrom: value.effectiveFrom,
+        effectiveTo: value.effectiveTo, sourceIdentifier: value.sourceIdentifier, sourceUrl: value.sourceUrl, referenceSetVersion,
+      };
+    }
     const r = await db.resolveGovernedReference(canonicalLocator, asOfDate);
     if (r.valueCents == null) {
       return { status: "sem_limite", canonicalLocator, display: r.entry.canonicalDisplay, asOfDate, referenceSetVersion: r.referenceSetVersion };
@@ -398,6 +421,8 @@ export async function resolveNormativeLimit(canonicalLocator: string, asOfDate: 
     if (!o || !o.sourceIdentifier || !o.sourceUrl) {
       return { status: "indisponivel", canonicalLocator, asOfDate, reasonCode: "LEGAL_REFERENCE_SOURCE_UNVERIFIED", reason: "o valor governado não tem fonte oficial registrada" };
     }
+    const pending = annualValueIssue(o, asOfDate);
+    if (pending) return { status: "indisponivel", canonicalLocator, asOfDate, reasonCode: "ANNUAL_UPDATE_NOT_CONFIRMED", reason: pending };
     return {
       status: "verificado", canonicalLocator, display: r.entry.canonicalDisplay, asOfDate, valueCents: r.valueCents,
       effectiveFrom: o.effectiveFrom, effectiveTo: o.effectiveTo ?? null, sourceIdentifier: o.sourceIdentifier, sourceUrl: o.sourceUrl,
@@ -408,6 +433,7 @@ export async function resolveNormativeLimit(canonicalLocator: string, asOfDate: 
     const reason = code === "LEGAL_REFERENCE_VERSION_GAP"
       ? `não há conjunto de referência verificado vigente em ${asOfDate}`
       : code === "LEGAL_REFERENCE_SET_MISSING" ? "não há conjunto de referência aprovado e ativo neste ambiente"
+      : code === "ANNUAL_UPDATE_NOT_CONFIRMED" ? (e as Error).message
       : "o conjunto de referência vigente não pôde ser conferido";
     return { status: "indisponivel", canonicalLocator, asOfDate, reasonCode: code, reason };
   }

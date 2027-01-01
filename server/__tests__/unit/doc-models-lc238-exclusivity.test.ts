@@ -70,10 +70,10 @@ describe("substituição de conjunto normativo preserva o histórico (2026 conti
     const codes = supersessionIssues(prev, { set: { version: 2, effectiveFrom: "2027-01-01", effectiveTo: null }, overrides: [{ ...o2026, valueCents: 1, effectiveFrom: "2027-01-01", sourceIdentifier: SYN }] }).map((i) => i.code);
     expect(codes).toEqual(expect.arrayContaining(["SET_WINDOW_NOT_COVERED", "OVERRIDE_MISSING"]));
   });
-  it("conjunto novo com 2026 fechado em 31/12/2026 + 2027 aberto ⇒ aceito; alterar o valor de 2026 ou deixar lacuna ⇒ recusado", () => {
-    const ok = { set: { version: 2, effectiveFrom: "2026-01-01", effectiveTo: null }, overrides: [{ ...o2026, effectiveTo: "2026-12-31" }, { ...o2026, valueCents: 1, effectiveFrom: "2027-01-01", sourceIdentifier: SYN }] };
+  it("conjunto novo com 2026 válido até 31/12/2026 (fim exclusivo em 01/01/2027) + 2027 aberto ⇒ aceito; alterar o valor de 2026 ou deixar lacuna ⇒ recusado", () => {
+    const ok = { set: { version: 2, effectiveFrom: "2026-01-01", effectiveTo: null }, overrides: [{ ...o2026, effectiveTo: "2027-01-01" }, { ...o2026, valueCents: 1, effectiveFrom: "2027-01-01", sourceIdentifier: SYN }] };
     expect(supersessionIssues(prev, ok)).toEqual([]);
-    expect(supersessionIssues(prev, { ...ok, overrides: [{ ...o2026, valueCents: 2, effectiveTo: "2026-12-31" }, ok.overrides[1]] }).map((i) => i.code)).toContain("OVERRIDE_CHANGED");
-    expect(supersessionIssues(prev, { ...ok, overrides: [{ ...o2026, effectiveTo: "2026-12-30" }, ok.overrides[1]] }).map((i) => i.code)).toContain("OVERRIDE_CLOSED_WITH_GAP");
+    expect(supersessionIssues(prev, { ...ok, overrides: [{ ...o2026, valueCents: 2, effectiveTo: "2027-01-01" }, ok.overrides[1]] }).map((i) => i.code)).toContain("OVERRIDE_CHANGED");
+    expect(supersessionIssues(prev, { ...ok, overrides: [{ ...o2026, effectiveTo: "2026-12-31" }, ok.overrides[1]] }).map((i) => i.code)).toContain("OVERRIDE_CLOSED_WITH_GAP");
   });
 });
