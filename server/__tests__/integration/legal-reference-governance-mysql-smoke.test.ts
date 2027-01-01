@@ -151,4 +151,18 @@ describe.skipIf(!DB)("A3-RD1 — governed legal reference (MySQL real)", () => {
     await conn.execute("UPDATE legal_reference_sets SET coverage_manifest = REPLACE(CAST(coverage_manifest AS CHAR), '1101075', '1101076') WHERE version = 2");
     await expect(resolveGovernedValue(PAR7, "2027-01-01")).rejects.toMatchObject({ code: "LEGAL_REFERENCE_CONTENT_HASH_INVALID" });
   });
+
+  it("valor do art. 75 alterado direto no banco: reinstalação, ativação e leitura recusam", async () => {
+    const tamper = (v: number, version: number) => conn.execute("UPDATE legal_value_overrides o JOIN legal_reference_sets s ON s.id = o.set_id SET o.value_cents = ? WHERE s.version = ? AND o.canonical_locator = ?", [v, version, I]);
+    await installGovernedLegalReferenceV2();
+    await tamper(99_999_999, 2);
+    const invalid = { code: "LEGAL_REFERENCE_CONTENT_HASH_INVALID" };
+    await expect(installGovernedLegalReferenceV2()).rejects.toMatchObject(invalid);
+    await expect(activate(2, computeManifestHashesV2().referenceSetContentHash)).rejects.toMatchObject(invalid);
+    expect(await statuses()).toEqual({ 2: "draft" });
+    await installGovernedLegalReferenceV1();
+    await activate(1, computeManifestHashes().referenceSetContentHash);
+    await tamper(99_999_999, 1);
+    expect(await resolveNormativeLimit(I, "2026-06-01")).toMatchObject({ status: "indisponivel", reasonCode: invalid.code });
+  });
 });

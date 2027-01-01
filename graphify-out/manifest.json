@@ -5800,8 +5800,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/legal-reference-governance-mysql-smoke.test.ts": {
-    "mtime": 1798784003.1514153,
-    "ast_hash": "10234a9e089036fd0082f6d90e3abee3",
+    "mtime": 1798784737.0578563,
+    "ast_hash": "aee4b87347b66341d89384425f73fa12",
     "semantic_hash": ""
   },
   "server/__tests__/integration/migrations-chain.test.ts": {
@@ -6995,8 +6995,8 @@
     "semantic_hash": ""
   },
   "server/db/legalReference.ts": {
-    "mtime": 1798783924.9186614,
-    "ast_hash": "236c69b5dd05abe9a8faac9aa5f4ebbd",
+    "mtime": 1798784681.677399,
+    "ast_hash": "565ff3967ed8a8c42c955d09d5d179d9",
     "semantic_hash": ""
   },
   "server/db/lgpd.ts": {
@@ -9465,8 +9465,8 @@
     "semantic_hash": ""
   },
   "server/services/directContractPackage.ts": {
-    "mtime": 1798782972.5691478,
-    "ast_hash": "a70d2f25a1814b83583f2b66bbc7251b",
+    "mtime": 1798784737.0569563,
+    "ast_hash": "d064664a96705f11ade6060f3a887d9b",
     "semantic_hash": ""
   },
   "server/services/directContractShadowService.ts": {
@@ -9825,8 +9825,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalConsultationService.ts": {
-    "mtime": 1798782972.5749404,
-    "ast_hash": "0e20746d3209111bd7916d3d4c078443",
+    "mtime": 1798784681.6780727,
+    "ast_hash": "2ffaa6d93dccc22a453a10658b53d8b0",
     "semantic_hash": ""
   },
   "server/services/institutionalIdentityService.ts": {
@@ -10170,8 +10170,8 @@
     "semantic_hash": ""
   },
   "server/services/proposalGenerator.ts": {
-    "mtime": 1798782972.586424,
-    "ast_hash": "56952d8d341ceb8725a9536799739ac8",
+    "mtime": 1798784681.6782703,
+    "ast_hash": "d36fba4b81c92cf78fbac44d4741e3a7",
     "semantic_hash": ""
   },
   "server/services/proposalZipGenerator.ts": {
@@ -10810,8 +10810,8 @@
     "semantic_hash": ""
   },
   "data/lei_14133_2021.txt": {
-    "mtime": 1798783686.5067883,
-    "ast_hash": "63b1c9aae9ca6159296fbf1ad729bc62",
+    "mtime": 1798784681.6818612,
+    "ast_hash": "e0c89e063153a4dff5da05fa49635698",
     "semantic_hash": ""
   },
   "data/lei_8666_1993.txt": {
@@ -17180,8 +17180,8 @@
     "semantic_hash": ""
   },
   "docs/audits/DOC_MODELS_RECONCILIATION_2026-12.md": {
-    "mtime": 1798784003.1528046,
-    "ast_hash": "7a0d33ef7a33504367b6357fa3cc09d5",
+    "mtime": 1798784681.6792722,
+    "ast_hash": "6e93811a8f21d58c746453378f228d14",
     "semantic_hash": ""
   },
   "server/__tests__/integration/hom20-faithful-progressive-draft-mysql-smoke.test.ts": {
@@ -17230,8 +17230,8 @@
     "semantic_hash": ""
   },
   "server/domain/legalReference/lc123Exclusivity.ts": {
-    "mtime": 1798783416.4394526,
-    "ast_hash": "26403444f8b720507c67b8bb998e29a0",
+    "mtime": 1798784681.6776204,
+    "ast_hash": "ce0e480fb350fe1af6874da88af1a3b2",
     "semantic_hash": ""
   },
   "server/domain/legalReference/legacyDispensaValue.ts": {
@@ -19440,8 +19440,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-e-knowledge-cases.test.ts": {
-    "mtime": 1798782972.5138776,
-    "ast_hash": "5f01ba92c147dca624a7f9e54b5194e9",
+    "mtime": 1798784737.045676,
+    "ast_hash": "4c5eb9c1c9336dc611f90210e7c6c388",
     "semantic_hash": ""
   },
   "server/db/assistantConversations.ts": {
@@ -20345,13 +20345,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/legal-readiness-2027.test.ts": {
-    "mtime": 1798783891.8201892,
-    "ast_hash": "ce651f7264960725f9d441eb375a54df",
+    "mtime": 1798784737.0572891,
+    "ast_hash": "6c9db7968b29e25134ddc8bf004db825",
     "semantic_hash": ""
   },
   "server/domain/legalReference/manifestV2.ts": {
-    "mtime": 1798783300.0192766,
-    "ast_hash": "f32d23d762194797245e11fe3fa0861a",
+    "mtime": 1798784681.6700003,
+    "ast_hash": "09610335970347777a466f362fbd42d8",
     "semantic_hash": ""
   },
   "server/domain/officialCorpus/retrievalEligibility.ts": {
@@ -20360,8 +20360,13 @@
     "semantic_hash": ""
   },
   "docs/ops/legal-reference/LEGAL_REFERENCE_V2_2027_ACTIVATION.md": {
-    "mtime": 1798784027.768519,
-    "ast_hash": "1625e55801b217f46ca8a10747dfbd79",
+    "mtime": 1798784737.0431983,
+    "ast_hash": "8a3dfdd3e391319155dc0b6d5905b40d",
+    "semantic_hash": ""
+  },
+  "server/domain/legalReference/storedSetIntegrity.ts": {
+    "mtime": 1798784681.6419387,
+    "ast_hash": "501e57c2949258f03459db98235d81ff",
     "semantic_hash": ""
   }
 }

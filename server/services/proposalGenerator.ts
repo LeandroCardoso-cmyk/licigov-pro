@@ -149,7 +149,7 @@ export async function generatePropostaComercial(data: ProposalData): Promise<Buf
     doc.moveDown(0.5);
     doc.text(
       '• Art. 75, inciso II, da Lei 14.133/2021: Permite a contratação direta por dispensa de licitação para serviços ' +
-      'e compras de pequeno valor (até R$ 54.000,00 para outros órgãos da Administração Pública).',
+      'e compras de valor inferior ao limite vigente no exercício (art. 182).',
       { align: 'justify' }
     );
     doc.moveDown(2);

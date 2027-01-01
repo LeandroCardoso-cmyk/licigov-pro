@@ -43,7 +43,7 @@ describe("casos de recuperação", () => {
   it("TD-07 — valor do texto da lei sai com aviso de atualização anual", async () => {
     ai.reply = "O limite do texto da lei é R$ 50.000,00 para outros serviços e compras.";
     const { turn } = await ask("Quando é cabível a dispensa de licitação por valor?");
-    expect(turn.limitations.join(" ")).toContain("atualizados todo ano por decreto");
+    expect(turn.limitations.join(" ")).toContain("atualizados todo ano por ato do Poder Executivo federal");
   });
 
   it("TD-08 — norma municipal de outro município não aparece", async () => {

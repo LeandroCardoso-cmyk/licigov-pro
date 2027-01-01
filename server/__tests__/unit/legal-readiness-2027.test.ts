@@ -10,9 +10,10 @@ import { LEGAL_REFERENCE_V1_ENTRIES, LEGAL_REFERENCE_V1_META, LEGAL_REFERENCE_V1
 import { LEGAL_REFERENCE_V2_ENTRIES, LEGAL_REFERENCE_V2_META, LEGAL_REFERENCE_V2_OVERRIDES, LEGAL_REFERENCE_V2_VALUES, computeManifestHashesV2, coverageManifestObjectV2, manifestValueOn } from "../../domain/legalReference/manifestV2";
 import { annualValueIssue, lastDayOfWindow } from "../../domain/legalReference/readiness";
 import { supersessionIssues } from "../../domain/legalReference/referenceSetSupersession";
-import { assessLc123Exclusivity, type ResolvedArt75Limit } from "../../domain/legalReference/lc123Exclusivity";
+import { assessLc123Exclusivity, LC123_REVIEW_POINTS, type ResolvedArt75Limit } from "../../domain/legalReference/lc123Exclusivity";
 import { assessLc123ForProcessItems } from "../../services/lc123ExclusivityService";
 import type { NormativeLimit } from "../../services/legalFrameworkAssistant";
+import { valueLimitNotice } from "../../services/directContractPackage";
 import { buildOfficialKnowledgeCorpus } from "../../services/officialCorpus/officialCorpusBuilder";
 import { resolveInstitutionalContext } from "../../domain/institutionalIntegration/institutionalContextResolver";
 import { CATALOGUE_ONLY_SOURCES } from "../../domain/officialCorpus/retrievalEligibility";
@@ -69,7 +70,7 @@ describe("manifesto V2", () => {
     for (const e of LEGAL_REFERENCE_V2_ENTRIES.filter((x) => [I, II].includes(x.canonicalLocator))) expect(e.hypothesisSummary).toMatch(/INFERIORES/);
   });
   it("hashes fixados: mudança de conteúdo do candidato exige decisão explícita", () => {
-    expect(computeManifestHashesV2().referenceSetContentHash).toBe("d5999106a00b27ce1ef5db6a7b3c44489e2f7009c728d9c50e98190b5c836ebf");
+    expect(computeManifestHashesV2().referenceSetContentHash).toBe("8dc7642ae3800b2b8dc7972ca9d29953120c5a9d45876cddccf698cfad63b607");
     expect(computeManifestHashesV2().coverageManifestHash).toBe("bce122875332acea7d02deba4f6961545b41e8b39596e6d51247dd9006068c7d");
     expect(computeManifestHashesV2()).toEqual(computeManifestHashesV2());
     expect((coverageManifestObjectV2().referenceValues as unknown[])).toHaveLength(14);
@@ -143,6 +144,19 @@ describe("ME/EPP e MEI nas fronteiras", () => {
     expect(label).toBe("ME/EPP: até R$ 137.634,36 (Portaria MGI nº 10.379) · MEI: limite não verificado");
     expect(lc123DateLabel("2027-01-04")).toBe("04/01/2027");
     expect(lc123DateLabel(null)).toBe("");
+  });
+});
+
+describe("texto entregue ao servidor no pacote da contratação direta", () => {
+  const notice = (type: string, article: string, inciso: string | null = null) => valueLimitNotice({ type, legalArticle: { article, inciso } } as never);
+  it("limite só em dispensa por valor, com o inciso certo, \"inferior\" e sem número", () => {
+    expect(notice("dispensa", "Art. 75", "I")).toMatch(/Art\. 75, I, obras/);
+    expect(notice("dispensa", "Art. 75, II")).toMatch(/Art\. 75, II, outros serviços e compras\)[\s\S]*INFERIOR/);
+    for (const t of [notice("dispensa", "Art. 75", "VIII"), notice("dispensa", "Art. 75, III"), notice("dispensa", "Art. 75, IV, c"), notice("inexigibilidade", "Art. 74", "I")]) expect(t).toBe("");
+    expect(notice("dispensa", "Art. 75, II")).not.toMatch(/R\$|até/);
+  });
+  it("cota de 25% aparece como dever, e não como sugestão", () => {
+    expect(LC123_REVIEW_POINTS.join(" ")).toMatch(/a lei manda estabelecer cota de até 25%/);
   });
 });
 

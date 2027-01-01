@@ -11,7 +11,7 @@
   `coverageManifestHash`. Motivo: não são hipóteses de dispensa oferecidas pelo sistema, e o valor do art. 6º, XXII não cabe na coluna inteira. Sem migration.
 - O V1 (`manifestV1.ts`) não muda: hash `332a9cb3ff8477eddc5cf94790a13d7ea9bd7a8c5855078f7f567f5400196832`.
 - Hash do V2, conferido em teste e por `pnpm tsx server/scripts/legalReferenceManifestHashes.ts`:
-  `d5999106a00b27ce1ef5db6a7b3c44489e2f7009c728d9c50e98190b5c836ebf`.
+  `8dc7642ae3800b2b8dc7972ca9d29953120c5a9d45876cddccf698cfad63b607`.
 - 2028 não é presumido: o valor de 2027 vira "não verificado" em 01/01/2028, até existir o conjunto do novo exercício.
 
 ## 2. Antes da ativação (como o sistema se comporta hoje, com o V1 ativo)
@@ -32,7 +32,8 @@
    O V1 passa a `superseded` e continua guardado.
 7. Conferência de leitura: 31/12/2026 devolve 2026; 01/01/2027 devolve 2027; 01/01/2028 devolve "não verificado".
 8. **Busca da fundamentação jurídica:** os resumos indexados são ligados ao hash do conjunto. Depois da ativação, os do V1 deixam de valer como ativos e é
-   preciso gerar os do V2 com `tsx scripts/materialize-governed-law-corpus.ts`, primeiro `--dry-run`, depois `--apply --run-id <uuid>`.
+   preciso gerar os do V2 com `pnpm tsx scripts/materialize-governed-law-corpus.ts --environment <staging|production> --as-of-date <AAAA-MM-DD>`,
+   primeiro com `--dry-run`, depois com `--apply --run-id <uuid>` (em produção, também `--production-approved`).
    **O `--apply` chama o serviço de IA (embeddings) e tem custo: exige autorização própria.** Até lá a busca fica sem esses sete resumos; limites e valores não dependem deles.
 
 ## 4. Como voltar atrás

@@ -150,7 +150,7 @@ sem `CONTRACT`, `LEGAL_OPINION` e `PRICE_RESEARCH`; `DocRefKind2` sem `ATA`.
 > `docs/ops/legal-reference/LEGAL_REFERENCE_V2_2027_ACTIVATION.md`.
 
 1. Publicado o ato oficial (decreto de atualização do art. 182), criar `manifestV2.ts` com as entradas do V1, a janela de 2026 **fechada**
-   em 31/12/2026 e os overrides de 2027 com fonte, identificador, data de publicação e URL oficiais.
+   com fim exclusivo em 01/01/2027 e os overrides de 2027 com fonte, identificador, data de publicação e URL oficiais.
 2. Generalizar o installer para o manifesto informado (hoje fixo no V1) e fixar os hashes do V2 em teste.
 3. Instalar como **draft** (installer nunca ativa). A ativação continua sendo `pnpm db:reference:approve`, ato humano, e a regra de
    supersessão (`LEGAL_REFERENCE_HISTORY_GAP`) recusa um conjunto que não preserve, idênticos, os valores de 2026.

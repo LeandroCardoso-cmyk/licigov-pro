@@ -161,7 +161,9 @@ export const LC123_REVIEW_POINTS: readonly string[] = Object.freeze([
   "Regra local: lei ou regulamento do Estado ou do Município mais favorável à ME/EPP prevalece sobre a regra federal (LC 123, art. 47, parágrafo único).",
   "Unidade de disputa: vale o valor total estimado do item ou, se a disputa for por lote, do lote. Não divida nem agrupe itens para mudar o regime.",
   "Art. 4º, §§ 1º a 3º, da Lei 14.133: os benefícios não se aplicam a item (ou, em obras e serviços de engenharia, a licitação) de valor acima da receita bruta máxima de EPP; em contrato de mais de um ano, considera-se o valor anual nesses limites.",
-  "Acima do limite de exclusividade, na compra de bens divisíveis, avalie a cota de até 25% para ME/EPP (LC 123, art. 48, III).",
+  "Art. 4º, § 2º, da Lei 14.133: o benefício só vale para a ME/EPP que, no ano da licitação, ainda não tenha contratos com a Administração acima da receita bruta máxima de EPP. O órgão deve exigir declaração do licitante.",
+  "Bens de natureza divisível: a lei manda estabelecer cota de até 25% do objeto para ME/EPP (LC 123, art. 48, III), salvo exceção do art. 49 decidida e justificada.",
+  "Faculdades da Administração: exigir subcontratação de ME/EPP em obras e serviços (art. 48, II) e, com justificativa, dar prioridade às sediadas local ou regionalmente, até 10% do melhor preço válido (art. 48, § 3º).",
 ]);
 
 /** Valor estimado do item em centavos INTEIROS (preço unitário de referência × quantidade inteira); qualquer outra forma ⇒ null. */

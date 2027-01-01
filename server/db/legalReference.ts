@@ -5,6 +5,7 @@
  * fail-closed) e aprova/ativa (mutação de lifecycle auditada). Instalar ≠ ativar: o set
  * nasce `draft`. Escopo GLOBAL/BR-FEDERAL (não-tenant). Contrato: F-LEGAL1.1/F-LEGAL1.2.
  */
+import { storedSetIntegrityIssue } from "../domain/legalReference/storedSetIntegrity";
 import { and, eq } from "drizzle-orm";
 import {
   legalReferenceSets, legalReferenceEntries, legalValueOverrides, legalReferenceSetEvents,
@@ -24,7 +25,6 @@ import {
   LegalReferenceError, annualValueIssue, resolveExactlyOne, isLocatorSupported, windowContains,
   type CoverageManifestShape, type CoverageReferenceValue,
 } from "../domain/legalReference/readiness";
-import { sha256Hex } from "../domain/legalReference/contentHash";
 import { supersessionIssues } from "../domain/legalReference/referenceSetSupersession";
 
 const M = LEGAL_REFERENCE_V1_META;
@@ -115,7 +115,8 @@ async function installManifest(pkg: InstallableManifest): Promise<InstallResult>
       entries.length === pkg.entries.length &&
       overrides.length === pkg.overrides.length &&
       entries.every((e) => hashes.entryHashes[e.canonicalLocator] === e.contentHash) &&
-      overrides.every((o) => expected.get(overrideWindowKey(o)) === o.contentHash);
+      overrides.every((o) => expected.get(overrideWindowKey(o)) === o.contentHash) &&
+      storedSetIntegrityIssue(set, entries, overrides) === null;
     if (sameContent) return { action: "noop", setId: set.id, referenceSetContentHash: hashes.referenceSetContentHash };
     throw new LegalReferenceError(
       "LEGAL_REFERENCE_CONTENT_HASH_INVALID",
@@ -219,6 +220,8 @@ export async function resolveActiveReferenceSet(
   }
   const entries = await getReferenceEntries(set.id);
   if (entries.length === 0) throw new LegalReferenceError("LEGAL_REFERENCE_EMPTY", `Reference set v${set.version} sem entries.`);
+  const tampered = storedSetIntegrityIssue(set, entries, await getReferenceOverrides(set.id));
+  if (tampered) throw new LegalReferenceError("LEGAL_REFERENCE_CONTENT_HASH_INVALID", `Reference set v${set.version}: ${tampered}.`);
 
   const coverage = (set.coverageManifest ?? {}) as CoverageManifestShape;
   return { set, coverage };
@@ -270,17 +273,14 @@ export interface ResolvedReferenceValue {
 }
 
 /**
- * Resolve um dispositivo de `coverageManifest.referenceValues` no conjunto ATIVO, na data. O manifesto é selado por `coverageManifestHash`, que
- * é reconferido aqui. Dispositivo fora da lista (ou conjunto V1, que não a tem) ⇒ UNSUPPORTED.
+ * Resolve um dispositivo de `coverageManifest.referenceValues` no conjunto ATIVO, na data. O conteúdo gravado
+ * é reconferido contra os hashes por `resolveActiveReferenceSet`. Dispositivo fora da lista (ou conjunto V1, que não a tem) ⇒ UNSUPPORTED.
  */
 export async function resolveGovernedValue(canonicalLocator: string, asOfDate: string): Promise<ResolvedReferenceValue> {
   const { set, coverage } = await resolveActiveReferenceSet(asOfDate);
   const windows = (coverage.referenceValues ?? []).filter((v) => v.canonicalLocator === canonicalLocator);
   if (windows.length === 0) {
     throw new LegalReferenceError("LEGAL_REFERENCE_UNSUPPORTED", `Dispositivo sem valor registrado no conjunto v${set.version}: ${canonicalLocator}.`);
-  }
-  if (sha256Hex(set.coverageManifest) !== set.coverageManifestHash) {
-    throw new LegalReferenceError("LEGAL_REFERENCE_CONTENT_HASH_INVALID", `Reference set v${set.version}: coverageManifest ≠ coverageManifestHash.`);
   }
   const value = resolveExactlyOne(windows, asOfDate, "LEGAL_VALUE_OVERRIDE_MISSING", "LEGAL_REFERENCE_TEMPORAL_OVERLAP");
   const pending = annualValueIssue(value, asOfDate);
@@ -358,6 +358,8 @@ export async function approveAndActivateReferenceSet(input: ApproveActivateInput
   }
   const entries = await getReferenceEntries(set.id);
   if (entries.length === 0) throw new LegalReferenceError("LEGAL_REFERENCE_EMPTY", `Set v${input.version} incompleto (sem entries).`);
+  const tampered = storedSetIntegrityIssue(set, entries, await getReferenceOverrides(set.id));
+  if (tampered) throw new LegalReferenceError("LEGAL_REFERENCE_CONTENT_HASH_INVALID", `Set v${input.version}: ${tampered}; ativação recusada.`);
   // Integridade do source lineage (nenhuma entry sem authority/identifier/url).
   if (entries.some((e) => !e.sourceAuthority || !e.sourceIdentifier || !e.sourceUrl)) {
     throw new LegalReferenceError("LEGAL_REFERENCE_SOURCE_UNVERIFIED", `Set v${input.version}: source lineage incompleto.`);

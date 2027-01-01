@@ -297,6 +297,18 @@ function formatRequiredDocuments(raw: unknown): string {
   return "• Consultar artigo legal aplicável";
 }
 
+/** Aviso de limite só em dispensa por valor e sem número: o valor muda todo ano (art. 182) e o sistema o confere na própria contratação. */
+export function valueLimitNotice(contract: Pick<PackageContract, "type" | "legalArticle">): string {
+  const inciso = contract.type === "dispensa" ? /\b75\b[\s,]*(?:inciso\s+)?(II?)(?![a-z])/i.exec(`${contract.legalArticle?.article ?? ""} ${contract.legalArticle?.inciso ?? ""}`)?.[1] : undefined;
+  if (!inciso) return "";
+  const objeto = inciso.toUpperCase() === "I" ? "obras, serviços de engenharia ou manutenção de veículos" : "outros serviços e compras";
+  return `⚠️  Dispensa por valor (Art. 75, ${inciso.toUpperCase()}, ${objeto}): o valor precisa ser INFERIOR
+    ao limite vigente no exercício (Art. 182), somadas as despesas de mesma natureza da
+    unidade gestora no ano (Art. 75, § 1º)
+
+`;
+}
+
 function generateReadme(contract: PackageContract, contentListing: string): string {
   const valueInReais = (contract.value / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
 
@@ -361,11 +373,7 @@ ${formatRequiredDocuments(contract.legalArticle?.requiredDocuments)}
 
 OBSERVAÇÕES IMPORTANTES:
 
-⚠️  Verifique os limites de valor para dispensa (Art. 75, I):
-    • Obras: até R$ 100.000,00
-    • Serviços e Compras: até R$ 50.000,00
-
-⚠️  Mantenha todos os documentos arquivados para prestação de contas
+${valueLimitNotice(contract)}⚠️  Mantenha todos os documentos arquivados para prestação de contas
 
 ⚠️  Publique a contratação no Portal Nacional de Contratações Públicas (PNCP)
 

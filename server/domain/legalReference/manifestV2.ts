@@ -17,6 +17,7 @@
  *    catálogo oferecido ao assistente) e o art. 6º, XXII não cabe em `legal_value_overrides.value_cents` (INT): nada de migration só para isso.
  */
 import { sha256Hex } from "./contentHash";
+import { byLocatorAndStart } from "./storedSetIntegrity";
 import {
   LEGAL_REFERENCE_V1_ENTRIES, LEGAL_REFERENCE_V1_META, LEGAL_REFERENCE_V1_OVERRIDES,
   type LegalReferenceEntryV1, type ManifestHashes,
@@ -96,11 +97,9 @@ const windowsOf = ([canonicalLocator, , , v2026, v2027]: (typeof ANNUAL_TABLE)[n
 ];
 
 const ENTRY_LOCATORS = new Set(LEGAL_REFERENCE_V2_ENTRIES.map((e) => e.canonicalLocator));
-const byWindow = (a: GovernedValueWindow, b: GovernedValueWindow): number =>
-  `${a.canonicalLocator}|${a.effectiveFrom}` < `${b.canonicalLocator}|${b.effectiveFrom}` ? -1 : 1;
 
 /** Os nove dispositivos do anexo, com os dois exercícios (18 janelas). */
-export const LEGAL_REFERENCE_V2_VALUES: readonly GovernedValueWindow[] = ANNUAL_TABLE.flatMap(windowsOf).sort(byWindow);
+export const LEGAL_REFERENCE_V2_VALUES: readonly GovernedValueWindow[] = ANNUAL_TABLE.flatMap(windowsOf).sort(byLocatorAndStart);
 /** Subconjunto persistido em `legal_value_overrides`. */
 export const LEGAL_REFERENCE_V2_OVERRIDES: readonly GovernedValueWindow[] = LEGAL_REFERENCE_V2_VALUES.filter((v) => ENTRY_LOCATORS.has(v.canonicalLocator));
 
