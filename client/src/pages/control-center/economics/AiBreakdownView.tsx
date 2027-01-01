@@ -17,7 +17,8 @@ export function AiBreakdownView({ d, singleOrganization, organizations }: { d: A
   const now: Uncovered = { missing: d.metering.missing, failed: d.metering.failedUnmetered };
   const before = d.history[d.history.length - 2];
   // Comparar com custo desconhecido de um dos lados daria uma variação que não existe.
-  const unknown = [now, before?.uncovered].some((u) => u !== undefined && u.missing + u.failed > 0);
+  const unknown = [now, before?.uncovered].some((u) => u !== undefined && u.missing + u.failed > 0)
+    || [d.total, before?.usage].some((u) => u !== undefined && u.unpricedCalls + u.unmeteredCalls > 0);
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -19630,8 +19630,8 @@
     "semantic_hash": ""
   },
   "server/db/controlCenterEconomics.ts": {
-    "mtime": 1798762761.905859,
-    "ast_hash": "da68f89f7e50a2adf66fcf37deeff35e",
+    "mtime": 1798763480.3016944,
+    "ast_hash": "4606d44939b4da6f4537471bae30ce73",
     "semantic_hash": ""
   },
   "server/db/mcpStore.ts": {
@@ -20220,8 +20220,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center-organization-ai-usage.test.ts": {
-    "mtime": 1798762761.9102705,
-    "ast_hash": "04d6863546e5cb548abd802d21ec1a5e",
+    "mtime": 1798763480.3024292,
+    "ast_hash": "99c3d480b545eab580814cca9a2207b7",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterOrganizationAiUsage.tsx": {
@@ -20230,8 +20230,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/AiBreakdownView.tsx": {
-    "mtime": 1798762761.9075856,
-    "ast_hash": "451c06f256796385521e02978262cfc3",
+    "mtime": 1798763480.3008559,
+    "ast_hash": "131a8fb1af6619dc35f3750bcc0f9edb",
     "semantic_hash": ""
   },
   "client/src/lib/visualSystem.test.ts": {

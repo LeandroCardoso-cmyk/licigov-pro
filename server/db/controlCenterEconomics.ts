@@ -560,7 +560,7 @@ export async function getScenarioDefaults(now: Date = new Date(), configured?: {
     ticketPartial: paying.some((c) => c.current.withoutMonthlyValue > 0), aiPartial: measured.some((c) => c.current.gaps.some(isFloorGap)),
     averageTicketCents: paying.length ? Math.round(paying.reduce((s, c) => s + (c.current.revenueBaseCents ?? 0), 0) / paying.length) : null,
     /** A média vem do mês fechado: se a tarifa do modelo em uso mudou depois dele, a premissa nasce no preço antigo. */
-    tariffChange: configured ? tariffChanges(addMonths(month, 1), [configured])[0] ?? null : null,
+    tariffChange: configured ? tariffChanges(addMonths(month, 1), [configured]).find((t) => Date.parse(t.effectiveFrom) <= now.getTime()) ?? null : null,
     averageAiMicroUsd: measured.length ? Math.round(measured.reduce((s, c) => s + (c.current.usage?.costMicroUsd ?? 0), 0) / measured.length) : null,
     fixedCents: book.available && fixed.count > 0 && fixed.withoutFx === 0 ? fixed.cents : null,
   };
