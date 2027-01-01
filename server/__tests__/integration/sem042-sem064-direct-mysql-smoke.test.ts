@@ -441,6 +441,7 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
     expect(String(ext.content)).toContain(`Contrato nº CT-${stamp}`);
     expect(String(ext.content)).toContain("Contratada SEM064 Ltda");
     expect(String(ext.content)).toContain(cid);
+    expect(String(ext.content)).toContain("Assinatura: não registrada no sistema");   // sem formalização registrada, nada é inferido
     expect((await mg.directProcurement.loadProcess({ workspaceId: wsId })).publications.find((p) => p.kind === "extrato_contrato")?.unbacked).toBe(false);
 
     // segundo contrato elegível ⇒ AMBÍGUO (não escolhe um)

@@ -1,5 +1,7 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
+import { pendingInboxRequests } from "./opinionScreenRules";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { domainLabel, stageLabel, REQUEST_TYPE_LABELS, STAGE_CLASSES, PRIORITY_LABELS, PRIORITY_CLASSES, formatDate } from "./labels";
 
 /**
@@ -24,7 +26,8 @@ export default function InstitutionalInbox({ onOpenWorkspace }: InstitutionalInb
     },
   });
 
-  const requests = data?.requests ?? [];
+  const { user } = useAuth();
+  const requests = pendingInboxRequests(data?.requests ?? [], data?.workspaces ?? [], user?.id);
   const workspaces = data?.workspaces ?? [];
 
   return (
@@ -52,7 +55,7 @@ export default function InstitutionalInbox({ onOpenWorkspace }: InstitutionalInb
             ) : (
               requests.map((r) => (
                 <div key={r.id} className="rounded-lg border border-border bg-card p-3">
-                  <div className="mb-1 flex items-start justify-between gap-2">
+                  <div className="mb-1 flex flex-wrap items-start justify-between gap-2">
                     <p className="line-clamp-2 text-sm font-medium text-foreground">{r.title}</p>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${PRIORITY_CLASSES[r.priority] ?? PRIORITY_CLASSES.media}`}>
                       {PRIORITY_LABELS[r.priority] ?? r.priority}
@@ -61,10 +64,12 @@ export default function InstitutionalInbox({ onOpenWorkspace }: InstitutionalInb
                   <p className="mb-2 text-xs text-muted-foreground">
                     {domainLabel(r.sourceDomain)} · {REQUEST_TYPE_LABELS[r.requestType] ?? r.requestType} · {formatDate(r.createdAt)}
                   </p>
-                  <button type="button" onClick={() => receive.mutate({ requestId: r.id })} disabled={receive.isPending}
+                  {r.requestedBy === user?.id ? (
+                    <p className="text-xs text-muted-foreground" data-testid="inbox-own-request">Pedido feito por você: outro responsável precisa recebê-lo e assinar o parecer.</p>
+                  ) : <button type="button" onClick={() => receive.mutate({ requestId: r.id })} disabled={receive.isPending}
                     className="w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
                     {receive.isPending ? "Abrindo…" : "Receber e abrir trabalho"}
-                  </button>
+                  </button>}
                 </div>
               ))
             )}
@@ -84,7 +89,7 @@ export default function InstitutionalInbox({ onOpenWorkspace }: InstitutionalInb
               workspaces.map((w) => (
                 <button key={w.id} type="button" onClick={() => onOpenWorkspace?.(w.id)}
                   className="w-full rounded-lg border border-border bg-card p-3 text-left transition hover:border-primary/40">
-                  <div className="mb-1 flex items-center justify-between">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
                     <span className="text-xs text-muted-foreground">{domainLabel(w.sourceDomain)}</span>
                     <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset ${STAGE_CLASSES[w.currentStage] ?? STAGE_CLASSES.INBOX}`}>
                       {stageLabel(w.currentStage)}

@@ -23,6 +23,8 @@ import PreparatoryDocumentsSection from "./PreparatoryDocumentsSection";
 import DirectInstructionDraftSection from "./DirectInstructionDraftSection";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import { Section } from "@/components/ui/Section";
+import { statusLabel as contractStatusLabel } from "@/components/contract-workspace/labels";
+import { contractHref, newContractFromDirectHref } from "@/components/contract-workspace/contractsEntry";
 import { stageLabel, STAGE_CLASSES, STATUS_LABELS, STATUS_CLASSES, statusBasisNote, PROCUREMENT_TYPE_LABELS } from "./labels";
 
 /**
@@ -152,11 +154,11 @@ export default function DirectProcurementHome() {
 
           <Section title="Contrato derivado" description="Contratos registrados a partir desta contratação (a minuta é preparada no módulo Contratos).">
             {(data?.linkedContracts ?? []).length === 0
-              ? <p className="text-xs text-muted-foreground" data-testid="direct-linked-contracts-empty">Nenhum contrato derivado ainda. Depois da ratificação, crie o contrato a partir desta contratação no módulo Contratos (<a className="underline" href="/contratos">abrir Contratos</a>).</p>
+              ? <p className="text-xs text-muted-foreground" data-testid="direct-linked-contracts-empty">Nenhum contrato derivado ainda. Depois da ratificação, crie o contrato a partir desta contratação no módulo Contratos (<a className="underline" href={newContractFromDirectHref(ws.id)}>abrir Contratos</a>).</p>
               : (
                 <ul className="space-y-1" data-testid="direct-linked-contracts">
                   {(data?.linkedContracts ?? []).map((c) => (
-                    <li key={c.id} className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-foreground">Contrato {c.contractNumber} — situação: {c.status}. <a className="underline" href="/contratos">Abrir em Contratos</a></li>
+                    <li key={c.id} className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-foreground">Contrato {c.contractNumber} — situação: {contractStatusLabel(c.status)}. <a className="underline" href={contractHref(c.id)}>Abrir em Contratos</a></li>
                   ))}
                 </ul>
               )}

@@ -29,7 +29,7 @@ import { recordProcessEvent, type ProcurementExecutor } from "../db/procurement"
 import { draftContentHash } from "../domain/generatedDocument";
 import { computeLineageId } from "../domain/officialDocument";
 import { extinctionTermEligibility } from "../domain/contractWorkspace";
-import { APOSTILLE_FORMALIZATION_SUBJECT, apostilleFormalizationSubjectId } from "../domain/contractLifecycle";
+import { APOSTILLE_FORMALIZATION_SUBJECT, apostilleFormalizationSubjectId, contractTermFacts } from "../domain/contractLifecycle";
 import { timelineActor } from "../domain/timelineActor";
 import { generateOfficialDocument } from "./documentEngineService";
 import { checkIdempotency, failIdempotencyKey, saveIdempotencyResult } from "./idempotencyService";
@@ -294,7 +294,7 @@ export async function adoptComposedContractTerm(params: AdoptComposedContractTer
     subjectKey: `contract:${ws.id}`, txLabel: "contract.contrato.adoptComposedTerm", title: `Contrato nº ${ws.contractNumber}`,
     assertOpen: (statusNow) => open(statusNow ?? ws.status),
     m1Matches: (s) => s?.contractId === ws.id && !s?.addendumId, mismatchLabel: "a minuta do contrato", notFoundMessage: "Contrato não encontrado.",
-    metadata: { contractNumber: ws.contractNumber, instrumentKind: "contrato" },
+    metadata: { contractNumber: ws.contractNumber, instrumentKind: "contrato", contractFacts: contractTermFacts(ws) },
     eventSummary: (v) => `Contrato ${ws.contractNumber}: versão ${v} da minuta adotada da composição por modelo institucional (rascunho revisável; não é formalização).`,
   }, params, ws);
 }

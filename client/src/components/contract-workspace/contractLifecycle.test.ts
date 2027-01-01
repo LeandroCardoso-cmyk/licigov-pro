@@ -45,12 +45,19 @@ import ContractLifecyclePanel from "./ContractLifecyclePanel";
 const base = {
   contractId: "c1", status: "minuta", originType: "processo_licitatorio", updatedAt: "2026-12-01T00:00:00.000Z", mode: "interno",
   term: { documentId: "od1", version: 2, contentHash: "ab".repeat(32) }, missingFields: [], legalControl: { current: null, revision: 0 },
-  activation: null, publication: null, extinction: null, effectiveness: "SEM_FORMALIZACAO", publicationDeadline: "20 dias úteis", apostilleFormalizations: [], apostilleTerms: [], internalOpinions: [] as unknown[],
+  activation: null, publication: null, extinction: null, effectiveness: "SEM_FORMALIZACAO", publicationDeadline: "20 dias úteis", apostilleFormalizations: [], apostilleTerms: [], internalOpinions: [] as unknown[], termDivergence: [] as unknown[],
 };
 const render = () => renderToStaticMarkup(createElement(ContractLifecyclePanel, { contractId: "c1" }));
 
 describe("ContractLifecyclePanel — jornadas sem chamada técnica", () => {
   beforeEach(() => { st.data = base; st.role = "manager"; st.platformAdmin = false; });
+  it("minuta divergente do registro: mostra os dois valores e pede uma confirmação explícita; sem divergência nada aparece", () => {
+    st.data = { ...base, termDivergence: [{ field: "valor", inTerm: "1000.00", inRecord: "2000.00" }] };
+    const html = render();
+    expect(html.replace(/\u00a0/g, " ")).toContain("valor: na minuta “R$ 1.000,00”, no registro “R$ 2.000,00”");
+    st.data = base;
+    expect(render()).not.toContain("na minuta “");
+  });
   it("minuta interna: controle jurídico SOBRE A VERSÃO e formalização da versão exata", () => {
     const html = render();
     expect(html).toContain("Minuta vigente: versão 2");

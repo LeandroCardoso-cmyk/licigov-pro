@@ -9,6 +9,7 @@
  */
 import { createHash } from "crypto";
 import type { ContractStatus } from "./contractWorkspace";
+import { validLocalDate } from "./operationRecordSchedule";
 
 export const CONTRACT_LIFECYCLE_SCHEMA = "contract-lifecycle/1";
 
@@ -87,9 +88,34 @@ export function decodeLifecycleEvidence(evidence: readonly string[]): Record<str
   try { const v = JSON.parse(json); return v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null; } catch { return null; }
 }
 
+// ─── fatos do contrato na minuta × registro atual ─────────────────────────────────────────────────────────────────
+export const CONTRACT_TERM_FACTS_DIVERGED = "CONTRACT_TERM_FACTS_DIVERGED";
+export const CONTRACT_DRAFT_FROZEN = "CONTRACT_DRAFT_FROZEN";
+export const APOSTILLE_TERM_FROZEN = "APOSTILLE_TERM_FROZEN";
+const TERM_FACT_LABELS = { contractNumber: "número", contractor: "contratado", object: "objeto", value: "valor", term: "prazo" } as const;
+export type ContractTermFacts = { readonly [K in keyof typeof TERM_FACT_LABELS]: string };
+export interface TermFactDivergence { readonly field: string; readonly inTerm: string; readonly inRecord: string }
+
+/** Dados do contrato no momento em que a versão da minuta foi gravada (metadado da versão; comparação textual, sem interpretar). */
+export function contractTermFacts(ws: { contractNumber: string; contractor: string | null; object: string | null; value: number | null; term: string | null }): ContractTermFacts {
+  const t = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ");
+  return { contractNumber: t(ws.contractNumber), contractor: t(ws.contractor), object: t(ws.object), value: (Number(ws.value) || 0).toFixed(2), term: t(ws.term) };
+}
+
+/** Campos do registro alterados depois da minuta. Versão sem o metadado (anterior a esta regra) ⇒ nada a afirmar (lista vazia). */
+export function contractTermDivergence(metadata: unknown, current: ContractTermFacts): TermFactDivergence[] {
+  let meta = metadata;
+  if (typeof meta === "string") { try { meta = JSON.parse(meta); } catch { return []; } }
+  const saved = (meta as { contractFacts?: Partial<Record<string, unknown>> } | null)?.contractFacts;
+  if (!saved || typeof saved !== "object") return [];
+  return (Object.keys(TERM_FACT_LABELS) as Array<keyof ContractTermFacts>)
+    .filter((k) => typeof saved[k] === "string" && saved[k] !== current[k])
+    .map((k) => ({ field: TERM_FACT_LABELS[k], inTerm: String(saved[k]), inRecord: current[k] }));
+}
+
 // ─── validação de entrada (fail-closed; nada de default que decida pela pessoa) ───────────────────────────────────
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const validDate = (d: string) => ISO.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+/** Data civil REAL: `Date.parse` rola 2026-02-30 para março; o calendário estrito recusa. */
+const validDate = validLocalDate;
 const txt = (v: unknown, min: number, max: number): string | null => {
   const t = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
   return t.length >= min && t.length <= max ? t : null;

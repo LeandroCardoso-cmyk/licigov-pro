@@ -19,6 +19,10 @@ import { SIGN_CONFIRM_ACTION, SIGN_CONFIRM_CANCEL, SIGN_CONFIRM_PENDING, SIGN_CO
 export interface SignaturePanelProps {
   workspaceId?: string;
   signed?: boolean;
+  /** Versão salva que a pessoa está vendo (a assinatura recai sobre ela; outra versão no servidor ⇒ recusa). */
+  version?: number;
+  /** Há texto digitado e não salvo no editor: a assinatura alcançaria só a versão salva. */
+  unsavedChanges?: boolean;
   onSigned?: (workspaceId: string) => void;
   onReturned?: (workspaceId: string) => void;
 }
@@ -30,7 +34,7 @@ const METHODS: Array<{ value: "manual" | "icp_brasil" | "gov_br" | "certificado_
   { value: "certificado_a1", label: "Certificado A1", implemented: false },
 ];
 
-export default function SignaturePanel({ workspaceId = "", signed = false, onSigned, onReturned }: SignaturePanelProps) {
+export default function SignaturePanel({ workspaceId = "", signed = false, version, unsavedChanges = false, onSigned, onReturned }: SignaturePanelProps) {
   const enabled = workspaceId.trim().length > 0;
   const utils = trpc.useUtils();
   const [method, setMethod] = React.useState<"manual" | "icp_brasil" | "gov_br" | "certificado_a1">("manual");
@@ -109,10 +113,11 @@ export default function SignaturePanel({ workspaceId = "", signed = false, onSig
       {sign.isError && <p className="rounded-md border border-red-100 dark:border-red-900 bg-red-50 dark:bg-red-950 px-3 py-2 text-xs text-red-600 dark:text-red-400">{sign.error.message}</p>}
       {ret.isError && <p className="rounded-md border border-red-100 dark:border-red-900 bg-red-50 dark:bg-red-950 px-3 py-2 text-xs text-red-600 dark:text-red-400">{ret.error.message}</p>}
 
+      {unsavedChanges && !signed && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="sign-unsaved-changes">Há alterações não salvas. Salve a nova versão ou descarte as alterações antes de assinar: a assinatura vale para a versão salva.</p>}
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={sign.isPending || signed}
+          disabled={sign.isPending || signed || unsavedChanges}
           onClick={() => setConfirmOpen(true)}
           className="flex-1 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
         >
@@ -143,7 +148,7 @@ export default function SignaturePanel({ workspaceId = "", signed = false, onSig
             <AlertDialogCancel>{SIGN_CONFIRM_CANCEL}</AlertDialogCancel>
             <AlertDialogAction
               disabled={sign.isPending}
-              onClick={(e) => { e.preventDefault(); sign.mutate({ workspaceId, method, idempotencyKey: ensureSignKey() }); }}
+              onClick={(e) => { e.preventDefault(); sign.mutate({ workspaceId, method, ...(version !== undefined ? { expectedVersion: version } : {}), idempotencyKey: ensureSignKey() }); }}
             >
               {sign.isPending ? SIGN_CONFIRM_PENDING : SIGN_CONFIRM_ACTION}
             </AlertDialogAction>

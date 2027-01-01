@@ -27,6 +27,7 @@ import {
   CONTRACT_ACTIVATION_NOT_FOUND, CONTRACT_ACTIVATION_ORIGIN_MISMATCH, CONTRACT_ACTIVATION_SUBJECT, CONTRACT_ACTIVATION_TERM_STALE,
   CONTRACT_EXTINCTION_EVIDENCE_REQUIRED, CONTRACT_EXTINCTION_SUBJECT, CONTRACT_PUBLICATION_EVIDENCE_REQUIRED, CONTRACT_PUBLICATION_SUBJECT,
   CONTRACT_BINDING_VERSION, CONTRACT_LEGAL_RECORD_SUBJECT, CONTRACT_OPINION_ORIGIN_DOMAIN, assessInternalOpinionBinding, EXTINCTION_HYPOTHESES, EXTINGUISHABLE, apostilleFormalizationSubjectId, contractTermBindingSource, decodeLifecycleEvidence,
+  CONTRACT_TERM_FACTS_DIVERGED, contractTermDivergence, contractTermFacts, type TermFactDivergence,
   effectivenessIndicator, encodeLifecycleEvidence, missingActivationFields, publicationDeadlineHint, validateDeclaredLegalControl, validateExtinction,
   validatePublication, validateSignature, type EffectivenessIndicator, type InternalOpinionBinding, type Issue, type PublicationRecord,
 } from "../domain/contractLifecycle";
@@ -113,6 +114,15 @@ async function transitionUnderLock(tx: ProcurementExecutor, a: Actor, contractId
   return { from: locked.status };
 }
 
+/**
+ * Cronologia: divulgação, apostila e extinção sucedem a assinatura. A data de referência é a da formalização/ingresso registrada no ledger;
+ * contrato legado (sem ato de formalização no sistema) não tem data a comparar e nada é presumido.
+ */
+async function assertNotBeforeSignature(organizationId: number, contractId: string, token: string, field: string, date: string): Promise<void> {
+  const signedOn = (await getCurrentDecision(null, organizationId, CONTRACT_ACTIVATION_SUBJECT, contractId))?.decidedAt.slice(0, 10);
+  if (signedOn && date < signedOn) throw bad(token, [{ field, message: `data anterior à assinatura registrada do contrato (${signedOn})` }]);
+}
+
 // ─── controle jurídico da minuta do contrato (interno ou externo), vinculado à versão EXATA ───────────────────────────────
 
 export interface LegalControlChoice { readonly legalOpinionRequestId?: string; readonly reservationsAddressed?: string }
@@ -168,6 +178,8 @@ export interface ActivateContractParams extends Actor {
   readonly notes?: string;
   /** Término de vigência (AAAA-MM-DD), opcional: quando informado, agenda vencimento e alertas 90/60/30/15/7d na própria formalização. */
   readonly endDate?: string;
+  /** Os dados do contrato mudaram depois da minuta conferida: quem registra confirma que a versão assinada é mesmo esta (a divergência fica no ato). */
+  readonly termDivergenceConfirmed?: boolean;
 }
 
 export async function activateContract(p: ActivateContractParams) {
@@ -204,6 +216,10 @@ export async function activateContract(p: ActivateContractParams) {
     if (!pin || pin.documentId !== t.id || pin.version !== t.version || pin.contentHash.toLowerCase() !== docHash(t)) {
       throw pre(CONTRACT_ACTIVATION_TERM_STALE, `a minuta conferida não é a versão vigente (v${t.version}). Recarregue e confira a versão exata.`);
     }
+    const divergence = contractTermDivergence(t.metadata, contractTermFacts(ws));
+    if (divergence.length && p.termDivergenceConfirmed !== true) {
+      throw pre(CONTRACT_TERM_FACTS_DIVERGED, `os dados do contrato mudaram depois da minuta v${t.version} (${divergence.map((d) => d.field).join(", ")}). Gere ou adote nova versão da minuta, ou confirme que a versão assinada é esta.`);
+    }
     const legal = await assessContractLegalControl(p.organizationId, ws.id, { id: t.id, version: t.version, contentHash: docHash(t) }, p.legalControl ?? {});
     term = { id: t.id, version: t.version };
     if (legal.kind !== "parecer_interno") externalLegalRecordId = String(legal.recordId);
@@ -212,6 +228,7 @@ export async function activateContract(p: ActivateContractParams) {
       origin: "interno", term: { documentId: t.id, version: t.version, contentHash: pin.contentHash.toLowerCase() }, signature: sig.value,
       legalControl: { ...legal, verification: legal.kind === "parecer_interno" ? "PARECER_GOVERNADO_NO_SISTEMA" : "REGISTRO_EXTERNO_DECLARADO" },
       provenance: { signature: "DECLARADA_PELO_REGISTRANTE", signatureVerifiedBySystem: false },
+      ...(divergence.length ? { termDivergenceConfirmed: divergence } : {}),
     };
   } else {
     const inst = p.externalInstrument;
@@ -288,6 +305,7 @@ export async function registerContractPublication(p: Actor & { contractId: strin
   const v = validatePublication(p.publication, todayLocalIso());
   if (!v.ok) throw bad(CONTRACT_PUBLICATION_EVIDENCE_REQUIRED, v.issues);
   const pub = v.value;
+  if (pub.kind === "pncp") await assertNotBeforeSignature(p.organizationId, ws.id, CONTRACT_PUBLICATION_EVIDENCE_REQUIRED, "publishedOn", pub.publishedOn);
   const request: DecisionRequest = {
     organizationId: p.organizationId, subjectType: CONTRACT_PUBLICATION_SUBJECT, subjectId: ws.id, decisionType: "contract_publication",
     outcome: pub.kind === "pncp" ? "divulgacao_pncp_registrada" : "urgencia_art94_registrada",
@@ -333,6 +351,7 @@ export async function extinguishContract(p: Actor & {
   const e = v.value;
   const spec = EXTINCTION_HYPOTHESES[e.hypothesis];
   if (!EXTINGUISHABLE.includes(ws.status)) throw new TRPCError({ code: "BAD_REQUEST", message: `${CONTRACT_STATUS_TRANSITION_INVALID}: o contrato está em "${ws.status}"; a extinção só se registra sobre contrato formalizado e não encerrado. Nada foi registrado.` });
+  await assertNotBeforeSignature(p.organizationId, ws.id, CONTRACT_EXTINCTION_EVIDENCE_REQUIRED, "effectiveOn", e.effectiveOn);
   // INTEGRATION-FINAL-02 — termo de extinção PINADO (opcional): o ato registra a versão EXATA conferida (id + versão + hash), recomputada aqui e
   // relida SOB TRAVA. Termo ausente ou já substituído ⇒ recusa de domínio, nada gravado (nunca "a versão mais recente").
   const extinctionLineage = computeLineageId({ tenantId: p.organizationId, businessDomain: "contratos", documentType: "rescisao", origin: ws.id });
@@ -392,10 +411,11 @@ export async function formalizeApostille(p: Actor & {
   if (!ws || !ap) throw new TRPCError({ code: "NOT_FOUND", message: "Apostilamento não encontrado neste contrato." });
   const today = todayLocalIso();
   const issues: Issue[] = [];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.signedOn) || p.signedOn > today) issues.push({ field: "signedOn", message: "data do registro inválida ou futura" });
+  if (!validLocalDate(p.signedOn) || p.signedOn > today) issues.push({ field: "signedOn", message: "data do registro inválida ou futura" });
   const actReference = p.actReference.trim();
   if (actReference.length < 3 || actReference.length > 300) issues.push({ field: "actReference", message: "identifique o registro assinado (3 a 300 caracteres)" });
   if (issues.length) throw bad(APOSTILLE_FORMALIZATION_EVIDENCE_REQUIRED, issues);
+  await assertNotBeforeSignature(p.organizationId, ws.id, APOSTILLE_FORMALIZATION_EVIDENCE_REQUIRED, "signedOn", p.signedOn);
   const basis = APOSTILLE_BASIS[ap.kind];
   if (!basis) throw pre(APOSTILLE_FORMALIZATION_EVIDENCE_REQUIRED, `o tipo "${ap.kind}" não é registrável por apostila neste fluxo; alteração contratual exige termo aditivo.`);
   // Insumo econômico indispensável do reajuste: o valor resultante registrado no apostilamento (o sistema não calcula índice nem valor).
@@ -442,6 +462,8 @@ export interface ContractLifecycleState {
   readonly mode: "interno" | "externo" | "legado";
   readonly term: { readonly documentId: string; readonly version: number; readonly contentHash: string } | null;
   readonly missingFields: readonly string[];
+  /** Campos do contrato alterados depois da versão vigente da minuta (só enquanto em minuta). */
+  readonly termDivergence: readonly TermFactDivergence[];
   readonly legalControl: { readonly current: { readonly id: string; readonly outcome: string; readonly reference: string; readonly correspondence: string } | null; readonly revision: number };
   readonly activation: { readonly id: string; readonly outcome: string; readonly signedOn: string; readonly reference: string; readonly authority: string; readonly payload: Record<string, unknown> | null } | null;
   readonly publication: { readonly id: string; readonly record: PublicationRecord | null; readonly revision: number } | null;
@@ -489,6 +511,7 @@ export async function getContractLifecycleState(p: { organizationId: number; con
     mode: ws.originType === "externo" ? "externo" : ws.originType === "legado" ? "legado" : "interno",
     term: term ? { documentId: term.id, version: term.version, contentHash: docHash(term) } : null,
     missingFields: missingActivationFields(ws),
+    termDivergence: term && ws.status === "minuta" ? contractTermDivergence(term.metadata, contractTermFacts(ws)) : [],
     legalControl: { current: legal.current ? { id: legal.current.id, outcome: legal.current.outcome, reference: legal.current.basisReference, correspondence: legal.current.correspondence } : null, revision: legal.currentRevision },
     activation: activation ? { id: activation.id, outcome: activation.outcome, signedOn: activation.decidedAt, reference: activation.basisReference, authority: `${activation.decidedByName} (${activation.decidedByRole})`, payload: decodeLifecycleEvidence(activation.evidence) } : null,
     publication: publication ? { id: publication.id, record: pubRecord, revision: publication.revision } : null,

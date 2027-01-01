@@ -92,12 +92,15 @@ export async function updateLegalOpinionWorkspaceStage(
 }
 
 export async function listLegalOpinionWorkspaces(
-  orgId: number, opts: { activeOnly?: boolean; limit?: number } = {},
+  orgId: number, opts: { activeOnly?: boolean; limit?: number; assignedLawyer?: number } = {},
 ): Promise<Array<{ id: string; requestId: string; sourceDomain: string; requestType: string; currentStage: string; status: string; priority: string; assignedLawyer: number | null; createdAt: string; updatedAt: string }>> {
   const db = await getDb();
   if (!db) return [];
   const rows = await db.select().from(legalOpinionWorkspacesTable)
-    .where(eq(legalOpinionWorkspacesTable.organizationId, orgId))
+    .where(and(
+      eq(legalOpinionWorkspacesTable.organizationId, orgId),
+      opts.assignedLawyer !== undefined ? eq(legalOpinionWorkspacesTable.assignedLawyer, opts.assignedLawyer) : undefined,
+    ))
     .orderBy(desc(legalOpinionWorkspacesTable.updatedAt)).limit(opts.limit ?? 50);
   const mapped = rows.map(r => ({
     id: r.id, requestId: r.requestId, sourceDomain: r.sourceDomain, requestType: r.requestType,

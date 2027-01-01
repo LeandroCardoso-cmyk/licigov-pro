@@ -39,7 +39,7 @@ import {
   type LegalOpinionWorkspace, type LegalOpinionPriority,
 } from "../domain/legalOpinionWorkspace";
 import {
-  createLegalOpinionDraft, updateLegalOpinionDraft, signLegalOpinionDraft, draftContentHash,
+  createLegalOpinionDraft, updateLegalOpinionDraft, signLegalOpinionDraft, draftContentHash, draftVersionSnapshot,
   decideLegalOpinionDraftCreate, legalOpinionStageInvalidMessage,
   LEGAL_OPINION_ALREADY_EXISTS, LEGAL_OPINION_ALREADY_EXISTS_MESSAGE, LEGAL_OPINION_ALREADY_SIGNED_MESSAGE,
   LEGAL_OPINION_STAGE_INVALID,
@@ -498,7 +498,7 @@ export async function createOpinionDraft(params: {
   // 3) Criação INSERT-only sob lock do workspace (rascunho + versão v1 na mesma transação).
   const claim = await claimNewLegalOpinionDraft(candidate, {
     contentHash: draftContentHash(candidate),
-    snapshot: JSON.stringify({ report: candidate.report, conclusion: candidate.conclusion }),
+    snapshot: draftVersionSnapshot(candidate),
     author: params.author, correlationId: params.correlationId,
   });
   if (claim?.status === "workspace_missing") throw new Error("Workspace de parecer não encontrado.");
@@ -555,7 +555,7 @@ export async function updateOpinionDraft(params: {
   }
   await insertLegalOpinionVersion({
     organizationId: params.organizationId, draftId: updated.id, workspaceId: ws.id, version: updated.version,
-    contentHash: draftContentHash(updated), snapshot: JSON.stringify({ report: updated.report, conclusion: updated.conclusion }),
+    contentHash: draftContentHash(updated), snapshot: draftVersionSnapshot(updated),
     author: params.author, correlationId: params.correlationId,
   });
   await recordHistory(ws, "draft_updated", String(params.author), `Parecer atualizado (v${updated.version}).`, updated.id);
@@ -730,6 +730,8 @@ export async function signOpinion(params: {
   organizationId: number;
   signedBy: number;
   method?: SignatureMethod;
+  /** Versão conferida por quem assina; diferente da atual ⇒ CONFLICT (nada assinado). */
+  expectedVersion?: number;
   idempotencyKey: string;
   correlationId: string;
 }): Promise<{ workspace: LegalOpinionWorkspace; draft: LegalOpinionDraft; replayed: boolean }> {
@@ -738,6 +740,11 @@ export async function signOpinion(params: {
   const draft = await getLegalOpinionDraftByWorkspace(params.workspaceId, params.organizationId);
   if (!draft) throw new Error("Não há parecer para assinar.");
   const method = params.method ?? "manual";
+  // A assinatura recai sobre a versão que a pessoa leu: outra aba ou outra edição pode ter gravado uma versão diferente. A assinatura não muda a
+  // versão, então o retry da mesma assinatura continua convergindo.
+  if (params.expectedVersion !== undefined && params.expectedVersion !== draft.version) {
+    throw new TRPCError({ code: "CONFLICT", message: `O parecer está na versão ${draft.version}, diferente da que você conferiu (${params.expectedVersion}); recarregue e confira antes de assinar. Nada foi assinado (${LEGAL_OPINION_STALE_VERSION}).` });
+  }
 
   const payloadHash = createHash("sha256").update(JSON.stringify({
     workspaceId: ws.id, organizationId: params.organizationId, signedBy: params.signedBy,

@@ -3,6 +3,7 @@ import ContractOverview from "./ContractOverview";
 import NewContractWizard from "./NewContractWizard";
 import ImportedContracts from "./ImportedContracts";
 import ContractWorkspace from "./ContractWorkspace";
+import { contractsEntryFromSearch } from "./contractsEntry";
 
 /**
  * ContractsHome — REAL (tRPC via filhos).
@@ -16,8 +17,10 @@ import ContractWorkspace from "./ContractWorkspace";
 type View = "list" | "new" | "imported";
 
 export default function ContractsHome() {
-  const [view, setView] = React.useState<View>("list");
-  const [contractId, setContractId] = React.useState("");
+  // Entrada a partir de outra tela (ex.: Contratação Direta): abre o contrato ou o assistente já com a origem escolhida.
+  const [entry] = React.useState(() => contractsEntryFromSearch(typeof window === "undefined" ? "" : window.location.search));
+  const [view, setView] = React.useState<View>(entry.directWorkspaceId ? "new" : "list");
+  const [contractId, setContractId] = React.useState(entry.contractId);
 
   const open = (id: string) => setContractId(id);
 
@@ -42,7 +45,7 @@ export default function ContractsHome() {
         </div>
       </div>
 
-      {view === "new" && <NewContractWizard onCreated={open} />}
+      {view === "new" && <NewContractWizard onCreated={open} initialDirectWorkspaceId={entry.directWorkspaceId} />}
       {view === "imported" && <ImportedContracts onOpen={open} />}
       {view === "list" && <ContractOverview onOpen={open} />}
     </div>

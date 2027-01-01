@@ -251,6 +251,17 @@ export function decideLegalOpinionDraftCreate(
 }
 
 /** Assinatura determinística do conteúdo (para rastreabilidade/versão). */
+/**
+ * Conteúdo COMPLETO da versão (os mesmos campos cobertos por `draftContentHash`): o histórico precisa permitir reler a fundamentação, o tipo de
+ * conclusão e as ressalvas de cada versão — não só o relatório. Versões anteriores a esta regra continuam como foram gravadas.
+ */
+export function draftVersionSnapshot(draft: LegalOpinionDraft): string {
+  return JSON.stringify({
+    report: draft.report, foundation: draft.foundation, conclusion: draft.conclusion, conclusionType: draft.conclusionType,
+    recommendations: draft.recommendations, reservations: draft.reservations, attachments: draft.attachments,
+  });
+}
+
 export function draftContentHash(draft: LegalOpinionDraft): string {
   return createHash("sha256").update(JSON.stringify({
     report: draft.report, foundation: draft.foundation, conclusion: draft.conclusion,

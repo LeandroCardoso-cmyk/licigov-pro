@@ -12,7 +12,10 @@
 
 import { TRPCError } from "@trpc/server";
 import { brasiliaDateIso } from "../domain/brazilianDateTime";
-import { contractTermSnapshotSource, officialContentHash } from "../domain/contractLifecycle";
+import {
+  APOSTILLE_FORMALIZATION_SUBJECT, APOSTILLE_TERM_FROZEN, CONTRACT_ACTIVATION_SUBJECT, CONTRACT_DRAFT_FROZEN, apostilleFormalizationSubjectId, contractTermFacts,
+  contractTermSnapshotSource, officialContentHash,
+} from "../domain/contractLifecycle";
 import { assertKernelAccess } from "./kernelAccessService";
 import { serviceLogger } from "./observabilityService";
 import { generateOfficialDocument } from "./documentEngineService";
@@ -512,7 +515,22 @@ async function loadInstrumentForTerm(kind: "aditivo" | "apostilamento", contract
   }
   const ap = (await listContractApostilles(contractId, orgId)).find((x) => x.id === refId);
   if (!ap) throw new TRPCError({ code: "NOT_FOUND", message: `Apostilamento não encontrado neste contrato (${INSTRUMENT_NOT_FOUND}).` });
+  // Mesma regra do aditivo: o termo formalizado é o registro do que foi assinado e não recebe nova versão.
+  if (await getCurrentDecision(null, orgId, APOSTILLE_FORMALIZATION_SUBJECT, apostilleFormalizationSubjectId(contractId, ap.id))) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${APOSTILLE_TERM_FROZEN}: o apostilamento ${ap.sequence} já foi formalizado; o termo não é regerado.` });
+  }
   return { kind, data: ap };
+}
+
+/**
+ * A minuta do CONTRATO só recebe nova versão enquanto ele estiver em minuta (mesmo critério da adoção de minuta composta): depois da
+ * formalização, a versão assinada está fixada no ato e uma versão posterior passaria a figurar como o termo vigente.
+ */
+async function assertContractDraftOpen(contractId: string, orgId: number): Promise<void> {
+  const { status } = await requireContract(contractId, orgId);
+  if (status !== "minuta") {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${CONTRACT_DRAFT_FROZEN}: o contrato está em "${status}"; a minuta só recebe nova versão enquanto o contrato estiver em minuta. Nada foi gerado.` });
+  }
 }
 
 /** Gera a minuta (revisável) de um documento contratual usando os copilotos do domínio. */
@@ -530,6 +548,7 @@ export async function generateContractDocument(params: {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${extinction.reason} Nenhuma minuta foi gerada e nenhuma IA foi chamada (${CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE}).` });
     }
   }
+  if (params.kind === "contrato") await assertContractDraftOpen(ws.id, params.organizationId);
   // R7 / PR-17 (SEM-024) — aditivo/apostilamento só a partir do INSTRUMENTO registrado (fail-closed antes da IA).
   const instrument = params.kind === "aditivo" || params.kind === "apostilamento"
     ? await loadInstrumentForTerm(params.kind, ws.id, params.organizationId, params.refId)
@@ -652,7 +671,8 @@ export async function generateContractDocument(params: {
   // RC-3 — documento oficial gerado/versionado pelo pipeline ÚNICO (Document Engine).
   // PROMPT 09 (auditoria P2) — reconfere o congelamento IMEDIATAMENTE antes de gravar: a geração com IA leva segundos e uma
   // formalização pode ter commitado nesse intervalo (a formalização, por sua vez, relê a versão do termo sob o lock).
-  if (instrument?.kind === "aditivo") await loadInstrumentForTerm("aditivo", ws.id, params.organizationId, instrument.data.id);
+  if (instrument) await loadInstrumentForTerm(instrument.kind, ws.id, params.organizationId, instrument.data.id);
+  if (params.kind === "contrato") await assertContractDraftOpen(ws.id, params.organizationId);
   const official = await generateOfficialDocument({
     organizationId: params.organizationId, businessDomain: "contratos",
     documentType: params.kind === "rescisao" ? "rescisao" : params.kind === "aditivo" ? "aditivo" : params.kind === "apostilamento" ? "apostilamento" : "contrato",
@@ -663,6 +683,7 @@ export async function generateContractDocument(params: {
     instrumentId: instrument?.data.id,
     metadata: {
       copilots: orchestration.selectedCopilots, legalBasis: orchestration.consolidated.legalBasis, analysisState: orchestration.consolidated.analysis.state,
+      ...(params.kind === "contrato" ? { contractFacts: contractTermFacts(ws) } : {}),
       ...(instrument ? {
         instrumentId: instrument.data.id, instrumentKind: instrument.kind, sequence: instrument.data.sequence,
         lineageScope: "instrument", contractNumber: ws.contractNumber,
@@ -1147,6 +1168,7 @@ export const ADDENDUM_OPINION_RESERVATIONS_UNADDRESSED = "ADDENDUM_OPINION_RESER
 export const ADDENDUM_TERM_REDUCTION_UNCONFIRMED = "ADDENDUM_TERM_REDUCTION_UNCONFIRMED";
 export const ADDENDUM_END_DATE_BEFORE_SIGNATURE = "ADDENDUM_END_DATE_BEFORE_SIGNATURE";
 export const ADDENDUM_TERM_FROZEN = "ADDENDUM_TERM_FROZEN";
+export const ADDENDUM_BEFORE_CONTRACT_SIGNATURE = "ADDENDUM_BEFORE_CONTRACT_SIGNATURE";
 
 /** Data CIVIL de Brasília (nunca a data do instante UTC): após as 21h a data UTC já é o dia seguinte — mecanismo único `brasiliaDateIso`. */
 const todayLocalIso = (): string => brasiliaDateIso();
@@ -1235,6 +1257,11 @@ export async function formalizeAddendum(params: {
     const term = await getLatestByLineage(lineageId, params.organizationId);
     if (!term) {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_TERM_REQUIRED}: gere o termo do aditivo antes de registrar a formalização.` });
+    }
+    // Cronologia: o aditivo sucede a assinatura registrada do contrato (legado sem formalização no sistema não tem data a comparar).
+    const contractSignedOn = (await getCurrentDecision(null, params.organizationId, CONTRACT_ACTIVATION_SUBJECT, ws.id))?.decidedAt.slice(0, 10);
+    if (contractSignedOn && signedOn < contractSignedOn) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: `${ADDENDUM_BEFORE_CONTRACT_SIGNATURE}: a assinatura do aditivo (${signedOn}) é anterior à assinatura registrada do contrato (${contractSignedOn}). Nada foi gravado.` });
     }
     const opinionRequired = addendumRequiresLegalOpinion(current.addendumType);
     let opinionConclusion: string | null = null;

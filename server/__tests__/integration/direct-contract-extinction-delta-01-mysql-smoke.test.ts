@@ -123,7 +123,7 @@ describe.skipIf(!DB)("DIRECT-CONTRACT-EXTINCTION-DELTA-01 — termo de extinçã
     await mgr.institutionalTemplates.governed.recordOrganizationFields({ source: "IDENTITY", catalogVersion: ext.catalog.version, fields: governedFieldsFor("IDENTITY", {}, ext.catalog as any), expectedRevision: 0, confirm: true, idempotencyKey: key("org-id"), decision: decision() } as any);
 
     // Contratação Direta: fatos da INSTRUÇÃO (natureza do objeto, objeto resumido) registrados ANTES da ratificação, como no fluxo real.
-    const dws = (await opr.directProcurement.createProcess({ processNumber: `DDE${RUN}/2026`.slice(0, 20), object: "Contratação direta sintética (MECHANISM_ONLY)", procurementType: "inexigibilidade", startOption: "sem_dfd", legalBasis: "Art. 74, III, f" } as never)).workspace.id as string;
+    const dws = (await opr.directProcurement.createProcess({ processNumber: `DDE1${RUN}/2026`.slice(0, 20), object: "Contratação direta sintética (MECHANISM_ONLY)", procurementType: "inexigibilidade", startOption: "sem_dfd", legalBasis: "Art. 74, III, f" } as never)).workspace.id as string;
     const pf = governedFieldsFor("PROCESS", { ...E2E_SCENARIO, "processo.naturezaObjeto": "serviço comum" }, ext.catalog as any);
     delete pf.numeroProcesso; delete pf.ano;
     const extinctionFields = Object.fromEntries(Object.entries(pf).filter(([path]) => isExtinctionPath(path)));
