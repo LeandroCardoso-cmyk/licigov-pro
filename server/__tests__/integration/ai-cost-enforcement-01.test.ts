@@ -270,7 +270,7 @@ describe("CA-AIC05 — orçamento agregado entre os três copilotos concorrentes
     expect(s.consumedConservativeMicroUsd).toBeLessThanOrEqual(usdToMicroUsd(1));
     expect(s.confirmedMicroUsd).toBeNull();
   });
-  it("na tarifa de 01/01/2027 o mesmo orçamento (US$ 1,00) NÃO cobre os 3 copilotos: o excedente é recusado antes da IA; US$ 2,00 cobre", async () => {
+  it("na tarifa de 01/01/2027 US$ 1,00 NÃO cobre os 3 copilotos: o orquestrador isolado recusa o excedente e o serviço de contrato recusa tudo antes da 1ª chamada; US$ 2,00 cobre", async () => {
     onDate("2027-01-01T00:00:00Z");
     const generate = async (limitUsd: number) => {
       const { provider, calls } = fakeProvider({});
@@ -281,6 +281,12 @@ describe("CA-AIC05 — orçamento agregado entre os três copilotos concorrentes
     };
     expect(await generate(DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation)).toEqual({ calls: 1, refused: 2 });
     expect(await generate(2)).toEqual({ calls: 3, refused: 0 });
+    // Viabilidade conferida por `contractService` antes de qualquer chamada: a geração real nem começa com US$ 1,00.
+    const feasible = (limitUsd: number) => () => assertBudgetFeasible(
+      openCognitiveBudget({ tenantId: 3, operation: "contract_document_generation:contrato", correlationId: "c", limitUsd }),
+      plannedOutputCostFloorMicroUsd(CONTRACT_DOMAIN_COPILOTS.map((c) => COPILOT_TASK[c])), "contract_document_generation");
+    expect(feasible(DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation)).toThrow(COGNITIVE_BUDGET_EXCEEDED);
+    expect(feasible(2)).not.toThrow();
   });
   it("piso planejado (só saída) dos 3 copilotos com o pipeline efetivo e recusa antecipada quando inviável", () => {
     const { provider } = fakeProvider({});

@@ -18490,8 +18490,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/ai-cost-enforcement-01.test.ts": {
-    "mtime": 1798762675.6428654,
-    "ast_hash": "f679d453cee0bac4275efd641aacccd9",
+    "mtime": 1798763855.5272436,
+    "ast_hash": "8cbb71ffd64cfc65c36b5ee632d16f70",
     "semantic_hash": ""
   },
   "server/domain/aiCostCeiling.ts": {
