@@ -42,6 +42,7 @@ const TIME = "processo.horarioAbertura";
 const CRITERION = "julgamento.parametroExequibilidade";
 const DEFAULTS = ["julgamento.modoDisputa", CRITERION, "julgamento.prazoValidadeProposta", TIME];
 const FROM_OFICIO = { "contratacao.formaFornecimento": DELIVERY_FORM, "contratacao.localEntrega": DELIVERY_PLACE, "contratacao.prazoExecucao": DELIVERY_TERM };
+const EXPORT_STAMP = /^Exportado em: \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}$/m;
 const ai = fakeAssistedAi();
 let w: MinutaWorld;
 let op: any;
@@ -70,12 +71,14 @@ const evidence = async (p: string) => ({
 const officialHash = (d: any): string => { const m = typeof d.metadata === "string" ? JSON.parse(d.metadata) : d.metadata; return m.officialContentHash ?? m.contentHash; };
 const issued = async (p: string, kind: string) => (await evidence(p)).documents.filter((d: any) => d.document_type === kind);
 
-/** Texto do Edital completo EMITIDO, exportado agora pela rota oficial. */
+/** Texto do Edital completo EMITIDO, exportado agora pela rota oficial. O carimbo "Exportado em" é do download, não do documento: sai da comparação. */
 async function exportIssued(p: string): Promise<string> {
   const seen = new Set(STORED.keys());
   await op.procurementProcess.exportConsolidatedEdital({ processId: p, format: "docx" });
   const key = [...STORED.keys()].find((k) => !seen.has(k) && k.endsWith(".docx"))!;
-  return (await mammoth.extractRawText({ buffer: STORED.get(key)! })).value;
+  const { value } = await mammoth.extractRawText({ buffer: STORED.get(key)! });
+  expect(value).toMatch(EXPORT_STAMP);
+  return value.replace(EXPORT_STAMP, "");
 }
 /** Marcadores de REDAÇÃO substituídos pelo texto da automação (que declara a ausência de revisão), pela rota real de edição. */
 async function settleText(p: string, kind: string): Promise<string> {
