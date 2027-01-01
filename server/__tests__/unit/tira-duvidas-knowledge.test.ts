@@ -194,7 +194,7 @@ describe("avisos com data", () => {
     };
     const both = { "decreto-12807-2025": "fora_da_vigencia", "portaria-mgi-10379-2026": "vigente" };
     // Ficha vencida citada pelo nome e pergunta que nomeia o ano anterior: entram identificadas, com a do ano ao lado.
-    for (const q of ["Quais os valores do Decreto nº 12.807/2025?", "Qual era o limite de dispensa para compras em 2026?"]) {
+    for (const q of ["Quais os valores do Decreto nº 12.807/2025?", "Qual era o limite de dispensa para compras em 2026?", "Qual era o limite de dispensa para compras em dezembro de 2026?"]) {
       const r = look(q, "2027-01-04T12:00:00.000Z");
       expect(r.status).toEqual(both);
       expect(r.notice).toMatchObject({ lowersSeal: true, text: expect.stringContaining("Valores de 2026, que não valem em 2027") });
@@ -204,7 +204,7 @@ describe("avisos com data", () => {
     expect(y24.status).toEqual({ "portaria-mgi-10379-2026": "vigente" });
     expect(y24.notice).toMatchObject({ lowersSeal: true, text: expect.stringContaining("Os valores de 2024 não estão no acervo") });
     // Ano corrente, número e data de norma não são outro ano.
-    for (const q of ["Qual o limite de valor para dispensa de compras em 2027?", "Qual o limite de valor do art. 75 da Lei nº 14.133/2021?", "Qual o limite de valor da dispensa na Lei nº 14.133 de 2021?", "Quais os valores da Portaria MGI nº 10.379, de 30 de dezembro de 2026?"]) expect(look(q, "2027-01-04T12:00:00.000Z").notice).toBeUndefined();
+    for (const q of ["Qual o limite de valor para dispensa de compras em 2027?", "Qual o limite de valor do art. 75 da Lei nº 14.133/2021?", "Qual o limite de valor da dispensa na Lei nº 14.133 de 2021?", "Posso usar dispensa por valor para uma compra de R$ 2000?", "Dispensa por valor para comprar 2050 unidades de papel?", "Quais os valores da Portaria MGI nº 10.379, de 30 de dezembro de 2026?"]) expect(look(q, "2027-01-04T12:00:00.000Z").notice).toBeUndefined();
     expect(annualValuesNotice(2025)).toContain("Os de 2025 não estão no acervo");
     expect(annualValuesNotice(2025)).not.toContain("12.807");
     expect(annualValuesNotice(2026)).toContain("12.807");

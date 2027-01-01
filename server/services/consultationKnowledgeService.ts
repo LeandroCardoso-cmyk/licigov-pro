@@ -253,8 +253,8 @@ function entryOf(d: IngestedDocument, blockId: string, title: string, identifier
   };
 }
 
-/** Anos civis escritos por extenso; número de norma ("14.133/2021", "10.379, de 30 de dezembro de 2026") não é ano de referência. */
-const OTHER_YEAR = /(?<![\d/.])(?<!\d,? de )(?<!\b(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro) de )(20\d{2})(?![\d/]|\.\d)/gi;
+/** Ano civil escrito na pergunta. Número e data de norma ("14.133 de 2021", "30 de dezembro de 2026"), valor e quantidade não são ano de referência. */
+const OTHER_YEAR = /(?<![\d/.-]|R\$ ?|\d,? de |\d[º°]? de (?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro) de )(20\d{2})(?![\d/]|[.,]\d| ?(?:reais|mil\b|unidades|itens))/gi;
 function fichaEntry(f: KnowledgeFicha, score: number, asOf: string): Entry {
   const documentId = `ficha:${f.id}`;
   const version = `ficha v${f.version}`;
