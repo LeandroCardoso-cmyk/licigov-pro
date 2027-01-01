@@ -92,6 +92,7 @@ Só após esse drill o item de gate **G11** pode ser considerado plenamente `PAS
   Declarada em [`railway.json`](../../railway.json) (`deploy.healthcheckPath`). `/health` e
   `/healthz` são aliases equivalentes; `/livez` é liveness (sempre 200) — não usar como healthcheck
   de deploy (não detectaria o banco indisponível).
+- **Janela e fim do `railway.json` (01/01/2027):** ver [`RELEASE_HEALTH_WINDOW_RUNBOOK.md`](RELEASE_HEALTH_WINDOW_RUNBOOK.md).
 - **Ação operacional (painel Railway):** confirmar em Service → Settings que o healthcheck aponta
   para `/readyz` e habilitar *Wait for CI* para o deploy aguardar os checks do GitHub.
 

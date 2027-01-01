@@ -67,7 +67,7 @@ Fora do padrão por decisão: a página inicial pública (`Home`), que tem ident
 ## Convivência com outras frentes
 - Os tokens têm efeito global. Uma tela nova que use a escala e os tokens herda o padrão sem alteração.
 - A Central de Julgamento (`components/judgment/*`, `CentralJulgamento.tsx`) recebeu o padrão só por tokens e componentes
-  comuns. Ajuste próprio nela deve ser feito depois de integradas as mudanças em andamento naqueles arquivos.
+  comuns e entra na guarda automática de microtexto (`visualSystem.test.ts`). Ajuste próprio nela deve ser feito depois de integradas as mudanças em andamento naqueles arquivos.
 - Conflito provável em integração: `DashboardLayout.tsx`, `ProcessoLicitatorio.tsx`, `index.css` e textos de classe em
   `components/procurement/*`. São linhas de apresentação: preserve a lógica do outro lado e reaplique as classes.
 

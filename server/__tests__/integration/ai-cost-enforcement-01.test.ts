@@ -86,7 +86,10 @@ const taskInput = (over: Partial<Parameters<typeof executeCognitiveTask>[0]> = {
   query: "Analisar cláusulas obrigatórias de um contrato sintético.", businessDomain: "contratos", maxOutputTokens: 2000, ...over,
 });
 
-afterEach(() => { setActiveProvider(null); meterState.fail = false; });
+/** Fixa só a data (os temporizadores seguem reais): a tarifa tem vigência, e o valor esperado não pode depender do dia em que o teste roda. */
+const onDate = (iso: string | Date) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(iso) });
+
+afterEach(() => { vi.useRealTimers(); setActiveProvider(null); meterState.fail = false; });
 
 // ─── CA-AIC01 — modelo e tarifa aplicáveis ─────────────────────────────────────────
 describe("CA-AIC01 — modelo efetivo e tarifa versionada", () => {
@@ -252,7 +255,8 @@ describe("CA-AIC05 — orçamento agregado entre os três copilotos concorrentes
     expect(res.perCopilot.every((p) => p.execution.status === "failed" && p.execution.errorCode === "CognitiveBudgetRefusedError")).toBe(true);
     expect(b.refusals).toHaveLength(3);
   });
-  it("orquestrador com o orçamento oficial da operação (US$ 1,00): 3 chamadas, total reservado ≤ orçamento", async () => {
+  it("orquestrador com o orçamento oficial da operação (US$ 1,00) na tarifa de 2026: 3 chamadas, total reservado ≤ orçamento", async () => {
+    onDate(DEC_15);
     const { provider, calls } = fakeProvider({});
     setActiveProvider(provider);
     const b = openCognitiveBudget({ tenantId: 3, operation: "contract_document_generation:contrato", correlationId: "c", limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation });
@@ -265,6 +269,18 @@ describe("CA-AIC05 — orçamento agregado entre os três copilotos concorrentes
     expect(s.executions).toBe(3);
     expect(s.consumedConservativeMicroUsd).toBeLessThanOrEqual(usdToMicroUsd(1));
     expect(s.confirmedMicroUsd).toBeNull();
+  });
+  it("na tarifa de 01/01/2027 o mesmo orçamento (US$ 1,00) NÃO cobre os 3 copilotos: o excedente é recusado antes da IA; US$ 2,00 cobre", async () => {
+    onDate("2027-01-01T00:00:00Z");
+    const generate = async (limitUsd: number) => {
+      const { provider, calls } = fakeProvider({});
+      setActiveProvider(provider);
+      const costBudget = openCognitiveBudget({ tenantId: 3, operation: "contract_document_generation:contrato", correlationId: "c", limitUsd });
+      const res = await orchestrateMultiCopilot({ organizationId: 3, request: "Elaborar minuta de contrato sintético", copilotTypes: CONTRACT_DOMAIN_COPILOTS, correlationId: `aic-2027-${limitUsd}`, costBudget });
+      return { calls: calls.length, refused: res.perCopilot.filter((p) => p.execution.status === "failed" && p.execution.errorCode === "CognitiveBudgetRefusedError").length };
+    };
+    expect(await generate(DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation)).toEqual({ calls: 1, refused: 2 });
+    expect(await generate(2)).toEqual({ calls: 3, refused: 0 });
   });
   it("piso planejado (só saída) dos 3 copilotos com o pipeline efetivo e recusa antecipada quando inviável", () => {
     const { provider } = fakeProvider({});
@@ -369,6 +385,7 @@ describe("CA-AIC09/10 — motor existente preservado; sem orçamento o comportam
     expect(exec.stages.map((s) => s.stage)).not.toContain("cost_guard");
   });
   it("com costBudget as etapas oficiais e os parâmetros enviados ao provedor não mudam (mesmo maxTokens/mensagens)", async () => {
+    onDate(DEC_15);
     const { provider, calls } = fakeProvider({});
     setActiveProvider(provider);
     const without = await executeCognitiveTask(taskInput());
