@@ -239,8 +239,8 @@ interface ECtx {
    * alcançado depende. Sem elas nenhum ramo é escolhido e o trecho recebe o marcador de decisão pendente. Ausente (STRICT) ⇒ recusa.
    */
   readonly pendingChoices?: Set<string>;
-  /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — `docRef` sem pin vira lacuna explícita (só PROGRESSIVE com `absentDocumentRefs`). */
-  readonly deferRefs?: boolean;
+  /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — `docRef` sem pin vira lacuna explícita (só PROGRESSIVE com `absentDocumentRefs`/`absentBranchDocumentRefs`). */
+  readonly deferRefs: (kind: DocRefKind2) => boolean;
   /** MINUTA-REUSE-01 — cadastro do órgão com formato inválido (também em `gaps`). */
   readonly invalidRegistry: ReadonlySet<string>;
   /** MINUTA-REUSE-01 (D) — padrões do Perfil ainda não confirmados que preenchem esta minuta (vazio no STRICT). */
@@ -683,7 +683,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
         }
         return [{ k: "paragraph", text, num: null, protectId: path }];
       }
-      if (!pin && ctx.deferRefs) {
+      if (!pin && ctx.deferRefs(n.kind)) {
         // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — minuta progressiva com escopo concedido: referência ausente vira lacuna explícita (sem id,
         // versão ou hash presumidos; nada entra em `officialDocRefs`). A emissão (STRICT, sem escopo) continua exigindo o pin oficial.
         noteMarker(ctx, "REFERENCIA", officialDocumentKey(n.kind));
@@ -964,7 +964,8 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
     gaps: new Set(resolved.value.gaps.missingValues), undecided: new Set(resolved.value.gaps.pendingDecisions), pending: { count: 0 }, suppressedAnchors: new Map(),
     invalidRegistry: new Set(resolved.value.gaps.invalidRegistry ?? []), profileSuggestions, controlOnlySuggestions: new Set([...profileSuggestions].filter((v) => !writtenVariables.has(v))), markers: [],
     ...(progressive ? { pendingChoices: new Set<string>() } : {}),
-    deferRefs: progressive?.scope?.absentDocumentRefs === true,
+    deferRefs: (kind) => progressive?.scope?.absentDocumentRefs === true
+      || (progressive?.scope?.absentBranchDocumentRefs === true && !reqs.unconditionalDocRefKinds.includes(kind)),
   };
   const tree = expandNodes(ast.root, "root", ectx);
   if (ectx.issues.length) return { ok: false, issues: ectx.issues };
@@ -974,9 +975,11 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
     noteMarker(ectx, "PADRAO_DO_PERFIL", v);
     tree.push(...markParagraphs([profileSuggestionMark(labelOfVariable(findVariable2(catalog, v), v))]));
   }
-  // PROMPT 14.3 (auditoria P2) — a minuta EXATA informada participa da composição (projeções/linhagem do TR) mesmo que o `docRef` esteja
-  // num ramo condicional não renderizado: registra-a no M1 assim mesmo, para que a recusa de emissão nunca dependa da renderização.
+  // PROMPT 14.3 (auditoria P2) — a minuta EXATA de documento citado de forma incondicional é sempre registrada no M1, para que a recusa de
+  // emissão nunca dependa da renderização. PORT-04: documento citado só em ramo entra apenas quando o ramo foi renderizado (acima); o pino de
+  // ramo não escolhido é descartado antes da leitura das fontes (`loadCanonicalInputs`) e não pode aparecer aqui.
   for (const d of reqs.docRefs) {
+    if (!reqs.unconditionalDocRefKinds.includes(d.kind)) continue;
     const p = ectx.prelimPins[d.kind];
     if (!p || ectx.docPins[d.kind] || ectx.prelimRefs.has(d.role)) continue;
     ectx.prelimRefs.set(d.role, {

@@ -11,6 +11,8 @@
 
 /** Marca do parágrafo de referência ao TR no formato atual do motor documental (composer2, docRef). */
 export const TR_DOC_REF_MARK = "(Termo de Referência — versão oficial emitida no processo)";
+/** PORT-04 — o mesmo parágrafo quando o Anexo I é o Projeto Básico (obra e serviço de engenharia que o exige). */
+export const PB_DOC_REF_MARK = "(Projeto Básico — versão oficial emitida no processo)";
 const DOC_REF_PREFIX = /^(?:>\s*)?Documento de referência:/;
 
 export interface ConsolidationTr {
@@ -25,7 +27,10 @@ export interface ConsolidationTr {
   /** sha256 do conteúdo oficial do TR (o mesmo do pin). */
   readonly contentHash: string;
   readonly content: string;
+  /** Nome do documento incorporado ao Anexo I; ausente ⇒ "Termo de Referência". */
+  readonly documentLabel?: "Termo de Referência" | "Projeto Básico";
 }
+const labelOf = (tr: Pick<ConsolidationTr, "documentLabel">): string => tr.documentLabel ?? "Termo de Referência";
 
 export type ConsolidationResult =
   | { readonly ok: true; readonly content: string }
@@ -45,14 +50,14 @@ function paragraphs(text: string): { start: number; end: number; text: string }[
 }
 
 /** O parágrafo cita o TR fixado: formato atual (marca do docRef) ou anterior ao P2.1 (cita o id do documento). */
-function isTrReference(paragraph: string, trDocumentId: string): boolean {
+function isTrReference(paragraph: string, trDocumentId: string, mark: string = TR_DOC_REF_MARK): boolean {
   const t = paragraph.trim();
   if (!DOC_REF_PREFIX.test(t)) return false;
-  return t.includes(TR_DOC_REF_MARK) || t.includes(`(${trDocumentId},`);
+  return t.includes(mark) || t.includes(`(${trDocumentId},`);
 }
 
-/** Título de nível 1 que abre o TR ("# Termo de Referência — <objeto>"). Só ele é candidato a virar a linha de identificação. */
-const TR_TITLE = /^#[ \t]+(Termo de Refer[eê]ncia\b.*?)(?:[ \t]+#+)?[ \t]*$/i;   // "#" de fechamento só após espaço (CommonMark)
+/** Título de nível 1 que abre o TR ("# Termo de Referência — <objeto>"). Só ele é candidato a virar a linha de identificação. Idem Projeto Básico. */
+const TR_TITLE = /^#[ \t]+((?:Termo de Refer[eê]ncia|Projeto B[aá]sico)\b.*?)(?:[ \t]+#+)?[ \t]*$/i;   // "#" de fechamento só após espaço (CommonMark)
 
 export interface EmbeddedTr {
   /** Texto do título do TR (verbatim), quando a abertura do TR é o título "Termo de Referência…"; senão `null`. */
@@ -94,25 +99,25 @@ const ordinal = (n: number): string => (n > 0 ? `${n}ª emissão oficial` : "ver
  * artefato e na auditoria (`bundleNote`/`trContentHash`).
  */
 export function trIdentificationBlock(tr: ConsolidationTr, title: string | null = null): string {
-  return `**${title ?? "Termo de Referência"}**\n\n`
+  return `**${title ?? labelOf(tr)}**\n\n`
     + `Versão incorporada integralmente a este Edital: ${ordinal(tr.emissionNumber)}, revisão técnica v${tr.version}, emitida em ${tr.emittedAtLabel}.`;
 }
 
 /** Linha de controle de integridade (SHA-256 completo do conteúdo oficial do TR), em itálico, ao fim do TR incorporado. */
 export function trIntegrityLine(tr: ConsolidationTr): string {
-  return `_Controle de integridade da versão oficial do Termo de Referência incorporada (SHA-256): ${tr.contentHash}_`;
+  return `_Controle de integridade da versão oficial do ${labelOf(tr)} incorporada (SHA-256): ${tr.contentHash}_`;
 }
 
 /** Edital consolidado: o parágrafo de referência ao TR é substituído pelo TR oficial integral. O restante do Edital fica idêntico. */
 export function consolidateEditalWithTr(editalContent: string, tr: ConsolidationTr): ConsolidationResult {
   const { title, body } = embedTrContent(tr.content);
-  if (!body) return { ok: false, code: "EDITAL_TR_EMPTY", message: "a versão oficial do TR vinculada está vazia" };
-  const hits = paragraphs(editalContent).filter((p) => isTrReference(p.text, tr.documentId));
+  if (!body) return { ok: false, code: "EDITAL_TR_EMPTY", message: tr.documentLabel === "Projeto Básico" ? "a versão oficial do Projeto Básico vinculada está vazia" : "a versão oficial do TR vinculada está vazia" };
+  const hits = paragraphs(editalContent).filter((p) => isTrReference(p.text, tr.documentId, tr.documentLabel === "Projeto Básico" ? PB_DOC_REF_MARK : TR_DOC_REF_MARK));
   if (hits.length === 0) {
-    return { ok: false, code: "EDITAL_TR_REFERENCE_NOT_FOUND", message: "o Edital emitido não contém a referência ao Termo de Referência no Anexo I" };
+    return { ok: false, code: "EDITAL_TR_REFERENCE_NOT_FOUND", message: `o Edital emitido não contém a referência ao ${labelOf(tr)} no Anexo I` };
   }
   if (hits.length > 1) {
-    return { ok: false, code: "EDITAL_TR_REFERENCE_AMBIGUOUS", message: "o Edital emitido referencia o Termo de Referência em mais de um ponto" };
+    return { ok: false, code: "EDITAL_TR_REFERENCE_AMBIGUOUS", message: `o Edital emitido referencia o ${labelOf(tr)} em mais de um ponto` };
   }
   const [hit] = hits;
   const block = `${trIdentificationBlock(tr, title)}\n\n${body}\n\n${trIntegrityLine(tr)}`;

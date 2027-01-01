@@ -394,16 +394,29 @@ export function referencedVariables2(ast: TemplateAST2): string[] {
   return [...names].sort();
 }
 
+/** Condição que guarda um nó: `when` precisa resultar em `expect` (ramo `else` ⇒ `false`). */
+export interface DocRefGuard { readonly when: Cond2; readonly expect: boolean }
+
+export interface DocRefRequirement {
+  readonly kind: DocRefKind2;
+  readonly role: string;
+  readonly order: number;
+  /** PORT-04 — condições de todos os ramos que envolvem o `docRef`, de fora para dentro. Vazia ⇒ referência incondicional. */
+  readonly guards: readonly DocRefGuard[];
+}
+
 export interface TemplateRequirements2 {
-  readonly docRefs: readonly { readonly kind: DocRefKind2; readonly role: string; readonly order: number }[];
+  readonly docRefs: readonly DocRefRequirement[];
   readonly docRefKinds: readonly DocRefKind2[];
+  /** PORT-04 — tipos com ao menos uma referência fora de ramo: exigem pino sempre. Os demais só existem dentro de `conditional`/`choice`. */
+  readonly unconditionalDocRefKinds: readonly DocRefKind2[];
   readonly aiSlots: readonly string[];
   readonly annexes: readonly { readonly id: string; readonly role: string; readonly order: number }[];
 }
 
 /** Pins oficiais, slots de IA e anexos que o AST exige (sem renderizar). */
 export function templateRequirements2(nodes: readonly TemplateNode2[]): TemplateRequirements2 {
-  const docRefs: { kind: DocRefKind2; role: string; order: number }[] = [];
+  const docRefs: DocRefRequirement[] = [];
   const annexes: { id: string; role: string; order: number }[] = [];
   const aiSlots: string[] = [];
   const inl = (xs: readonly Inline2[] | undefined): void => xs?.forEach((i) => {
@@ -411,21 +424,25 @@ export function templateRequirements2(nodes: readonly TemplateNode2[]): Template
     else if (i.t === "strong" || i.t === "em") inl(i.v);
     else if (i.t === "when") inl(i.then);
   });
-  const walk = (ns: readonly TemplateNode2[]): void => ns.forEach((n) => {
+  const walk = (ns: readonly TemplateNode2[], guards: readonly DocRefGuard[]): void => ns.forEach((n) => {
     switch (n.t) {
       case "heading": inl(n.text); break;
       case "paragraph": inl(n.inline); break;
       case "table": n.header.forEach(inl); n.rows.forEach((r) => r.forEach(inl)); break;
-      case "list": n.items.forEach(walk); break;
-      case "section": inl(n.title); walk(n.children); break;
-      case "conditional": walk(n.then); if (n.else) walk(n.else); break;
-      case "choice": n.branches.forEach((b) => walk(b.children)); break;
-      case "annex": annexes.push({ id: n.id, role: n.role, order: n.order }); walk(n.children); break;
-      case "docRef": docRefs.push({ kind: n.kind, role: n.role, order: n.order }); break;
+      case "list": n.items.forEach((it) => walk(it, guards)); break;
+      case "section": inl(n.title); walk(n.children, guards); break;
+      case "conditional":
+        walk(n.then, [...guards, { when: n.when, expect: true }]);
+        if (n.else) walk(n.else, [...guards, { when: n.when, expect: false }]);
+        break;
+      case "choice": n.branches.forEach((b) => walk(b.children, [...guards, { when: b.when, expect: true }])); break;
+      case "annex": annexes.push({ id: n.id, role: n.role, order: n.order }); walk(n.children, guards); break;
+      case "docRef": docRefs.push({ kind: n.kind, role: n.role, order: n.order, guards }); break;
       case "aiSlot": aiSlots.push(n.slotKey); break;
       default: break;
     }
   });
-  walk(nodes);
-  return { docRefs, docRefKinds: [...new Set(docRefs.map((d) => d.kind))].sort(), aiSlots, annexes };
+  walk(nodes, []);
+  const kinds = (xs: readonly DocRefRequirement[]): DocRefKind2[] => [...new Set(xs.map((d) => d.kind))].sort();
+  return { docRefs, docRefKinds: kinds(docRefs), unconditionalDocRefKinds: kinds(docRefs.filter((d) => d.guards.length === 0)), aiSlots, annexes };
 }

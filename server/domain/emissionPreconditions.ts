@@ -28,7 +28,7 @@ export interface EmissionPreconditionInput {
   /** Estado das fontes do rascunho frente às atuais (`source_changed` bloqueia). */
   readonly sourceState: string;
   readonly changedSourceLabels: readonly string[];
-  /** Edital: existe TR com versão `emitido`? (ignorado para ETP/TR). */
+  /** Edital: o documento que define o objeto está `emitido`: TR ou o Projeto Básico referenciado pela minuta (PORT-04)? (ignorado para ETP/TR). */
   readonly trEmitted: boolean;
   /** Hash da última versão emitida deste tipo (null = nunca emitido). */
   readonly lastEmittedContentHash: string | null;
@@ -75,7 +75,7 @@ export function emissionBlockers(input: EmissionPreconditionInput): EmissionBloc
       : { code: "EMISSION_SOURCES_CHANGED", message: `As fontes do processo mudaram depois da geração deste documento${what} — gere novamente o rascunho (e revise) antes de emitir.` });
   }
   if (input.kind === "edital" && !input.trEmitted) {
-    out.push({ code: "EMISSION_TR_NOT_EMITTED", message: "O Edital só pode ser emitido depois do Termo de Referência emitido (ordem DFD → ETP → TR → Edital)." });
+    out.push({ code: "EMISSION_TR_NOT_EMITTED", message: "O Edital só pode ser emitido depois do Termo de Referência emitido (ordem DFD → ETP → TR → Edital); em obra ou serviço de engenharia com Projeto Básico no Anexo I, depois do Projeto Básico emitido e referenciado na minuta." });
   }
   if ((input.fictitiousPriceItemCount ?? 0) > 0) {
     out.push({

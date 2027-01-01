@@ -58,7 +58,7 @@ export interface PreliminaryDocumentReference {
 const PRELIM_REF_KEYS = ["referenceStatus", "kind", "role", "order", "documentId", "revision", "contentHash", "title", "draftStatus", "structuredParamsDigest"] as const;
 
 /** Tipo do rascunho canônico (`generated_documents.kind`) que satisfaz cada `docRef` preliminar. */
-export const PRELIMINARY_DRAFT_KIND: Readonly<Partial<Record<DocRefKind2, string>>> = Object.freeze({ TR: "tr", ETP: "etp", DFD: "dfd" });
+export const PRELIMINARY_DRAFT_KIND: Readonly<Partial<Record<DocRefKind2, string>>> = Object.freeze({ TR: "tr", ETP: "etp", DFD: "dfd", PROJETO_BASICO: "projeto_basico" });
 
 /** Rótulo institucional do estado do rascunho (texto do documento; nunca "emitido"). */
 export const PRELIMINARY_STATUS_LABEL: Readonly<Record<PreliminaryDraftStatus, string>> = {

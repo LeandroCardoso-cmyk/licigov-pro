@@ -25,6 +25,7 @@ import {
 } from "../../domain/institutionalTemplates/certameAuthority";
 import type { GovernedRecord } from "./governedFieldsStore";
 import { TR_PARAMS_DIGEST_RE, resolveTrParams, trParamsDigest, type ResolvedTrParam } from "../../domain/trStructuredParams";
+import type { DefinitionDocumentKind } from "../../domain/institutionalTemplates/definitionDocument";
 import { validateDefaults } from "../../domain/institutionalTemplates/governedSources";
 import { templateHash } from "../../domain/institutionalTemplates/semanticHash";
 import type { VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
@@ -344,6 +345,13 @@ export function profileFingerprint(record: GovernedRecord | null): string | null
 export const TR_STRUCTURED_LINEAGE_UNAVAILABLE = "TR_STRUCTURED_LINEAGE_UNAVAILABLE";
 export const TR_STRUCTURED_SOURCE_CHANGED = "TR_STRUCTURED_SOURCE_CHANGED";
 export const TR_STRUCTURED_LINEAGE_MESSAGE = "O Termo de Referência oficial selecionado não corresponde aos parâmetros estruturados atuais. Revise/emita a versão correspondente do TR antes de prosseguir.";
+const DEFINITION_LINEAGE_MESSAGES: Readonly<Record<"OFFICIAL" | "PRELIMINARY", string>> = {
+  OFFICIAL: "O Projeto Básico oficial selecionado não corresponde aos parâmetros estruturados atuais. Revise/emita a versão correspondente do Projeto Básico antes de prosseguir.",
+  PRELIMINARY: "A minuta do Projeto Básico selecionada não corresponde aos parâmetros estruturados atuais da contratação. Atualize a minuta do Projeto Básico (gere-a novamente a partir dos parâmetros confirmados) e selecione a nova versão.",
+};
+/** PORT-04 — mensagem da mesma invariante, no documento que define o objeto neste Edital. */
+export const definitionLineageMessage = (kind: DefinitionDocumentKind, reference: "OFFICIAL" | "PRELIMINARY"): string =>
+  kind === "PROJETO_BASICO" ? DEFINITION_LINEAGE_MESSAGES[reference] : reference === "OFFICIAL" ? TR_STRUCTURED_LINEAGE_MESSAGE : TR_PRELIMINARY_LINEAGE_MESSAGE;
 
 /** Digest COMPLETO (SHA-256, 64 hex) do snapshot lógico ATUAL — o mesmo do marcador `trparams:` do TR. */
 export const currentTrDigest = (reuse: Pick<ContextReuse, "trDigest">): string => reuse.trDigest;

@@ -112,7 +112,7 @@ export async function pinPreliminaryDocuments(
 export async function preliminaryStructuredParamsDigest(organizationId: number, pin: PreliminaryDocumentPin): Promise<string | null> {
   const d = await getDraftById(organizationId, pin.documentId);
   if (!d || draftContentHash(d.content) !== pin.contentHash) {
-    throw new TemplateSourceUnavailableError("preliminary:TR", PRELIMINARY_PIN_MISMATCH, "a minuta do TR mudou durante a composição");
+    throw new TemplateSourceUnavailableError(`preliminary:${Object.keys(PRELIMINARY_DRAFT_KIND).find((k) => PRELIMINARY_DRAFT_KIND[k as DocRefKind2] === d?.kind) ?? "TR"}`, PRELIMINARY_PIN_MISMATCH, "a minuta referenciada mudou durante a composição");
   }
   return structuredParamsMarker(d.sources);
 }

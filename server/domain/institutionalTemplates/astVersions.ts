@@ -57,12 +57,13 @@ export function referencedVariablesAny(ast: AnyTemplateAST): string[] {
 }
 
 /** Pins oficiais (tipos) e slots de IA que o AST exige, sem renderizar (qualquer versão). */
-export function templateRequirementsAny(ast: AnyTemplateAST): { docRefKinds: DocRefKind2[]; aiSlots: string[] } {
+export function templateRequirementsAny(ast: AnyTemplateAST): { docRefKinds: DocRefKind2[]; unconditionalDocRefKinds: DocRefKind2[]; aiSlots: string[] } {
   if (isAstV2(ast)) {
     const r = templateRequirements2(ast.root);
-    return { docRefKinds: [...r.docRefKinds], aiSlots: [...r.aiSlots] };
+    return { docRefKinds: [...r.docRefKinds], unconditionalDocRefKinds: [...r.unconditionalDocRefKinds], aiSlots: [...r.aiSlots] };
   }
-  return templateRequirements(ast.root);
+  const v1 = templateRequirements(ast.root); // AST v1: toda referência continua obrigatória, como sempre foi
+  return { ...v1, unconditionalDocRefKinds: [...v1.docRefKinds] };
 }
 
 /** Busca exata por nome no catálogo (qualquer versão). */

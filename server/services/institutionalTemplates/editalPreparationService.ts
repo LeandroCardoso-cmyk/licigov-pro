@@ -32,9 +32,11 @@ import { presentationOf } from "../../domain/institutionalTemplates/editalPresen
 import { resolveProcurementContext } from "../canonicalContextService";
 import { snapshotInstitutionalIdentity } from "../institutionalIdentityService";
 import { PROJECTION_BY_VARIABLE, isCanonicalProjection } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
+import { editalDefinitionDocument, type EditalDefinitionDocument } from "./templateCompositionService";
+import { DEFINITION_DOCUMENT, type DefinitionDocumentKind } from "../../domain/institutionalTemplates/definitionDocument";
 import { resolveEditalTemplate, type BridgeDeps, type EditalTemplateResolution } from "./editalBridgeService";
 import { resolveEditalProjections, type ProjectedValue } from "./editalProjections";
-import { TR_PRELIMINARY_LINEAGE_MESSAGE, TR_STRUCTURED_LINEAGE_MESSAGE, checkPreliminaryTrLineage, checkTrStructuredLineage, loadContextReuse, type ContextReuse } from "./editalContextReuse";
+import { checkPreliminaryTrLineage, checkTrStructuredLineage, definitionLineageMessage, loadContextReuse, type ContextReuse } from "./editalContextReuse";
 import { pinPreliminaryDocuments, preliminaryStructuredParamsDigest } from "./preliminaryReferenceService";
 import type { PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
 import { AUTHORITY_CLASSES, ROLE_LABEL, isDefaultEligible, type AuthorityClass, type EntryPoint } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
@@ -207,6 +209,8 @@ export type EditalPreparationState =
     readonly participationPending: boolean;
     /** TR oficial EXATO usado nas projeções do TR: sem pin válido não há projeção do TR (nunca "o último"). */
     readonly trPin: TrPinState;
+    /** PORT-04 — documento que define o objeto neste Edital. Fora de `FIXED`, a minuta pode ser composta antes de ele existir (lacuna explícita). */
+    readonly definitionDocument: EditalDefinitionDocument;
     readonly sections: readonly PreparationSection[];
     /** Valores conhecidos por NOME de variável (decisões registradas + projeções + divulgação): base da avaliação ao vivo das condições. */
     readonly facts: Readonly<Record<string, unknown>>;
@@ -316,6 +320,8 @@ const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === 
 export async function getEditalPreparationState(
   deps: BridgeDeps, organizationId: OrgId, processId: string, params: EditalBoundaryParams, trPin?: RequestedOfficialPin,
   trDraftPin?: RequestedPreliminaryPin,
+  /** PORT-04 — o Projeto Básico escolhido, no modelo que o admite como documento que define o objeto. */
+  projetoBasico?: { readonly official?: RequestedOfficialPin; readonly preliminary?: RequestedPreliminaryPin },
 ): Promise<EditalPreparationState> {
   const resolution = await resolveEditalTemplate(deps, organizationId, params);
   if (resolution.status !== "BOUND" || !deps.ports) {
@@ -332,26 +338,36 @@ export async function getEditalPreparationState(
     if (e instanceof PreparationClassificationUnsupportedError) return { status: "UNAVAILABLE", resolution: "INVALID", reason: e.message };
     throw e;
   }
+  // PORT-04 — documento que define o objeto: TR (modelo com TR incondicional) ou o do ramo registrado no processo. O pino de ramo não escolhido
+  // não vale como seleção; sem decisão registrada nenhum documento é pedido.
+  const definition = await editalDefinitionDocument(deps.ports, organizationId, processId, resolution.template.identityId, revision.id);
+  const kind: DefinitionDocumentKind = definition.kind ?? "TR";
+  if (definition.state !== "FIXED") {
+    trPin = definition.kind === null ? undefined : definition.kind === "TR" ? trPin : projetoBasico?.official;
+    trDraftPin = definition.kind === null ? undefined : definition.kind === "TR" ? trDraftPin : projetoBasico?.preliminary;
+  }
+  const docLabel = DEFINITION_DOCUMENT[kind].short;
   // TR EXATO: a projeção do TR só existe para um pin válido (a MESMA validação da geração); stale/divergente ⇒ sem projeção.
   let trPinState: TrPinState = { state: "NOT_SELECTED" };
-  let official: Partial<Record<"TR", OfficialDocumentPin>> | undefined;
+  let official: Partial<Record<DefinitionDocumentKind, OfficialDocumentPin>> | undefined;
   if (trPin) {
     try {
-      const pinned = await deps.ports.canonical.pinOfficialDocuments(organizationId, processId, ["TR"], { TR: trPin });
-      if (pinned.TR) { official = { TR: pinned.TR }; trPinState = { state: "VALID", ref: { documentId: trPin.documentId, version: trPin.version, contentHash: trPin.contentHash } }; }
+      const pinned = await deps.ports.canonical.pinOfficialDocuments(organizationId, processId, [kind], { [kind]: trPin });
+      if (pinned[kind]) { official = { [kind]: pinned[kind] }; trPinState = { state: "VALID", ref: { documentId: trPin.documentId, version: trPin.version, contentHash: trPin.contentHash } }; }
     } catch (e) {
       if (!(e instanceof TemplateSourceUnavailableError)) throw e;
       trPinState = { state: "INVALID", code: e.reason };
     }
   }
   // PROMPT 14.3 — minuta EXATA do TR (somente quando não há TR oficial escolhido): a MESMA validação da composição.
-  let preliminary: Partial<Record<"TR", PreliminaryDocumentPin>> | undefined;
+  let preliminary: Partial<Record<DefinitionDocumentKind, PreliminaryDocumentPin>> | undefined;
   // Mesma regra da composição/preflight: TR oficial E minuta juntos ⇒ inválido (nunca um deles ignorado em silêncio).
   if (trPin && trDraftPin) { official = undefined; trPinState = { state: "INVALID", code: "OFFICIAL_AND_PRELIMINARY_PIN" }; }
   if (!trPin && trDraftPin) {
     try {
-      const pinned = await pinPreliminaryDocuments(organizationId, processId, ["TR"], { TR: trDraftPin });
-      if (pinned.TR) { preliminary = { TR: pinned.TR }; trPinState = { state: "PRELIMINARY", ref: { documentId: pinned.TR.documentId, revision: pinned.TR.revision, contentHash: pinned.TR.contentHash } }; }
+      const pinned = await pinPreliminaryDocuments(organizationId, processId, [kind], { [kind]: trDraftPin });
+      const pin = pinned[kind];
+      if (pin) { preliminary = { [kind]: pin }; trPinState = { state: "PRELIMINARY", ref: { documentId: pin.documentId, revision: pin.revision, contentHash: pin.contentHash } }; }
     } catch (e) {
       if (!(e instanceof TemplateSourceUnavailableError)) throw e;
       trPinState = { state: "INVALID", code: e.reason };
@@ -379,20 +395,20 @@ export async function getEditalPreparationState(
   // INVARIANTE: TR oficial exato + parâmetros estruturados do MESMO snapshot. Divergente ⇒ os parâmetros atuais NÃO são reaproveitados
   // (o Edital não mistura TR v1 com parâmetros posteriores) e o preflight bloqueia; a pessoa revisa/emite a versão correspondente do TR.
   let trLineageBad = false;
-  let trLineageMessage = TR_STRUCTURED_LINEAGE_MESSAGE;
-  if (trPinState.state === "VALID" && official?.TR) {
-    const bad = await checkTrStructuredLineage(organizationId, official.TR, reuse);
+  let trLineageMessage = definitionLineageMessage(kind, "OFFICIAL");
+  if (trPinState.state === "VALID" && official?.[kind]) {
+    const bad = await checkTrStructuredLineage(organizationId, official[kind]!, reuse);
     if (bad) {
       trLineageBad = true;
       trPinState = { state: "INVALID", code: bad };
       reuse = { ...reuse, values: new Map([...reuse.values].filter(([, v]) => v.kind !== "TR_PARAM")) };
     }
-  } else if (trPinState.state === "PRELIMINARY" && preliminary?.TR) {
+  } else if (trPinState.state === "PRELIMINARY" && preliminary?.[kind]) {
     // Mesma invariante para a MINUTA do TR: parâmetros estruturados só da MESMA minuta exata (marcador da geração = digest atual).
-    const bad = checkPreliminaryTrLineage(await preliminaryStructuredParamsDigest(organizationId, preliminary.TR), reuse);
+    const bad = checkPreliminaryTrLineage(await preliminaryStructuredParamsDigest(organizationId, preliminary[kind]!), reuse);
     if (bad) {
       trLineageBad = true;
-      trLineageMessage = TR_PRELIMINARY_LINEAGE_MESSAGE;
+      trLineageMessage = definitionLineageMessage(kind, "PRELIMINARY");
       trPinState = { state: "INVALID", code: bad };
       reuse = { ...reuse, values: new Map([...reuse.values].filter(([, v]) => v.kind !== "TR_PARAM")) };
     }
@@ -578,7 +594,8 @@ export async function getEditalPreparationState(
         status = "UPSTREAM"; displayValue = ru.value; origin = { label: ru.origin.label, ref: ru.origin.ref }; editable = false; m.UTR++;
       } else if (trPinState.state !== "VALID" && trPinState.state !== "PRELIMINARY") {
         status = "AWAITING"; editable = false;
-        origin = { label: trPinState.state === "INVALID" ? `TR selecionado inválido ou desatualizado (${trPinState.code}) — selecione o TR (oficial ou minuta exata) novamente` : "Selecione o TR oficial exato ou a minuta do TR" };
+        origin = { label: trPinState.state === "INVALID" ? `${docLabel} selecionado inválido ou desatualizado (${trPinState.code}) — selecione o ${docLabel} (oficial ou minuta exata) novamente`
+          : definition.state === "PENDING" ? "Registre qual documento define o objeto (Termo de Referência ou Projeto Básico)" : `Selecione o ${docLabel} oficial exato ou a minuta do ${docLabel}` };
       } else if (hasValue && !isEmpty(stored)) {
         status = "DECIDED"; displayValue = stored; m.DEC++;
         origin = { label: "Decisão registrada (o TR exato não traz este dado estruturado)", ref: { revision: processRec?.revision ?? 0 } };
@@ -705,7 +722,7 @@ export async function getEditalPreparationState(
   return {
     status: "READY_FOR_PREPARATION", revisionId: revision.id, catalogVersion: catalog.version,
     revisions: { process: processRec?.revision ?? 0, organization: orgRec?.revision ?? 0, budget: budget?.revision ?? 0 },
-    budgetDisclosure: disclosure, participation: part, participationPending, trPin: trPinState,
+    budgetDisclosure: disclosure, participation: part, participationPending, trPin: trPinState, definitionDocument: definition,
     sections, facts, canonicalFields: canonicalFields.sort((a, b) => (a.name < b.name ? -1 : 1)), orgProfile: orgLineage,
     upstream: { trDigest: reuse.trDigest, trPending, profilePending, sourcePending, contentPending },
     summary: { groups, reusedAutomatically, pendingDecisions },
