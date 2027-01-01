@@ -86,6 +86,7 @@ import {
 } from "../db/directProcurement";
 import { createHash } from "crypto";
 import { compensateStoredObject, evidenceDownloadUrl, storeEvidenceFile } from "./evidenceStorageService";
+import { CONTRACT_ACTIVATION_SUBJECT } from "../domain/contractLifecycle";
 import { isAllowedTaskAttachmentMime, sanitizeAttachmentFileName, validateTaskAttachment } from "../domain/taskAttachmentPolicy";
 import {
   REQUIRED_DOCUMENT_MESSAGES, planRequiredDocumentStatusChange, requiredDocumentStorageKey, checklistPublicationGate, isServerIssuedReference,
@@ -1438,6 +1439,8 @@ export async function generatePublications(params: {
   const priceJustification = await getPriceJustification(ws.id, params.organizationId);
   await assertPriceLineageStillEligible(ws.id, params.organizationId, priceJustification?.documentReferences ?? []);
 
+  const contractActivation = contract ? await getCurrentDecision(null, params.organizationId, CONTRACT_ACTIVATION_SUBJECT, contract.id) : null;
+
   const out: Array<{ id: string; kind: string; title: string }> = [];
   const contents: string[] = [];
   const pubs = kinds.map((kind) => {
@@ -1445,7 +1448,7 @@ export async function generatePublications(params: {
     const content = kind === "ratificacao"
       ? buildRatificationContent(ws, ratification, contractJustification, priceJustification)
       : kind === "extrato_contrato" && contract
-        ? buildContractExtractContent(ws, contract)
+        ? buildContractExtractContent(ws, contract, contractActivation)
         : genericContent;
     return {
       kind,
@@ -1494,6 +1497,7 @@ export async function generatePublications(params: {
 function buildContractExtractContent(
   ws: { processNumber: string; procurementType: string; legalBasis: string | null },
   c: { id: string; contractNumber: string; contractor: string; object: string; value: number; term: string; status: string },
+  activation: { decidedAt: string; basisReference: string } | null,
 ): string {
   return [
     `# Extrato de Contrato`,
@@ -1501,6 +1505,10 @@ function buildContractExtractContent(
     `Contratado: ${c.contractor || "—"}`,
     `Objeto: ${c.object || "—"}`,
     `Valor: R$ ${c.value.toFixed(2)} · Prazo/vigência: ${c.term || "—"} · Situação no sistema: ${c.status}`,
+    // A data e o instrumento são os declarados no registro da formalização; sem ela, o extrato diz que a assinatura não foi registrada.
+    activation
+      ? `Assinatura: ${activation.decidedAt.slice(0, 10).split("-").reverse().join("/")} · Instrumento: ${activation.basisReference} (declarados no registro da formalização)`
+      : `Assinatura: não registrada no sistema — completar antes de divulgar`,
     ``,
     `> Gerado a partir do contrato registrado (id ${c.id}). Revisão obrigatória pelo servidor competente.`,
   ].join("\n");

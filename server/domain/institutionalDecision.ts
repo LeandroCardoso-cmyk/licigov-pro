@@ -22,6 +22,7 @@
  *    mesma chave + pedido diferente ⇒ `DECISION_IDEMPOTENCY_CONFLICT`.
  */
 import { createHash } from "crypto";
+import { validLocalDate } from "./operationRecordSchedule";
 
 /** Catálogo fechado de tipos de decisão e seus resultados admissíveis (sem semântica jurídica além do rótulo). */
 export const DECISION_OUTCOMES = {
@@ -229,7 +230,7 @@ export function validateDecisionRequest(raw: DecisionRequest): DecisionValidatio
   if (!r.subjectId) missing.push("subjectId");
   if (!r.decidedByName) missing.push("decidedByName");
   if (!r.decidedByRole) missing.push("decidedByRole");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.decidedAt) || Number.isNaN(Date.parse(`${r.decidedAt}T00:00:00Z`))) missing.push("decidedAt");
+  if (!validLocalDate(r.decidedAt)) missing.push("decidedAt");
   if (!r.basisReference) missing.push("basisReference");
   if (r.reason.length < 10) missing.push("reason");
   if (r.idempotencyKey.length < 8) missing.push("idempotencyKey");

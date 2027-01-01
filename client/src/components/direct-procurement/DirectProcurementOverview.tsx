@@ -8,12 +8,15 @@ import { stageLabel, STAGE_CLASSES, STATUS_LABELS, STATUS_CLASSES, PROCUREMENT_T
  * Visão geral dos processos de contratação direta com indicadores e lista.
  */
 
+/** Teto da listagem no servidor: ao atingi-lo, a tela avisa que há processos fora da lista. */
+const LIST_LIMIT = 100;
+
 export interface DirectProcurementOverviewProps {
   onOpen?: (workspaceId: string) => void;
 }
 
 export default function DirectProcurementOverview({ onOpen }: DirectProcurementOverviewProps) {
-  const { data, isLoading } = trpc.directProcurement.listProcesses.useQuery({});
+  const { data, isLoading } = trpc.directProcurement.listProcesses.useQuery({ limit: LIST_LIMIT });
   const workspaces = data?.workspaces ?? [];
 
   const dispensa = workspaces.filter((w) => w.procurementType === "dispensa").length;
@@ -40,7 +43,9 @@ export default function DirectProcurementOverview({ onOpen }: DirectProcurementO
       </div>
 
       <div className="rounded-lg border border-border bg-card">
-        <div className="border-b border-border px-4 py-3"><h3 className="text-sm font-semibold text-foreground">Processos</h3></div>
+        <div className="border-b border-border px-4 py-3"><h3 className="text-sm font-semibold text-foreground">Processos</h3>
+          {workspaces.length >= LIST_LIMIT && <p className="text-2xs text-muted-foreground" data-testid="directs-list-truncated">Exibindo os {LIST_LIMIT} processos atualizados mais recentemente; os indicadores contam apenas os listados.</p>}
+        </div>
         {isLoading ? (
           <div className="p-4"><div className="h-14 animate-pulse rounded-md bg-muted" /></div>
         ) : workspaces.length === 0 ? (
@@ -60,7 +65,11 @@ export default function DirectProcurementOverview({ onOpen }: DirectProcurementO
               </thead>
               <tbody>
                 {workspaces.map((w) => (
-                  <tr key={w.id} onClick={() => onOpen?.(w.id)} className={onOpen ? "cursor-pointer border-b border-border hover:bg-muted last:border-0" : "border-b border-border last:border-0"}>
+                  <tr
+                    key={w.id} onClick={() => onOpen?.(w.id)}
+                    // Acessível por teclado (Enter/Espaço), como a lista de contratos.
+                    {...(onOpen ? { tabIndex: 0, role: "button", "aria-label": `Abrir processo ${w.processNumber}`, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(w.id); } } } : {})}
+                    className={onOpen ? "cursor-pointer border-b border-border hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring last:border-0" : "border-b border-border last:border-0"}>
                     <td className="px-4 py-3"><p className="font-medium text-foreground">{w.processNumber}</p><p className="line-clamp-1 text-xs text-muted-foreground">{w.object}</p></td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{PROCUREMENT_TYPE_LABELS[w.procurementType] ?? w.procurementType}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{PROCEDURE_LABELS[w.procedureType] ?? w.procedureType}</td>

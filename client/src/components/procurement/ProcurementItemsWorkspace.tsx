@@ -8,6 +8,7 @@ import {
   groupItems, officialItemNumbers, originLabel, formatQty, plannedQuantityLabel, provenanceLines, sourceQuantityLabel, adoptableQuantities,
   quantityInputError, brl, priceBlockedText, candidateEvidenceText, CANDIDATE_STATUS_LABELS, sourceQuantityKindLabel,
   adoptableSourceValue, sourceQuantityDiffText, adoptReplaceConfirmText, sourceChoiceKey, bulkAdoptChanges, itemFormHydration, ITEM_FORM_EMPTY,
+  itemsNextStep, demandRelationText, demandFillable,
   type ItemView, type LotView, type AdoptableRow,
 } from "./procurementItemsView";
 import { shouldRotateAssistKeyOnError } from "./dfdFieldSources";
@@ -29,9 +30,9 @@ const INPUT = "rounded-lg border border-input bg-background px-3 py-2 text-sm te
 
 const newKey = () => crypto.randomUUID();
 
-export type ProcurementItemsWorkspaceProps = { processId?: string };
+export type ProcurementItemsWorkspaceProps = { processId?: string; /** Abre a etapa em que a pendência se resolve. */ onOpenStage?: (stage: "price" | "items") => void };
 
-export default function ProcurementItemsWorkspace({ processId = "" }: ProcurementItemsWorkspaceProps) {
+export default function ProcurementItemsWorkspace({ processId = "", onOpenStage }: ProcurementItemsWorkspaceProps) {
   const sx = useSubjectScope();
   const subject = useContractingSubject();
   const utils = trpc.useUtils();
@@ -80,6 +81,8 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
   const groups = groupItems(items, lots);
   const numbers = officialItemNumbers(groups);
   const adoptable = adoptableQuantities(items);
+  const fillable = demandFillable(items, data.demand);
+  const next = itemsNextStep({ itemCount: items.length, priceResearchItems: data.sources.priceResearchItems, sessionsPending: data.sources.priceResearchSessionsPending, eligibility: data.sources.eligibility });
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-6">
@@ -129,15 +132,14 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
         )}
       </div>}
 
-      {data.sources.priceResearchItems > 0 && items.length === 0 && !preparing && (
-        <p className="text-sm text-muted-foreground">
-          {data.sources.priceResearchItems} item(ns) identificado(s) na Pesquisa de Preços. Use “Preparar a partir da pesquisa” para aproveitá-los.
-        </p>
+      {next && !preparing && (
+        <div role="status" data-testid="items-next-step" className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm text-foreground">
+          <p className="min-w-0 flex-1">{next.text}</p>
+          {next.action && onOpenStage && <button type="button" className={BTN} onClick={() => onOpenStage(next.action!.stage)}>{next.action.label}</button>}
+        </div>
       )}
-      {data.sources.priceResearchItems === 0 && data.sources.priceResearchSessionsPending > 0 && !preparing && (
-        <p className="text-sm text-muted-foreground" role="status">
-          Nenhum item elegível da Pesquisa de Preços ainda. Conclua a revisão da Pesquisa de Preços para aproveitar os itens.
-        </p>
+      {fillable.length > 0 && !locked && data.demand && (
+        <DemandQuantitiesPanel processId={processId} fileName={data.demand.fileName} rows={fillable} onDone={invalidate} onError={onError} />
       )}
 
       {preparing && (
@@ -403,9 +405,15 @@ export function CandidatesPanel({ processId, source, lots, items, onClose, onDon
     lot: c.sourceLotCode ? "source" : "",
   };
   const set = (k: string, d: Partial<Decision>, c: (typeof candidates)[number]) => setDecisions((m) => ({ ...m, [k]: { ...get(c), ...d } }));
+  const demand = data?.demand ?? null;
+  const asked = new Map((demand?.matches ?? []).map((m) => [m.key, m]));
   const usable = candidates.filter((c) => c.match.status !== "linked" && c.match.status !== "blocked" && !c.withdrawnItemId);
   const chosen = usable.filter((c) => get(c).include);
   const invalid = chosen.some((c) => { const d = get(c); return d.action === "create" && (!!quantityInputError(d.quantity) || !d.description.trim() || !d.unit.trim()); });
+
+  // Pedido e cotação com a mesma quantidade e ligação inequívoca: a pessoa marca todos de uma vez e confirma; os demais seguem um a um.
+  const agreeing = usable.filter((c) => c.match.status === "new" && asked.get(c.candidateKey)?.relation === "equal");
+  const pickAgreeing = () => setDecisions((m) => ({ ...m, ...Object.fromEntries(agreeing.map((c) => [c.candidateKey, { ...get(c), include: true, action: "create" as const, adopt: true, quantity: "" }])) }));
 
   const submit = () => {
     if (!data) return;
@@ -436,7 +444,7 @@ export function CandidatesPanel({ processId, source, lots, items, onClose, onDon
       ) : candidates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {source === "price_research"
-            ? "Nenhum item elegível da Pesquisa de Preços ainda. Conclua a revisão da Pesquisa de Preços para aproveitar os itens."
+            ? "Nenhum item da Pesquisa de Preços está pronto: eles precisam da aprovação técnica em Itens Inteligentes."
             : "Nenhum item identificado nesta fonte."}
         </p>
       ) : (
@@ -444,9 +452,17 @@ export function CandidatesPanel({ processId, source, lots, items, onClose, onDon
           <p className="mb-3 text-sm text-muted-foreground">
             {data.counts.sourceItemCount} item(ns) identificado(s). Descrição e unidade já vêm preenchidas — normalmente você só informa a quantidade prevista.
           </p>
+          {demand && (
+            <div className="mb-3 space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-sm" data-testid="demand-comparison">
+              <p className="text-foreground">{demand.fileName} informa a quantidade pedida. {agreeing.length > 0 ? `Em ${agreeing.length} de ${candidates.length} itens, o pedido e a cotação trazem a mesma quantidade.` : "Compare com as cotações em cada item."}</p>
+              {agreeing.length > 0 && <button type="button" className={BTN} onClick={pickAgreeing}>Marcar os {agreeing.length} itens coincidentes</button>}
+              {demand.unmatched.length > 0 && <p className="text-amber-700 dark:text-amber-300">Pedidos sem item correspondente nas cotações: {demand.unmatched.map((r) => `${r.description} (${formatQty(r.quantity)} ${r.unit})`).join("; ")}.</p>}
+            </div>
+          )}
           <ul className="space-y-3">
             {candidates.map((c) => {
               const d = get(c);
+              const need = asked.get(c.candidateKey);
               // R9 / SEM-069 — evidência de item RETIRADO: não é reincluída por aqui (o servidor recusa); fica travada e explicada.
               const frozen = c.match.status === "linked" || c.match.status === "blocked" || !!c.withdrawnItemId;
               return (
@@ -465,6 +481,14 @@ export function CandidatesPanel({ processId, source, lots, items, onClose, onDon
                     </p>
                   )}
                   {c.evidence && <p className="mt-1 text-xs text-muted-foreground" data-evidence>{candidateEvidenceText(c.evidence)}</p>}
+                  {need && !frozen && (
+                    <p className={`mt-1 flex flex-wrap items-center gap-2 text-xs ${need.relation === "equal" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-300"}`} data-demand={need.relation}>
+                      {demandRelationText(need, c.sourceQuantity, "A cotação")}
+                      {(need.relation === "different" || need.relation === "no_quantity") && (
+                        <button type="button" className={BTN_SM} onClick={() => set(c.candidateKey, { include: true, action: "create", adopt: false, quantity: formatQty(need.demandQuantity) }, c)}>Usar a quantidade pedida ({formatQty(need.demandQuantity)})</button>
+                      )}
+                    </p>
+                  )}
                   {c.duplicateOfCandidateKey && <p className="mt-1 text-xs text-muted-foreground">Mesma descrição e unidade de outra linha desta fonte (ex.: cotada com outra quantidade).</p>}
                   {!frozen && d.include && (
                     <div className="mt-2 space-y-2">
@@ -526,6 +550,44 @@ export function CandidatesPanel({ processId, source, lots, items, onClose, onDon
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+// ─── Quantidades pedidas no documento da demanda ──────────────────────────────────────────
+
+/** Uma confirmação para vários itens, com cada quantidade à vista e ajustável. Nada vem marcado; cotação não entra aqui. */
+function DemandQuantitiesPanel({ processId, fileName, rows, onDone, onError }: {
+  processId: string; fileName: string; rows: ReturnType<typeof demandFillable>; onDone: () => void; onError: (e: { message: string; data?: { code?: string } | null }) => void;
+}) {
+  const sx = useSubjectScope();
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const set = trpc.procurementItems.setQuantities.useMutation({ onSuccess: onDone, onError });
+  const valueOf = (r: (typeof rows)[number]) => edits[r.item.id] ?? formatQty(r.quantity);
+  const chosen = rows.filter((r) => picked[r.item.id]);
+  const invalid = chosen.some((r) => !valueOf(r).trim() || quantityInputError(valueOf(r)));
+  return (
+    <section className="rounded-xl border border-primary/30 bg-card p-4" aria-label="Quantidades pedidas" data-testid="demand-quantities">
+      <h2 className="font-medium text-foreground">Quantidades pedidas em {fileName}</h2>
+      <p className="mb-2 text-sm text-muted-foreground">O documento importado informa a quantidade destes itens. Confira, ajuste se preciso e confirme as que correspondem à necessidade.</p>
+      <button type="button" className={BTN_SM} onClick={() => setPicked(Object.fromEntries(rows.map((r) => [r.item.id, true])))}>Marcar os {rows.length} itens listados</button>
+      <ul className="mt-2 divide-y divide-border">
+        {rows.map((r) => (
+          <li key={r.item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <label className="flex min-w-0 flex-1 items-center gap-2 text-foreground">
+              <input type="checkbox" checked={!!picked[r.item.id]} onChange={(e) => setPicked((m) => ({ ...m, [r.item.id]: e.target.checked }))} />{r.item.description}
+            </label>
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <input className={`${INPUT} w-28`} inputMode="decimal" aria-label={`Quantidade de ${r.item.description}`} value={valueOf(r)} onChange={(e) => setEdits((m) => ({ ...m, [r.item.id]: e.target.value }))} />{r.unit}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className={`${BTN_PRIMARY} mt-2`} disabled={set.isPending || chosen.length === 0 || invalid}
+        onClick={() => set.mutate(sx({ processId, idempotencyKey: newKey(), changes: chosen.map((r) => ({ itemId: r.item.id, expectedRevision: r.item.revision, mode: "informed" as const, quantity: valueOf(r).trim() })) }))}>
+        {set.isPending ? "Confirmando..." : `Confirmar a necessidade de ${chosen.length} item(ns)`}
+      </button>
     </section>
   );
 }

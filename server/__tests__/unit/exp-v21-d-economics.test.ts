@@ -1,7 +1,7 @@
 /** EXP-V21 D1–D6 — regras puras da economia gerencial. Valores sintéticos. */
 import { describe, expect, it, vi } from "vitest";
 import {
-  aiCostOfMonth, basisPoints, clientEconomics, contractInForce, expenseTotals, monthlyFixedCosts, microUsdToBrlCents, NO_USAGE, parseFxRate, reconcile, recurringRevenue, referenceDay, simulate,
+  aiCostOfMonth, basisPoints, clientEconomics, contractInForce, expenseTotals, isFloorGap, monthlyFixedCosts, microUsdToBrlCents, NO_USAGE, parseFxRate, reconcile, recurringRevenue, referenceDay, simulate,
   type AiUsage, type Expense, type ScenarioPremises,
 } from "../../domain/controlCenterEconomics";
 import { computeEconomicAlerts, type EconomicSnapshot } from "../../domain/controlCenterAlerts";
@@ -21,7 +21,7 @@ const expense = (over: Partial<Expense> = {}): Expense => ({
 });
 const invoice = (over: Partial<Expense> = {}) => expense({ category: "ia", behavior: "variable", recurrence: "one_off", aiProvider: "gemini", currency: "USD", amountCents: 1_000, competence: "2026-12", ...over });
 const client = (over: Partial<Parameters<typeof clientEconomics>[0]> = {}) =>
-  clientEconomics({ revenueBaseCents: 150_000, withoutMonthlyValue: 0, usage: usage(10, 1_000_000), meterActive: true, directExpenses: [], competence: "2026-12", fx: FX, ...over });
+  clientEconomics({ revenueBaseCents: 150_000, withoutMonthlyValue: 0, usage: usage(10, 1_000_000), uncovered: { missing: 0, failed: 0 }, meterActive: true, directExpenses: [], competence: "2026-12", fx: FX, ...over });
 
 describe("exemplo do blueprint: 5 clientes de R$ 1.500", () => {
   // Custos de IA de R$ 42, 87, 156, 69 e 135, a R$ 5,00 por dólar.
@@ -56,6 +56,14 @@ describe("ausência não é zero", () => {
     expect(client({ usage: NO_USAGE, meterActive: false })).toMatchObject({ aiCents: null, gaps: ["sem_medicao"] });
     expect(client({ usage: usage(3, 0, 3) })).toMatchObject({ aiCents: null, balanceCents: null, gaps: ["custo_parcial"] });
     expect(client({ revenueBaseCents: null })).toMatchObject({ aiCents: 500, aiShareBp: null, balanceCents: null });
+  });
+  it("execução sem linha no medidor: sem nenhuma chamada medida é desconhecido; com chamadas, o valor é piso e o saldo, parcial", () => {
+    expect(client({ usage: NO_USAGE, uncovered: { missing: 1, failed: 0 } })).toMatchObject({ aiCents: null, balanceCents: null, complete: false, gaps: ["execucao_sem_medicao"] });
+    expect(client({ uncovered: { missing: 1, failed: 0 } })).toMatchObject({ aiCents: 500, balanceCents: 149_500, complete: false, gaps: ["execucao_sem_medicao"] });
+    // Falha na chamada ao provedor: não há prova de que foi de graça.
+    expect(client({ usage: NO_USAGE, uncovered: { missing: 0, failed: 2 } })).toMatchObject({ aiCents: null, complete: false, gaps: ["falha_sem_medicao"] });
+    expect(client({ uncovered: { missing: 1, failed: 2 } })).toMatchObject({ aiCents: 500, complete: false, gaps: ["execucao_sem_medicao", "falha_sem_medicao"] });
+    expect((["custo_parcial", "execucao_sem_medicao", "falha_sem_medicao", "sem_cambio", "sem_orgao", "sem_medicao"] as const).filter(isFloorGap)).toEqual(["custo_parcial", "execucao_sem_medicao", "falha_sem_medicao"]);
   });
   it("medidor ativo e nenhuma chamada do órgão é zero de verdade", () => {
     expect(client({ usage: NO_USAGE })).toMatchObject({ aiCents: 0, balanceCents: 150_000, gaps: [] });
@@ -117,6 +125,12 @@ describe("despesas e custo de IA sem dupla contagem", () => {
   });
   it("sem consumo e sem fatura, ou sem câmbio, o custo é desconhecido", () => {
     expect(aiCostOfMonth(new Map(), [], "2026-12", FX)).toMatchObject({ cents: null, gaps: ["sem_medicao"] });
+    const by = new Map([["gemini", usage(100, 9_000_000)], ["claude", usage(5, 2_000_000)]]);
+    expect(aiCostOfMonth(new Map(), [], "2026-12", FX, new Map([["gemini", { missing: 2, failed: 0 }]]))).toMatchObject({ cents: null, source: "none", gaps: ["execucao_sem_medicao"] });
+    expect(aiCostOfMonth(by, [], "2026-12", FX, new Map([["gemini", { missing: 2, failed: 0 }]]))).toMatchObject({ cents: 5_500, gaps: ["execucao_sem_medicao"] });
+    // A fatura do provedor cobre o que não foi medido dele, e só dele.
+    expect(aiCostOfMonth(by, [invoice()], "2026-12", FX, new Map([["gemini", { missing: 2, failed: 0 }]])).gaps).toEqual([]);
+    expect(aiCostOfMonth(by, [invoice()], "2026-12", FX, new Map([["claude", { missing: 1, failed: 0 }]])).gaps).toEqual(["execucao_sem_medicao"]);
     expect(aiCostOfMonth(new Map([["gemini", usage(1, 5)]]), [], "2026-12", null)).toMatchObject({ cents: null, gaps: ["sem_cambio"] });
     expect(aiCostOfMonth(new Map([["gemini", usage(2, 0, 2)]]), [], "2026-12", FX).cents).toBeNull();
   });
@@ -133,6 +147,7 @@ describe("conciliação", () => {
     expect(at(usage(1, 10_000_000), [invoice({ currency: "BRL", amountCents: 5_000 })])).toMatchObject({ state: "dentro", differenceMicroUsd: 0 });
     expect(at(usage(1, 10_000_000), [invoice({ currency: "BRL" })], null).state).toBe("fatura_sem_cambio");
     expect(reconcile("gemini", "2026-12", usage(1, 1_000_000), [invoice()], FX, true).state).toBe("em_andamento");
+    expect(reconcile("gemini", "2026-12", usage(1, 1_000_000), [invoice()], FX, false, { missing: 3, failed: 1 }).note).toContain("3 execução(ões) sem registro de consumo e 1 falha(s)");
     expect(reconcile("gemini", "2026-12", NO_USAGE, [invoice()], FX, true).state).toBe("em_andamento");
   });
 });
@@ -172,6 +187,9 @@ describe("alertas econômicos", () => {
   it("dispara no limite de cada critério e não antes", () => {
     const org = (currentMicroUsd: number, previousMicroUsd: number[]) => ({ aiByOrganization: [{ organizationId: 9, organizationName: "Órgão", clientId: null, currentMicroUsd, previousMicroUsd }] });
     expect(types(org(4_000_001, [2_000_000, 0, 0]))).toEqual(["ai_cost_atypical"]);
+    const detail = (tariffChangedOn: string | null) => computeEconomicAlerts({ ...quiet, ...org(4_000_001, [2_000_000, 0, 0]), tariffChangedOn }, "2026-12-27")[0].detail;
+    expect(detail("2027-01-01")).toContain("mudou em 01/01/2027: parte da alta pode ser de preço");
+    expect(detail(null)).not.toContain("tarifa");
     expect(types(org(4_000_000, [2_000_000, 0, 0]))).toEqual([]);
     expect(types(org(900_000, [100, 0, 0]))).toEqual([]); // abaixo do piso
     expect(types(org(9_000_000, [0, 0, 0]))).toEqual([]); // sem histórico não há "atípico"

@@ -46,6 +46,7 @@ import { discardEvidenceFile, compensateStoredObject, evidenceDownloadUrl, store
 import { loadDirectInstructionFacts } from "./directInstructionGuard";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { currentDirectMaterialSources } from "./directProcurementService";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
 import { serviceLogger } from "./observabilityService";
 
 const log = serviceLogger("externalLegalOpinion");
@@ -81,7 +82,7 @@ async function recordExternalLegalCore(p: ExternalLegalRecordFields & {
     outcome: p.outcome, reference: p.reference, authorName: p.authorName, authorRole: p.authorRole ?? null, actDate: p.actDate,
     conclusion: p.conclusion ?? null, notes: p.notes ?? null, hasFile: !!p.file,
   };
-  const v = validateExternalLegalRecordInput(input);
+  const v = validateExternalLegalRecordInput(input, brasiliaDateIso());
   if (!v.ok) throw new TRPCError({ code: "BAD_REQUEST", message: `${v.message} Nada foi registrado (${v.code}).` });
   if (p.file) {
     if (!isAllowedTaskAttachmentMime(p.file.mimeType)) throw new TRPCError({ code: "BAD_REQUEST", message: "Tipo de arquivo não permitido." });

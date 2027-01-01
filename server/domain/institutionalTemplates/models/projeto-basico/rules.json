@@ -2,5 +2,22 @@
   "format": "tpl-model-rules/1",
   "modelKey": "PB_PROJETO_BASICO_ENGENHARIA",
   "catalogVersion": "projeto-basico/1.0.0-draft.c3",
-  "rules": []
+  "rules": [
+    {
+      "id": "R_PB_ENGENHARIA_NAO_APLICA_A_BENS_E_SERVICOS",
+      "kind": "forbid",
+      "when": {
+        "op": "in",
+        "var": "processo.naturezaObjeto",
+        "values": [
+          "bem comum",
+          "bem especial",
+          "serviço comum",
+          "serviço comum de natureza continuada",
+          "serviço especial"
+        ]
+      },
+      "message": "Este modelo de Projeto Básico é de obras e serviços de engenharia e não se aplica a objeto classificado como bem ou como serviço que não seja de engenharia (o documento de definição do objeto, nesses casos, é o Termo de Referência). Confirme a natureza do objeto (campo governado «Natureza do objeto»); nenhum modelo é escolhido automaticamente."
+    }
+  ]
 }

@@ -163,6 +163,8 @@ export interface AssistedDraftView {
   readonly suggestions: number;
   /** `false` ⇒ a fonte mudou: a próxima composição sai sem as propostas antigas. */
   readonly current: boolean;
+  /** Por que as propostas não acompanham a próxima composição (`null` quando acompanham). */
+  readonly changeReason?: string | null;
 }
 
 /** Situação das propostas da minuta atual, para a tela recompor sem perdê-las (e sem reaproveitar proposta vencida). */
@@ -174,5 +176,5 @@ export async function describeAssistedDraft(ports: Pick<TemplatePorts, "catalog"
   if (!entry) return { available: p.available, executionId: null, suggestions: 0, current: false };
   const [executionId, inputs] = entry;
   const change = await changeOf((await getDb())!, p, inputs, ports.catalog, false);
-  return { available: p.available, executionId, suggestions: p.aiNarratives.filter((n) => n.executionId === executionId).length, current: change === null };
+  return { available: p.available, executionId, suggestions: p.aiNarratives.filter((n) => n.executionId === executionId).length, current: change === null, changeReason: change };
 }

@@ -4,6 +4,8 @@ import { ArrowLeft, Inbox } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import InstitutionalInbox from "./InstitutionalInbox";
 import LawyerDashboard from "./LawyerDashboard";
+import MyOpinionRequests from "./MyOpinionRequests";
+import { useAuth } from "@/_core/hooks/useAuth";
 import StandaloneOpinionRequest from "./StandaloneOpinionRequest";
 import RequestContextPanel from "./RequestContextPanel";
 import LegalOpinionEditor from "./LegalOpinionEditor";
@@ -62,6 +64,10 @@ export default function LegalOpinionHome() {
   const stage = ctx?.workspace?.currentStage ?? "INBOX";
   const hasDraft = Boolean(ctx?.draft);
   const signed = Boolean(ctx?.draft?.signed);
+  // Elaborar, salvar, assinar e devolver são do procurador designado (o servidor recusa os demais): quem só acompanha vê o texto, sem formulário.
+  const { user } = useAuth();
+  const isAssignee = Boolean(user && ctx?.workspace?.assignedLawyer === user.id);
+  const [unsavedChanges, setUnsavedChanges] = React.useState(false);
 
   return (
     <div className="space-y-6">
@@ -83,6 +89,7 @@ export default function LegalOpinionHome() {
           {tab === "inbox"
             ? <InstitutionalInbox onOpenWorkspace={openWorkspace} />
             : <LawyerDashboard onOpenWorkspace={openWorkspace} />}
+          <MyOpinionRequests onOpenWorkspace={openWorkspace} />
           <StandaloneOpinionRequest />
         </div>
 
@@ -149,9 +156,11 @@ export default function LegalOpinionHome() {
 
               <Section title="Elaboração e assinatura" description="Redija o parecer, revise a versão e assine.">
                 <div className="space-y-5">
-                  <LegalOpinionEditor workspaceId={workspaceId} hasDraft={hasDraft} draft={ctx?.draft ?? null} loading={isLoading} reportStarter={signed ? null : ctx?.reportStarter ?? null} />
+                  {!isAssignee && <p className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground" data-testid="opinion-read-only">Somente leitura: a elaboração e a assinatura são do procurador designado para este trabalho.</p>}
+                  {isAssignee && signed && <p className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground" data-testid="opinion-signed-frozen">Parecer assinado: o texto não recebe novas edições. Uma nova análise exige nova solicitação.</p>}
+                  {isAssignee && !signed && <LegalOpinionEditor onDirtyChange={setUnsavedChanges} workspaceId={workspaceId} hasDraft={hasDraft} draft={ctx?.draft ?? null} loading={isLoading} reportStarter={ctx?.reportStarter ?? null} />}
                   {hasDraft && <LegalOpinionViewer draft={ctx?.draft ?? null} />}
-                  <SignaturePanel workspaceId={workspaceId} signed={signed} onReturned={() => openWorkspace("")} />
+                  {isAssignee && <SignaturePanel workspaceId={workspaceId} signed={signed} version={ctx?.draft?.version} unsavedChanges={!signed && unsavedChanges} onReturned={() => openWorkspace("")} />}
                 </div>
               </Section>
 

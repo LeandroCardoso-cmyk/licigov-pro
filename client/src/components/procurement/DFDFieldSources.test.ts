@@ -44,7 +44,9 @@ vi.mock("@/components/ingestion/DocumentImportPanel", () => ({ DocumentImportPan
 // PROMPT 15.2 — a seção de emissão oficial do DFD tem testes próprios; aqui só a regressão do editor.
 vi.mock("./OfficialPromotionSection", () => ({ default: () => null }));
 // HOM-MODEL-JOURNEY-01 — a seção do modelo institucional tem testes próprios (lógica pura + smoke MySQL); aqui só o fluxo do DFD.
-vi.mock("./BoundTemplateDraftSection", () => ({ default: () => null }));
+vi.mock("./BoundTemplateDraftSection", () => ({ default: (p: { workspace?: (api: unknown) => React.ReactNode }) => p.workspace?.({ update: null, alerts: null, notices: null, minuta: null, details: null, draft: null, editorFor: () => null, openDetails: () => undefined }) ?? null }));
+// LICIGOV-FAST-DOC-JOURNEY-01 — a mesa da minuta tem testes próprios; aqui ela só mostra o que a etapa lhe entrega.
+vi.mock("./DocumentWorkbench", () => ({ default: (p: { title: string; basis?: string; status?: string | null; alerts?: React.ReactNode; minuta: React.ReactNode; children?: React.ReactNode }) => createElement("div", null, p.title, p.basis, p.status, p.alerts, p.minuta, p.children) }));
 vi.mock("./DfdSourceFiles", () => ({ default: () => null }));
 
 import DFDWorkspace from "./DFDWorkspace";
@@ -214,7 +216,7 @@ describe("DFDWorkspace — regressão de UI (mesma página, mesmo fluxo)", () =>
     expect(html).toContain("Revisão obrigatória");
     expect(html).toContain("Origem das informações");
     expect(html).toContain("Sugerir justificativa (IA)");
-    expect(html).toContain("Rascunho");
+    expect(html).toContain("Minuta"); // situação do rascunho em linguagem do servidor; nunca "emitido"
   });
 
   it("divergência real no workspace: valores visíveis na mesma lista de origem, editor intacto", () => {

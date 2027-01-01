@@ -61,6 +61,8 @@ vi.mock("../../services/workspaceOrchestratorService", () => ({ orchestrateMulti
 vi.mock("../../services/documentEngineService", () => ({ generateOfficialDocument: cw.generateOfficial }));
 vi.mock("../../db/procurement", async (orig) => ({ ...(await orig<typeof import("../../db/procurement")>()), recordProcessEvent: cw.recordEvent }));
 vi.mock("../../db/connection", () => ({ getDb: vi.fn(async () => ({ transaction: cw.transaction })) }));
+// Nenhum ato registrado (formalização de contrato/apostila): o congelamento do termo formalizado tem smoke MySQL próprio.
+vi.mock("../../db/institutionalDecisions", async (orig) => ({ ...(await orig<typeof import("../../db/institutionalDecisions")>()), getCurrentDecision: vi.fn(async () => null) }));
 vi.mock("../../db/departmentOperation", async (orig) => ({ ...(await orig<typeof import("../../db/departmentOperation")>()), getCurrentExpirationDate: vi.fn(async () => null) }));
 
 import {
@@ -293,6 +295,7 @@ describe("SEM-040 — o termo do instrumento nasce em linhagem PRÓPRIA, com met
     const { addendum } = await createAddendum({ idempotencyKey: cmdKey(),  ...base, addendumType: "prazo", justification: "j" });
     const again = await gen("aditivo", addendum!.id);
     expect(again.instrumentId).toBe(addendum!.id);
+    cw.status = "minuta"; // a minuta do contrato só recebe versão enquanto ele está em minuta
     await generateContractDocument({ organizationId: ORG, contractId: "c1", kind: "contrato", actorUserId: 42, correlationId: "c" });
     const contract = cw.generateOfficial.mock.calls.at(-1)![0] as Record<string, any>;
     expect(contract.instrumentId).toBeUndefined();

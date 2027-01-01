@@ -95,6 +95,8 @@ export default function EditalPreparationPanel({ processId, params, trPin = null
     if (!result.failed) { setReviewing(false); setNotice({ kind: "ok", text: "Decisões registradas. O preflight foi atualizado." }); }
     else if (result.failed.stale) { keys.current = {}; setNotice({ kind: "stale", text: STALE_NOTICE }); }
     else setNotice({ kind: "error", text: domainErrorMessage(result.failed.message, "Não foi possível registrar.") });
+    void utils.procurementProcess.documentCurrency.invalidate({ processId });
+    void utils.procurementProcess.processReview.invalidate({ processId });
     await utils.procurementProcess.editalTemplatePreparation.invalidate();
     if (result.registered.length > 0) onChanged?.();
     setBusy(false);
@@ -116,6 +118,7 @@ export default function EditalPreparationPanel({ processId, params, trPin = null
       setDefaultsNotice({ kind: "error", text: isStaleSave(err.data?.code, err.message ?? "") ? "Os padrões ou o processo mudaram em outra tela. Nada foi registrado: confira os valores atuais." : domainErrorMessage(err.message ?? "", "Não foi possível registrar.") });
     }
     void utils.procurementProcess.processReview.invalidate({ processId });
+    void utils.procurementProcess.documentCurrency.invalidate({ processId });
     void utils.procurementProcess.editalTemplateReviewState.invalidate({ processId });
     await utils.procurementProcess.editalTemplatePreparation.invalidate();
     onChanged?.();

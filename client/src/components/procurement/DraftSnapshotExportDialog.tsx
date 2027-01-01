@@ -8,7 +8,9 @@ import {
   MODE_LABEL, availableModes, exportErrorMessage, formatsFor, pendingSummary, revisionLabel, shortHash,
   type SnapshotFormat, type SnapshotMode,
 } from "@/lib/draftSnapshotExportView";
+import { snapshotExportNote } from "@/lib/documentWorkbench";
 import { useSubjectScope } from "./contractingSubjectScope";
+import { useProcessCurrency } from "./useDocumentCurrency";
 
 /**
  * DOC-EXCELLENCE-01 (Frente A) — exportação EXATA de uma minuta: o servidor público escolhe a revisão (atual ou histórica), o modo
@@ -39,6 +41,10 @@ export default function DraftSnapshotExportDialog({
   const [result, setResult] = React.useState<{ text: string; pending: string | null; url: string; fileName: string } | null>(null);
 
   const selected = target?.revisions.find((r) => r.revision === (revision ?? target.currentRevision));
+  // LICIGOV-FAST-DOC-JOURNEY-01 — situação da minuta ANTES de baixar (só a jornada da Licitação tem esta leitura).
+  const licitacao = !("subjectKind" in scoped({ processId }));
+  const currency = useProcessCurrency(processId, open && licitacao).documents?.find((c) => c.kind === kind);
+  const exportNote = selected && target?.currentRevision != null ? snapshotExportNote(selected.revision, target.currentRevision, currency) : null;
   const modes = availableModes(selected);
   React.useEffect(() => { if (modes.length && !modes.includes(mode)) setMode(modes[0]); }, [modes, mode]);
 
@@ -105,6 +111,7 @@ export default function DraftSnapshotExportDialog({
                 </span>
               )}
             </label>
+            {exportNote && <p role="status" data-testid="snapshot-currency-note" className="rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-xs">{exportNote}</p>}
             <label className="block">
               <span className="mb-1 block font-medium">O que exportar</span>
               <select className={field} value={mode} onChange={(e) => setMode(e.target.value as SnapshotMode)}>

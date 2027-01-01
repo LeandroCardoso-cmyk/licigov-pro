@@ -64,7 +64,14 @@ export const AI_MODULE_LABELS: Readonly<Record<BusinessDomainCode, string>> = {
 };
 export const UNATTRIBUTED = "Sem vínculo registrado";
 export const taskLabel = (task: string | null): string => (task ? AI_TASK_LABELS[task] ?? task : "Sem tarefa informada");
-export const moduleLabel = (code: string | null): string => (code ? (AI_MODULE_LABELS as Record<string, string>)[code] ?? code : UNATTRIBUTED);
+/** Código que o Tira-Dúvidas grava nas próprias consultas: não é módulo licenciado, mas é um destino de custo. */
+export const CONSULTATION_MODULE = "institutional_consultation";
+export const moduleLabel = (code: string | null): string =>
+  code === null ? UNATTRIBUTED : code === CONSULTATION_MODULE ? "Tira-Dúvidas" : (AI_MODULE_LABELS as Record<string, string>)[code] ?? code;
+const AI_STAGE_LABELS: Readonly<Record<string, string>> = {
+  dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital", julgamento: "Julgamento", not_applicable: "Não se aplica (Tira-Dúvidas)",
+};
+export const stageLabel = (stage: string | null): string => (stage ? AI_STAGE_LABELS[stage] ?? stage : UNATTRIBUTED);
 
 /** Consumo de IA que existe no sistema e NÃO passa pelo medidor. Texto exibido no painel: cobertura é sempre do universo medido. */
 export const AI_METERING_GAPS: readonly string[] = [
@@ -174,29 +181,44 @@ export const addUsage = (a: AiUsage, b: AiUsage): AiUsage => ({
 /** Há chamada cujo custo não se conhece: o total mostrado é um piso. */
 export const hasUnknownCost = (u: AiUsage): boolean => u.unpricedCalls + u.unmeteredCalls > 0;
 
-export type AiCostGap = "sem_medicao" | "sem_cambio" | "custo_parcial" | "sem_orgao";
+export type AiCostGap = "sem_medicao" | "sem_cambio" | "custo_parcial" | "execucao_sem_medicao" | "falha_sem_medicao" | "sem_orgao";
 export const AI_COST_GAP_LABELS: Record<AiCostGap, string> = {
   sem_medicao: "Não há consumo de IA medido neste mês.",
   sem_cambio: "Falta o câmbio do mês para converter o custo de IA em reais.",
   custo_parcial: "Parte das chamadas não tem custo conhecido: o valor é um piso.",
+  execucao_sem_medicao: "Há execuções de IA sem registro de consumo: o custo delas é desconhecido, não zero.",
+  falha_sem_medicao: "Há execuções que falharam na chamada ao provedor de IA: pode ter havido cobrança não medida.",
   sem_orgao: "O cliente não tem órgão vinculado: não há como atribuir consumo.",
 };
+
+/** Lacunas que tornam o custo mostrado um piso, e não o total. */
+export const isFloorGap = (gap: AiCostGap): boolean => gap === "custo_parcial" || gap === "execucao_sem_medicao" || gap === "falha_sem_medicao";
+
+/** Execuções sem linha no medidor: as que produziram saída e as que falharam na chamada ao provedor. */
+export interface Uncovered { readonly missing: number; readonly failed: number }
+const uncoveredGaps = (u: Uncovered): AiCostGap[] => [...(u.missing > 0 ? ["execucao_sem_medicao" as const] : []), ...(u.failed > 0 ? ["falha_sem_medicao" as const] : [])];
 
 export interface AiCostOfMonth {
   readonly cents: number | null; readonly microUsd: number; readonly gaps: readonly AiCostGap[];
   readonly source: "none" | "estimate" | "invoice" | "mixed"; readonly invoiceCents: number;
 }
 
-/** Custo de IA da plataforma no mês, por provedor: a fatura lançada substitui a estimativa daquele provedor. */
-export function aiCostOfMonth(usageByProvider: ReadonlyMap<string, AiUsage>, expenses: readonly Expense[], competence: string, fx: FxPremise | null): AiCostOfMonth {
+/**
+ * Custo de IA da plataforma no mês, por provedor: a fatura lançada substitui a estimativa daquele provedor e cobre também as execuções
+ * dele que ficaram sem medição (`uncoveredByProvider`). As dos demais deixam o custo como piso.
+ */
+export function aiCostOfMonth(
+  usageByProvider: ReadonlyMap<string, AiUsage>, expenses: readonly Expense[], competence: string, fx: FxPremise | null, uncoveredByProvider: ReadonlyMap<string, Uncovered> = new Map(),
+): AiCostOfMonth {
   const invoices = expenses.filter((e) => e.aiProvider !== null && expenseAppliesTo(e, competence));
   const invoiced = new Set(invoices.map((e) => e.aiProvider as string));
   const estimated = [...usageByProvider].filter(([provider]) => !invoiced.has(provider)).map(([, u]) => u).reduce(addUsage, NO_USAGE);
   const invoiceValues = invoices.map((e) => expenseBrlCents(e, fx));
   const invoiceCents = invoiceValues.reduce<number>((s, v) => s + (v ?? 0), 0);
   const microUsd = [...usageByProvider.values()].reduce((s, u) => s + u.costMicroUsd, 0);
-  const gaps: AiCostGap[] = [];
-  if (invoices.length === 0 && estimated.calls === 0) return { cents: null, microUsd, gaps: ["sem_medicao"], source: "none", invoiceCents: 0 };
+  const open = [...uncoveredByProvider].filter(([provider]) => !invoiced.has(provider)).map(([, u]) => u);
+  const gaps = uncoveredGaps({ missing: open.reduce((s, u) => s + u.missing, 0), failed: open.reduce((s, u) => s + u.failed, 0) });
+  if (invoices.length === 0 && estimated.calls === 0) return { cents: null, microUsd, gaps: gaps.length > 0 ? gaps : ["sem_medicao"], source: "none", invoiceCents: 0 };
   if (invoiceValues.includes(null) || (estimated.costMicroUsd > 0 && fx === null)) gaps.push("sem_cambio");
   if (hasUnknownCost(estimated)) gaps.push("custo_parcial");
   const nothingKnown = invoices.length === 0 && estimated.costMicroUsd === 0 && hasUnknownCost(estimated);
@@ -213,6 +235,8 @@ export interface ClientEconomicsInput {
   readonly withoutMonthlyValue: number;
   /** `null` = cliente sem órgão. */
   readonly usage: AiUsage | null;
+  /** Execuções do órgão sem linha no medidor. */
+  readonly uncovered: Uncovered;
   /** O medidor registrou algo na plataforma neste mês? Sem isso, "zero chamadas" não prova consumo zero. */
   readonly meterActive: boolean;
   readonly directExpenses: readonly Expense[];
@@ -234,8 +258,9 @@ export function clientEconomics(i: ClientEconomicsInput): ClientEconomics {
   const gaps: AiCostGap[] = [];
   let aiCents: number | null = null;
   if (i.usage === null) gaps.push("sem_orgao");
-  else if (i.usage.calls === 0) { if (i.meterActive) aiCents = 0; else gaps.push("sem_medicao"); }
+  else if (i.usage.calls === 0) { const open = uncoveredGaps(i.uncovered); if (open.length > 0) gaps.push(...open); else if (i.meterActive) aiCents = 0; else gaps.push("sem_medicao"); }
   else {
+    gaps.push(...uncoveredGaps(i.uncovered));
     if (hasUnknownCost(i.usage)) gaps.push("custo_parcial");
     if (i.fx === null && i.usage.costMicroUsd > 0) gaps.push("sem_cambio");
     else if (i.usage.costMicroUsd > 0 || !hasUnknownCost(i.usage)) aiCents = i.fx ? microUsdToBrlCents(i.usage.costMicroUsd, i.fx.brlPerUsdMicro) : 0;
@@ -325,7 +350,7 @@ export interface Reconciliation {
 
 /** Fatura em dólar é comparada direto; em real, pelo câmbio do lançamento (ou do mês). Divergência é sinal de lacuna, não de erro do provedor.
  * `open`: mês ainda em andamento, em que fatura e estimativa não cobrem o mesmo período. */
-export function reconcile(provider: string, competence: string, estimate: AiUsage, expenses: readonly Expense[], fx: FxPremise | null, open = false): Reconciliation {
+export function reconcile(provider: string, competence: string, estimate: AiUsage, expenses: readonly Expense[], fx: FxPremise | null, open = false, uncovered: Uncovered = { missing: 0, failed: 0 }): Reconciliation {
   const invoices = expenses.filter((e) => e.aiProvider === provider && expenseAppliesTo(e, competence));
   const base = { provider, competence, estimate, invoiceIds: invoices.map((e) => e.id) };
   const none = { invoicedMicroUsd: null, differenceMicroUsd: null, differenceBp: null };
@@ -347,7 +372,7 @@ export function reconcile(provider: string, competence: string, estimate: AiUsag
   return {
     ...base, invoicedMicroUsd, differenceMicroUsd, differenceBp, state: divergent ? "divergente" : "dentro",
     note: !divergent ? "Diferença dentro da tolerância de 15%."
-      : differenceMicroUsd > 0 ? "Fatura acima da estimativa: verifique consumo não medido (embeddings, falhas e repetições), tributos e tarifas."
+      : differenceMicroUsd > 0 ? `Fatura acima da estimativa${uncovered.missing + uncovered.failed > 0 ? `, e há ${uncovered.missing} execução(ões) sem registro de consumo e ${uncovered.failed} falha(s) na chamada, que a estimativa não inclui` : ""}: verifique consumo não medido (embeddings, falhas e repetições), tributos e tarifas.`
         : "Fatura abaixo da estimativa: verifique descontos, franquia gratuita e o período de corte da fatura.",
   };
 }

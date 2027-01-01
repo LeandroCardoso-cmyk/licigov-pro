@@ -23,6 +23,8 @@ import {
   DECISION_MESSAGES, DECISION_STALE_REVISION, planDecision, validateDecisionRequest,
   type DecisionRequest, type InstitutionalDecision,
 } from "../domain/institutionalDecision";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
+import { validLocalDate } from "../domain/operationRecordSchedule";
 import { serviceLogger } from "./observabilityService";
 import type { ProcurementExecutor } from "../db/procurement";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
@@ -33,6 +35,13 @@ import {
 } from "../domain/directInstructionGovernance";
 
 const log = serviceLogger("institutionalDecisionService");
+
+/** Ratificação e reabertura registram atos JÁ praticados: data futura descreveria um ato que ainda não existe. */
+function assertActNotFuture(decidedAt: string): void {
+  if (decidedAt.trim() > brasiliaDateIso()) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "DIRECT_ACT_DATE_IN_FUTURE: a data do ato não pode ser futura. Nada foi registrado." });
+  }
+}
 
 export interface RecordDecisionResult {
   readonly decision: InstitutionalDecision;
@@ -52,6 +61,7 @@ export async function recordDirectProcurementRatification(request: DecisionReque
     log.warn("institutional_decision_rejected", { ...base, reason: validation.code, fields: validation.fields ?? [] });
     throw new TRPCError({ code: "BAD_REQUEST", message: DECISION_MESSAGES[validation.code] });
   }
+  assertActNotFuture(request.decidedAt);
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível — decisão não registrada (fail-closed)." });
 
@@ -121,6 +131,7 @@ export async function recordDirectInstructionReopening(request: Omit<DecisionReq
   };
   const validation = validateDecisionRequest(full);
   if (!validation.ok) throw new TRPCError({ code: "BAD_REQUEST", message: DECISION_MESSAGES[validation.code] });
+  assertActNotFuture(full.decidedAt);
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível — reabertura não registrada (fail-closed)." });
   type Out = { kind: "replay" | "insert"; decision: InstitutionalDecision } | { kind: "conflict"; code: string; currentRevision: number }
@@ -185,7 +196,7 @@ export async function recordDirectProcurementPublicity(p: {
   const reference = p.reference.trim();
   const issues: string[] = [];
   if (reference.length < 5 || reference.length > 300) issues.push("identifique a divulgação (nº de controle PNCP ou endereço; 5 a 300 caracteres)");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.publishedOn) || p.publishedOn > p.today) issues.push("data da divulgação inválida ou futura");
+  if (!validLocalDate(p.publishedOn) || p.publishedOn > p.today) issues.push("data da divulgação inválida ou futura");
   if (issues.length) throw new TRPCError({ code: "BAD_REQUEST", message: `DIRECT_PUBLICITY_EVIDENCE_REQUIRED: ${issues.join("; ")}. Nada foi registrado.` });
   const replayKey = p.idempotencyKey.trim();
   const request: DecisionRequest = {
@@ -212,6 +223,9 @@ export async function recordDirectProcurementPublicity(p: {
         const facts = await loadDirectInstructionFacts(tx, p.organizationId, p.workspaceId, { locking: true });
         const ratNow = facts.ratification;
         if (!ratNow || ratNow.outcome !== "ratificado" || directInstructionState(facts).ratificationApplies !== true) return { kind: "not_ratified" as const };
+        // A divulgação é do ato ratificado a que fica vinculada: data anterior à da ratificação corrente descreveria outro ato.
+        const ratifiedOn = (await getCurrentDecision(tx, p.organizationId, "direct_procurement.ratification", p.workspaceId))?.decidedAt.slice(0, 10) ?? "";
+        if (p.publishedOn < ratifiedOn) return { kind: "before_ratification" as const, ratifiedOn };
         // INTEGRATION-FINAL-02 (auditoria P1) — a divulgação fica VINCULADA à ratificação corrente (evidência `ratification:<id>`): após reabrir e
         // ratificar de novo, a divulgação anterior não vale para a nova decisão (exige nova declaração). Replay (mesma chave) não passa por aqui.
         await insertDecision(tx, { ...plan.decision, evidence: [...plan.decision.evidence, `ratification:${ratNow.id}`] });
@@ -225,6 +239,7 @@ export async function recordDirectProcurementPublicity(p: {
     });
     if (outcome.kind === "missing") throw new TRPCError({ code: "NOT_FOUND", message: "Processo de contratação direta não encontrado nesta organização." });
     if (outcome.kind === "not_ratified") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DIRECT_PUBLICITY_REQUIRES_RATIFICATION: a divulgação só se registra depois da ratificação. Nada foi registrado." });
+    if (outcome.kind === "before_ratification") throw new TRPCError({ code: "BAD_REQUEST", message: `DIRECT_PUBLICITY_BEFORE_RATIFICATION: a divulgação informada é anterior à ratificação corrente (${outcome.ratifiedOn}). Confira a data. Nada foi registrado.` });
     if (outcome.kind === "conflict") throw new TRPCError({ code: "CONFLICT", message: DECISION_MESSAGES[outcome.code] });
     return { decision: outcome.decision, replayed: outcome.kind === "replay" };
   } catch (err) {

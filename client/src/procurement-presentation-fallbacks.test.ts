@@ -21,7 +21,10 @@ const state = vi.hoisted(() => ({
 const mutation = vi.hoisted(() => () => ({ mutate: () => {}, isPending: false, isError: false, isSuccess: false, error: null, data: undefined }));
 vi.mock("@/components/procurement/BudgetDisclosureCard", () => ({ default: () => null }));
 // HOM-MODEL-JOURNEY-01 — seção do modelo institucional com testes próprios; aqui só as capabilities da ingestão.
-vi.mock("@/components/procurement/BoundTemplateDraftSection", () => ({ default: () => null }));
+vi.mock("@/components/procurement/BoundTemplateDraftSection", () => ({ default: (p: { workspace?: (api: unknown) => React.ReactNode }) => p.workspace?.({ update: null, alerts: null, notices: null, minuta: null, details: null, draft: null, editorFor: () => null, openDetails: () => undefined }) ?? null }));
+// LICIGOV-FAST-DOC-JOURNEY-01 — a mesa da minuta tem testes próprios; aqui ela só mostra o que a etapa lhe entrega.
+vi.mock("@/components/procurement/DocumentWorkbench", () => ({ default: (p: { title: string; basis?: string; status?: string | null; alerts?: React.ReactNode; minuta: React.ReactNode; children?: React.ReactNode }) => createElement("div", null, p.title, p.basis, p.status, p.alerts, p.minuta, p.children) }));
+vi.mock("@/components/procurement/PriceResearchReviewNotes", () => ({ default: () => null }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
       // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.
@@ -29,8 +32,9 @@ vi.mock("@/lib/trpc", () => ({
     // M8 — histórico somente leitura das importações (painel do item e Pesquisa de Preços).
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: [], hasMore: false }, isLoading: false, error: null }) } },
     useUtils: () => ({ procurementProcess: { listItems: { invalidate: () => {} } } }),
+    itemIntelligence: { getCATMATThreshold: { useQuery: () => ({ data: { threshold: 80, updatedAt: null }, isLoading: false, error: null }) } },
     procurementProcess: {
-      listProcesses: { useQuery: () => state.processes },
+      searchProcesses: { useQuery: () => state.processes },
       // PROMPT 14 / INT-029 — histórico de importações por texto reutiliza a timeline do processo.
       loadProcess: { useQuery: () => ({ data: { timeline: [] }, isLoading: false, error: null }) },
       listItems: { useQuery: () => state.items },
@@ -128,9 +132,9 @@ describe("PesquisaPrecosWorkspace — capabilities governam SÓ a ingestão can�
 });
 
 describe("ProcessoLicitatorioHome — falha de refetch não esconde a lista válida", () => {
-  const PROCESSES = { total: 2, processes: [
-    { id: "a1", processNumber: "2026/0001", status: "em_andamento", object: "Aquisição de cadeiras", currentStage: "TR", updatedAt: "2026-09-20T12:00:00Z" },
-    { id: "a2", processNumber: "2026/0002", status: "rascunho", object: "Material de limpeza", currentStage: "DFD", updatedAt: "2026-09-21T12:00:00Z" },
+  const PROCESSES = { total: 2, totalAll: 2, page: 1, pageCount: 1, facets: { years: ["2026"], modalities: [], stages: ["DFD", "TR"], statuses: ["em_andamento", "rascunho"] }, processes: [
+    { id: "a1", processNumber: "2026/0001", status: "em_andamento", object: "Aquisição de cadeiras", currentStage: "TR", updatedAt: "2026-09-20T12:00:00Z", requestingUnit: null, draftedKinds: [] },
+    { id: "a2", processNumber: "2026/0002", status: "rascunho", object: "Material de limpeza", currentStage: "DFD", updatedAt: "2026-09-21T12:00:00Z", requestingUnit: null, draftedKinds: [] },
   ] };
 
   it("primeira carga falha sem dados → erro completo com 'Tentar novamente'", async () => {

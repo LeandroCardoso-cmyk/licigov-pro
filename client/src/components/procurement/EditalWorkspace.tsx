@@ -7,6 +7,10 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import OfficialPromotionSection from "./OfficialPromotionSection";
 import DemonstrativePriceNotice from "./DemonstrativePriceNotice";
 import DraftEditor from "./DraftEditor";
+import Disclosure from "./Disclosure";
+import DocumentWorkbench from "./DocumentWorkbench";
+import { useProcessCurrency } from "./useDocumentCurrency";
+import { DRAFT_STATUS_LABEL, type WorkbenchStage } from "@/lib/documentWorkbench";
 import GroundingNotice from "./GroundingNotice";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
@@ -27,7 +31,7 @@ import EditalTemplateReviewPanel from "./EditalTemplateReviewPanel";
 import { adoptsLegacyDraft, canRecomposeDraft, generateReady, reviewReadiness, type PreflightView, type ReviewStateView } from "@/lib/editalPreparation";
 import type { StageTarget } from "@/lib/editalPreparation";
 import {
-  bridgeAllowsGeneration, composedTrCandidateId, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinOf, trPinsPayload, TR_DRAFT_SELECTION_PREFIX,
+  bridgeAllowsGeneration, composedTrCandidateId, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinForUpdate, trPinOf, trPinsPayload, TR_DRAFT_SELECTION_PREFIX,
   TR_REQUIRED_MESSAGE, soleTrSelectionId, type TemplateResolutionView, type TrCandidateView, type TrDraftCandidateView, type TrReferencePin,
 } from "@/lib/editalTemplateBridge";
 import {
@@ -339,29 +343,30 @@ export default function EditalWorkspace({
   // MINUTA ASSISTIDA — a proposta usada na minuta atual acompanha a recomposição; a confirmação de substituição repete o MESMO pedido.
   const assisted = useEditalAssistedDraft(processId);
   const keptExecution = bound ? assistedExecutionOf(reviewQuery.data as ReviewStateView | undefined) : null;
-  const pendingRequest = useRef<{ execution: string | null; okText?: string }>({ execution: null });
+  const pendingRequest = useRef<{ execution: string | null; okText?: string; pin?: TrReferencePin }>({ execution: null });
   const [assisting, setAssisting] = useState(false);
   // Sem o estado da minuta atual não se sabe se ela tem sugestões: recompor agora poderia retirá-las sem aviso.
   const reviewUnknown = bound && !!draft && !reviewQuery.data;
   // A IA demora: ao terminar vale a minuta de AGORA (edição salva no intervalo exige confirmação para ser substituída).
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
-  const handleGenerate = (confirmed = false, execution: string | null = keptExecution, okText?: string) => {
+  const handleGenerate = (confirmed = false, execution: string | null = keptExecution, okText?: string, updatePin?: TrReferencePin) => {
     if (!processId || !object.trim() || !paramsComplete) return;
     objectSent.current = object.trim();
     if (bound) {
       // Motor institucional (decidido pelo servidor): o TR oficial EXATO confirmado segue no payload; sem confirmação ⇒ nada é enviado.
-      if (!trPin || regenerationBlock) return;
-      pendingRequest.current = { execution, okText };
+      const pin = updatePin ?? trPin;
+      if (!pin || regenerationBlock) return;
+      pendingRequest.current = { execution, okText, pin: updatePin };
       if (!okText) assisted.setNotice(null);
       // Sugestões entrando ou saindo ⇒ a minuta vista sempre segue no pedido (o servidor decide se recompõe).
-      const seenHash = execution !== null || keptExecution !== null ? latestDraft.current?.contentHash : recomposeHash;
+      const seenHash = updatePin || execution !== null || keptExecution !== null ? latestDraft.current?.contentHash : recomposeHash;
       draftAtRequest.current = draft;
       followUp.clear();
       generateNotice.mutate({
         processId, object: object.trim(),
         modality: modality ?? undefined, form: form ?? undefined, platform: form === "eletronico" ? platform ?? undefined : undefined,
-        ...trPinsPayload(trPin), idempotencyKey: editalKey,
+        ...trPinsPayload(pin), idempotencyKey: editalKey,
         // Rascunho já composto E revisão com a capability (derivada do catálogo): o hash que a pessoa viu habilita a RECOMPOSIÇÃO governada
         // (nova versão; o anterior fica no histórico). Edição humana ⇒ o servidor recusa e a tela pede confirmação (confirmReplace).
         // O SERVIDOR é a autoridade: sem a capability ele ignora estes campos (comportamento legado).
@@ -421,17 +426,46 @@ export default function EditalWorkspace({
     } finally { setAssisting(false); }
   };
 
-  return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-6">
-      <h1 className="text-xl font-semibold text-foreground">Edital</h1>
-      <p className="text-sm text-muted-foreground">
-        Elabore a minuta a partir do TR (oficial ou minuta) e do que o processo já tem. O que faltar sai marcado com
-        [REVISAR] para completar depois; a emissão oficial exige o TR emitido e a revisão de uma pessoa.
-      </p>
+  // ── Atualização em um clique (recomposição canônica, sem IA) ──
+  const currency = useProcessCurrency(processId).documents?.find((c) => c.kind === "edital") ?? null;
+  const outdated = currency?.state === "OUTDATED";
+  const updatePin = trPin ?? (selectedTrId ? null : trPinForUpdate(trCandidates, trDraft, composed?.trPreliminaryPin ?? null));
+  const updateBlocked = regenerationBlock ? "Este Edital já foi aprovado: a atualização exige nova revisão."
+    : bound && (trQuery.isError || trDraftQuery.isError || reviewQuery.isError) ? "Não foi possível ler o TR de base ou o estado desta minuta. Recarregue a página."
+    : !updatePin && bound && trQuery.isSuccess && trDraftQuery.isSuccess ? "Escolha o TR que serve de base em “Base do Edital e elaboração”, mais abaixo."
+    : !paramsComplete || !object.trim() ? "Confira modalidade, forma e plataforma em “Base do Edital e elaboração”, mais abaixo." : null;
+  const updating = generateNotice.isPending || followUp.following;
+  const update = canRecordScope && bound && draft && currency?.composedByTemplate ? {
+    busy: updating || assisting || reviewUnknown || !updatePin && !updateBlocked, waiting: !updating && !assisting, blocked: updateBlocked,
+    // Sugestão que não pode mais ser reaproveitada sai (o alerta já disse antes do clique); a reaproveitável continua na minuta.
+    run: () => { if (updatePin) handleGenerate(false, currency.suggestions?.reusable === false ? null : keptExecution, "Minuta atualizada com as fontes atuais; a versão anterior fica no histórico.", updatePin); },
+  } : null;
 
-      {!roleLoading && !canRecordScope && <ReadOnlyNotice className="mt-4" />}
-      {/* PROMPT 11 / Frente E — Visualizador: parâmetros visíveis, não editáveis; geração oculta (backend exige operator). */}
-      <fieldset disabled={!canRecordScope} className="mt-5 min-w-0 space-y-4 rounded-xl border border-border bg-card p-5">
+  // Com minuta, base, decisões e conferências ficam recolhidas; sem minuta, a base vem aberta.
+  const [setupOpen, setSetupOpen] = useState<boolean | null>(null);
+  const [prepOpen, setPrepOpen] = useState<boolean | null>(null);
+  const [checksOpen, setChecksOpen] = useState(false);
+  const openPreparation = () => { setPrepOpen(true); window.setTimeout(() => document.getElementById("edital-preparacao")?.scrollIntoView({ block: "start" }), 0); };
+  // Atalhos internos ("Resolver pendências", "Escolher TR") apontam para dentro dos blocos recolhidos: abrem antes de navegar.
+  const openForAnchor = (e: React.MouseEvent) => { if ((e.target as HTMLElement).closest?.('a[href^="#"]')) { setSetupOpen(true); setPrepOpen(true); } };
+
+  const actionAlerts = (
+    <>
+        {composed?.trPreliminaryPin && trCandidates.length > 0 && !trPin && <p role="status" data-testid="edital-official-tr-available" className="rounded-lg border border-border bg-card px-4 py-2 text-sm">Esta minuta foi feita com a minuta do TR, e agora há TR emitido. Escolha-o em “Base do Edital e elaboração”, mais abaixo, e atualize o Edital.</p>}
+        {assisted.notice && <p role={assisted.notice.kind === "error" ? "alert" : "status"} data-testid="edital-assisted-notice" className={`text-xs ${assisted.notice.kind === "error" ? "text-destructive" : "text-green-700 dark:text-green-300"}`}>{assisted.notice.text}</p>}
+        <RegenerationBlockedNotice documentLabel="Edital" block={regenerationBlock} />
+        <GenerationFollowUpNotice status={followUp.status} documentLabel="Edital" onCheckAgain={() => { followUp.restart(); void reviewable.refetch(); }} />
+        {generateNotice.isError && !isHumanEditRefusal(generateNotice.error.message) && !isEditalParametersChangedRefusal(generateNotice.error.message)
+          && followUp.status === "idle" && generationFollowUp(generateNotice.error.data?.code, generateNotice.error.message) === "error" && (
+          <p className="text-sm text-destructive">
+            {isAssistedSourceChanged(generateNotice.error.message) ? ASSISTED_SOURCE_CHANGED_MESSAGE : domainErrorMessage(generateNotice.error.message, "Falha ao gerar o edital.")}
+          </p>
+        )}
+    </>
+  );
+  const setup = (
+    <>
+      <fieldset disabled={!canRecordScope} className="min-w-0 space-y-4">
         <label className="flex flex-col text-sm">
           <span className="mb-1 font-medium text-foreground">Objeto</span>
           <input
@@ -659,92 +693,88 @@ export default function EditalWorkspace({
             onRemove: () => handleGenerate(false, null, "Sugestões da IA retiradas da minuta; a versão anterior fica no histórico."),
           } : null}
         />}
-        {assisted.notice && <p role={assisted.notice.kind === "error" ? "alert" : "status"} data-testid="edital-assisted-notice" className={`text-xs ${assisted.notice.kind === "error" ? "text-destructive" : "text-green-700 dark:text-green-300"}`}>{assisted.notice.text}</p>}
         {!processId && (
           <p className="text-xs text-amber-700 dark:text-amber-400">
             Selecione um processo para gerar o edital.
           </p>
         )}
-        <RegenerationBlockedNotice documentLabel="Edital" block={regenerationBlock} />
-        <GenerationFollowUpNotice status={followUp.status} documentLabel="Edital" onCheckAgain={() => { followUp.restart(); void reviewable.refetch(); }} />
-        {generateNotice.isError && !isHumanEditRefusal(generateNotice.error.message) && !isEditalParametersChangedRefusal(generateNotice.error.message)
-          && followUp.status === "idle" && generationFollowUp(generateNotice.error.data?.code, generateNotice.error.message) === "error" && (
-          <p className="text-sm text-destructive">
-            {isAssistedSourceChanged(generateNotice.error.message) ? ASSISTED_SOURCE_CHANGED_MESSAGE : domainErrorMessage(generateNotice.error.message, "Falha ao gerar o edital.")}
-          </p>
-        )}
       </fieldset>
-
-      {draft && (
-        <div className="mt-6">
-          {/* P0 — origem/contexto: a minuta nasce dos documentos do processo (reaproveitamento canônico). */}
-          <div className="mb-3 rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-800 dark:text-blue-300">
-            <strong>Minuta gerada com base nos documentos do processo.</strong>
-            {sourceState.data && sourceState.data.usedSources.length > 0 && (
-              <span> Fontes reaproveitadas: {sourceState.data.usedSources.map(labelSource).join(", ")}.</span>
-            )}
-            {/* Minuta institucional: critério/regime vêm da Configuração do certame (outra autoridade) — a lista legada não se aplica. */}
-            {sourceState.data && sourceState.data.state !== "template_governed" && sourceState.data.missing.length > 0 && (
-              <span className="block text-xs opacity-90">
-                Pendências para revisar: {sourceState.data.missing.map(labelSource).join(", ")}.
-              </span>
-            )}
-            <span className="block text-xs opacity-80">
-              Gerada em {new Date(draft.updatedAt).toLocaleString("pt-BR")} · situação: {draft.status}
-              {composed ? " · composta pelo modelo institucional" : ""}.
-            </span>
-          </div>
-
-          {/* P0 — explicabilidade mínima: estado de fundamentação (RAG governado). */}
-          <GroundingNotice grounding={draft.grounding ?? null} content={draft.content} />
-
-          {/* P0 — alerta de desatualização: fontes-base mudaram após a geração (NÃO regenera sozinho). */}
-          {sourceState.data?.state === "source_changed" && (
-            <div className="mb-3 rounded-lg border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-sm text-orange-800 dark:text-orange-300" role="alert">
-              <strong>Documentos-base alterados.</strong> Os documentos-base deste Edital (DFD/ETP/TR/itens/parâmetros)
-              foram alterados após a geração da minuta. Revise ou regenere antes da emissão.
-              {/* R9 / SEM-047 — lista O QUE mudou (minutas antigas, sem marcador por fonte, mostram só o aviso). */}
-              {(sourceState.data.changedSources ?? []).length > 0 && (
-                <span className="mt-1 block">Mudou: {sourceState.data.changedSources.map((c) => c.label).join(", ")}.</span>
-              )}
-            </div>
-          )}
-
-          <PublicationPendingNotice pending={publicationPendingView} variant="drafting" />
-          <DemonstrativePriceNotice notice={reviewable.data?.draft?.priceNotice} />
-          <DraftReviewNotice />
-          <EditalSuggestionList set={keptExecution !== null && assisted.set?.assistedDraftId === keptExecution ? assisted.set : null} />
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h2 className="mb-2 font-semibold text-foreground">{draft.title}</h2>
-            {/* C.4B.3B — edição humana governada do rascunho persistido. */}
-            <DraftEditor processId={processId} kind="edital" content={draft.content} contentHash={draft.contentHash} onDirtyChange={setEditorDirty} />
-          </div>
-        </div>
-      )}
-
-      {/* Complementos: dados reaproveitados, decisões do certame e verificação das fontes. Não são condição para a primeira minuta. */}
+    </>
+  );
+  const preparation = (
+    <>
       {bound && (
-        <fieldset disabled={!canRecordScope} aria-label="Preparação do Edital" className="mt-5 min-w-0 space-y-4">
+        <fieldset disabled={!canRecordScope} aria-label="Preparação do Edital" className="min-w-0 space-y-4">
           <EditalPreparationPanel processId={processId} params={boundParams} trPin={trPin} onOpenTr={onOpenTr} onOpenStage={onOpenStage} onChanged={() => { void utils.procurementProcess.editalTemplatePreflight.invalidate(); }} />
           {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia a geração) com registro único do processo. */}
           <BudgetPendingNotice processId={processId} documentLabel="Edital" variant="drafting" />
           <EditalPreflightCard preflight={preflight} loading={preflightQuery.isFetching} hasTrPin={!!trPin} onRecheck={() => { void preflightQuery.refetch(); }} />
         </fieldset>
       )}
+    </>
+  );
 
-      {draft && <div className="mt-6"><EditalTemplateReviewPanel processId={processId} contentKey={draft.contentHash} editorDirty={editorDirty} canAccept={canRecordScope} /></div>}
+  if (!processId) return <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6"><h1 className="text-xl font-semibold text-foreground">Edital</h1>{setup}</div>;
+  return (
+    <DocumentWorkbench
+      kind="edital" processId={processId} title="Edital" basis="A partir do TR e do que o processo já tem; a emissão oficial exige o TR emitido e a revisão de uma pessoa."
+      status={draft ? DRAFT_STATUS_LABEL[draft.status] ?? draft.status : null} draftHash={draft?.contentHash ?? null} update={update}
+      onOpenStage={onOpenStage as ((s: WorkbenchStage) => void) | undefined} onOpenDetails={openPreparation}
+      alerts={<>{!roleLoading && !canRecordScope && <ReadOnlyNotice />}{actionAlerts}</>}
+      // C.4B.3B — edição humana governada do rascunho persistido.
+      minuta={draft && <DraftEditor processId={processId} kind="edital" content={draft.content} contentHash={draft.contentHash} onDirtyChange={setEditorDirty} />}
+    >
+      <div className="space-y-3" onClickCapture={openForAnchor}>
+        {draft && (
+          <div className="space-y-3">
+            {/* P0 — origem da minuta. Minuta desatualizada nunca é apresentada como correspondente às fontes atuais. */}
+            <p className="text-xs text-muted-foreground" data-testid="edital-origin">
+              {outdated ? "Minuta gerada com base em dados anteriores do processo." : "Minuta gerada com base nos documentos do processo."}
+              {sourceState.data && sourceState.data.usedSources.length > 0 && <> Fontes reaproveitadas: {sourceState.data.usedSources.map(labelSource).join(", ")}.</>}
+              {/* Minuta institucional: critério/regime vêm da Configuração do certame (outra autoridade) — a lista legada não se aplica. */}
+              {sourceState.data && sourceState.data.state !== "template_governed" && sourceState.data.missing.length > 0 && <> Pendências para revisar: {sourceState.data.missing.map(labelSource).join(", ")}.</>}
+              {" "}Última alteração em {new Date(draft.updatedAt).toLocaleString("pt-BR")}{composed ? ", composta pelo modelo institucional" : ""}.
+            </p>
+            {/* P0 — explicabilidade mínima: estado de fundamentação (RAG governado). */}
+            <GroundingNotice grounding={draft.grounding ?? null} content={draft.content} />
+            <PublicationPendingNotice pending={publicationPendingView} variant="drafting" />
+            <DemonstrativePriceNotice notice={reviewable.data?.draft?.priceNotice} />
+            <DraftReviewNotice />
+            <EditalSuggestionList set={keptExecution !== null && assisted.set?.assistedDraftId === keptExecution ? assisted.set : null} />
+          </div>
+        )}
+        {!draft && <p className="text-base font-semibold text-foreground" data-testid="minuta-absent">A minuta ainda não foi elaborada.</p>}
+        {draft ? (
+          <Disclosure id="edital-base" open={setupOpen ?? false} onToggle={setSetupOpen} title="Base do Edital e elaboração"
+            hint={`${describeParams(effective)}. TR de base, modelo aplicado e minuta assistida.`}>
+            {setup}
+          </Disclosure>
+        ) : <div className="rounded-xl border border-border bg-card p-5">{setup}</div>}
+        {/* Complementos: dados reaproveitados, decisões do certame e verificação das fontes. Não são condição para a primeira minuta. */}
+        {bound && (
+          <Disclosure id="edital-preparacao" open={prepOpen ?? !draft} onToggle={setPrepOpen} title="Decisões e dados do certame"
+            hint="Padrões do Perfil a confirmar, critério de julgamento, datas da sessão e verificação das fontes.">
+            {preparation}
+          </Disclosure>
+        )}
+        {draft && (
+          <Disclosure id="edital-conferencias" open={checksOpen} onToggle={setChecksOpen} title="Conferências do modelo e trechos a resolver" hint="O que ainda precisa de redação, aceite ou reconhecimento antes da emissão.">
+            <EditalTemplateReviewPanel processId={processId} contentKey={draft.contentHash} editorDirty={editorDirty} canAccept={canRecordScope} />
+          </Disclosure>
+        )}
+      </div>
 
       <RegenerationConfirmDialog
         open={confirmOpen} onOpenChange={setConfirmOpen} documentLabel="Edital"
         humanEdit={draft?.humanEdit ?? null} currentLength={draft?.content.length}
         parameterChange={persisted && paramsChanged ? { current: describeParams(persisted, persisted), proposed: describeParams(effective, effectiveText) } : null}
-        pending={generateNotice.isPending} onConfirm={() => (bound ? handleGenerate(true, pendingRequest.current.execution, pendingRequest.current.okText) : handleGenerate(true))}
+        pending={generateNotice.isPending} onConfirm={() => (bound ? handleGenerate(true, pendingRequest.current.execution, pendingRequest.current.okText, pendingRequest.current.pin) : handleGenerate(true))}
       />
 
       {draft && <div className="mt-6"><PublicationPendingNotice pending={publicationPendingView} variant="finalizing" /></div>}
       {draft && <BudgetPendingNotice processId={processId} documentLabel="Edital" variant="finalizing" />}
       {/* C.4B.1/C.4B.2 — autoridade oficial: revisão pré-emissão do conteúdo exato + emissão governada. */}
       <OfficialPromotionSection processId={processId} kind="edital" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} templateReviewBlockers={templateReviewBlockers} />
-    </div>
+    </DocumentWorkbench>
   );
 }

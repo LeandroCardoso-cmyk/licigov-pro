@@ -7,7 +7,7 @@
  * Nomes namespaced para não colidir com o repo legado `server/db/contracts.ts`.
  */
 
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "./connection";
 import { CONTRACT_ALREADY_EXISTS } from "../domain/contractCreation";
@@ -232,6 +232,15 @@ export async function listContractWorkspaces(orgId: number, limit = 50): Promise
   const rows = await db.select().from(contractWorkspacesTable)
     .where(eq(contractWorkspacesTable.organizationId, orgId)).orderBy(desc(contractWorkspacesTable.updatedAt)).limit(limit);
   return rows.map(r => ({ id: r.id, originType: r.originType, contractNumber: r.contractNumber, contractor: r.contractor, object: r.object ?? "", value: Number(r.value), status: r.status, updatedAt: r.updatedAt }));
+}
+
+/** Número dos contratos do órgão, por id (outro órgão ⇒ ausente). Sem contratado, objeto ou valor. */
+export async function listContractNumbersByIds(orgId: number, ids: readonly string[]): Promise<Array<{ id: string; contractNumber: string }>> {
+  if (ids.length === 0) return [];
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({ id: contractWorkspacesTable.id, contractNumber: contractWorkspacesTable.contractNumber }).from(contractWorkspacesTable)
+    .where(and(eq(contractWorkspacesTable.organizationId, orgId), inArray(contractWorkspacesTable.id, [...ids])));
 }
 
 export async function listImportedContractWorkspaces(orgId: number, limit = 50): Promise<Array<{ id: string; contractNumber: string; contractor: string; object: string; value: number; status: string; updatedAt: string }>> {

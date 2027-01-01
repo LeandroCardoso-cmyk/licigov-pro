@@ -232,3 +232,44 @@ export function candidateEvidenceText(e: { status: string; sourceState: string; 
   const preco = e.averagePriceCents !== null && e.quoteCount > 0 ? `preço médio ${brl(e.averagePriceCents)} (${e.quoteCount} cotação(ões))` : "sem preço";
   return `Item Inteligente: ${status} · ${fonte} · ${preco}`;
 }
+
+/** O que falta para aproveitar os itens da Pesquisa de Preços e para onde ir. `null` ⇒ nada a explicar. */
+export interface ItemsNextStep { text: string; action: { label: string; stage: "price" | "items" } | null }
+export function itemsNextStep(p: {
+  itemCount: number; priceResearchItems: number; sessionsPending: number;
+  eligibility: { intelligentItemCount: number; itemNotApprovedCount: number; manualUnreviewedCount: number; rejectedCount: number; legacyOrUnlinkedCount: number } | null;
+}): ItemsNextStep | null {
+  const e = p.eligibility;
+  const toPrice = { label: "Abrir Pesquisa de Preços", stage: "price" } as const;
+  const toItems = { label: "Abrir Itens Inteligentes", stage: "items" } as const;
+  const n = (x: number, one: string, many: string) => (x === 1 ? `1 ${one}` : `${x} ${many}`);
+  const waiting = e ? e.itemNotApprovedCount + e.manualUnreviewedCount : 0;
+  if (waiting > 0) {
+    return { text: `${n(waiting, "item da Pesquisa de Preços aguarda", "itens da Pesquisa de Preços aguardam")} a aprovação técnica em Itens Inteligentes. Depois de aprovados, eles podem ser preparados aqui.`, action: toItems };
+  }
+  if (p.priceResearchItems > 0) {
+    return p.itemCount === 0 ? { text: `${n(p.priceResearchItems, "item aprovado", "itens aprovados")} na Pesquisa de Preços. Use “Preparar a partir da pesquisa” para aproveitar.`, action: null } : null;
+  }
+  if (p.sessionsPending > 0) return { text: "As cotações importadas ainda estão em revisão. Conclua a revisão e a promoção na Pesquisa de Preços; depois aprove os itens em Itens Inteligentes.", action: toPrice };
+  if (p.itemCount > 0) return null;
+  if (e && e.intelligentItemCount > 0 && e.rejectedCount === e.intelligentItemCount) return { text: "Todos os itens da Pesquisa de Preços foram rejeitados em Itens Inteligentes. Reveja a decisão ou adicione os itens manualmente.", action: toItems };
+  if (e && e.legacyOrUnlinkedCount > 0) return { text: `${n(e.legacyOrUnlinkedCount, "item não tem", "itens não têm")} origem comprovada em uma pesquisa revisada e por isso não ${e.legacyOrUnlinkedCount === 1 ? "pode" : "podem"} ser aproveitado(s). Importe as cotações na Pesquisa de Preços ou adicione os itens manualmente.`, action: toPrice };
+  return { text: "Nenhuma cotação neste processo ainda. Importe a pesquisa, ou adicione os itens manualmente: eles não dependem de preço.", action: toPrice };
+}
+
+export type DemandMatchView = { key: string; relation: "equal" | "different" | "unit_differs" | "no_quantity"; demandQuantity: number; demandUnit: string };
+export interface DemandView { fileName: string; matches: DemandMatchView[]; unmatched: Array<{ description: string; unit: string; quantity: number }> }
+
+export function demandRelationText(m: DemandMatchView, other: number | null, otherLabel: string): string {
+  const asked = `Pedido: ${formatQty(m.demandQuantity)} ${m.demandUnit}`;
+  if (m.relation === "equal") return `${asked}. ${otherLabel} traz a mesma quantidade.`;
+  if (m.relation === "unit_differs") return `${asked}. A unidade é diferente: confira antes de usar.`;
+  return m.relation === "no_quantity" ? `${asked}.` : `${asked}. ${otherLabel}: ${formatQty(other)}.`;
+}
+
+/** Itens já cadastrados SEM quantidade prevista que o documento da demanda informa na mesma unidade. */
+export const demandFillable = (items: readonly ItemView[], demand: DemandView | null | undefined): Array<{ item: ItemView; quantity: number; unit: string }> =>
+  (demand?.matches ?? []).flatMap((m) => {
+    const item = items.find((i) => i.id === m.key);
+    return item && m.relation === "no_quantity" && item.plannedQuantity.status !== "conflict" ? [{ item, quantity: m.demandQuantity, unit: m.demandUnit }] : [];
+  });

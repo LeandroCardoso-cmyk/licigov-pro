@@ -99,7 +99,7 @@ export async function updateRequestStatus(
 }
 
 /** Inbox: solicitações pendentes para um domínio (destino). */
-export async function listPendingForDomain(orgId: number, destinationDomain: string, limit = 50): Promise<Array<{ id: string; sourceDomain: string; requestType: string; title: string; priority: string; status: string; createdAt: string }>> {
+export async function listPendingForDomain(orgId: number, destinationDomain: string, limit = 50): Promise<Array<{ id: string; sourceDomain: string; requestType: string; title: string; priority: string; status: string; requestedBy: number; createdAt: string }>> {
   const db = await getDb();
   if (!db) return [];
   const rows = await db.select().from(institutionalRequestsTable)
@@ -109,7 +109,20 @@ export async function listPendingForDomain(orgId: number, destinationDomain: str
       inArray(institutionalRequestsTable.status, ["PENDING", "RECEIVED", "IN_PROGRESS", "WAITING_INFORMATION"]),
     ))
     .orderBy(desc(institutionalRequestsTable.updatedAt)).limit(limit);
-  return rows.map(r => ({ id: r.id, sourceDomain: r.sourceDomain, requestType: r.requestType, title: r.title, priority: r.priority, status: r.status, createdAt: fromDb(r.createdAt) }));
+  return rows.map(r => ({ id: r.id, sourceDomain: r.sourceDomain, requestType: r.requestType, title: r.title, priority: r.priority, status: r.status, requestedBy: r.requestedBy, createdAt: fromDb(r.createdAt) }));
+}
+
+/** Solicitações que o PRÓPRIO usuário encaminhou a um domínio (acompanhamento de quem pediu), mais recente primeiro. Escopo do tenant. */
+export async function listRequestsByRequester(orgId: number, destinationDomain: string, requestedBy: number, limit = 20): Promise<InstitutionalRequest[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select().from(institutionalRequestsTable)
+    .where(and(
+      eq(institutionalRequestsTable.organizationId, orgId), eq(institutionalRequestsTable.destinationDomain, destinationDomain),
+      eq(institutionalRequestsTable.requestedBy, requestedBy),
+    ))
+    .orderBy(desc(institutionalRequestsTable.createdAt), desc(institutionalRequestsTable.id)).limit(limit);
+  return rows.map(rowToRequest);
 }
 
 /** Solicitações concluídas/devolvidas para um domínio (origem ou destino). */

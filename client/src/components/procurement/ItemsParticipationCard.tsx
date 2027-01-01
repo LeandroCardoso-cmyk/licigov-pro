@@ -55,6 +55,8 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
       await utils.procurementProcess.editalTemplatePreparation.invalidate();
       await utils.procurementProcess.editalTemplatePreflight.invalidate();
       await utils.procurementProcess.boundTemplateComposition.invalidate();
+      void utils.procurementProcess.documentCurrency.invalidate();
+      void utils.procurementProcess.processReview.invalidate();
       setBusy(false);
     }
   };

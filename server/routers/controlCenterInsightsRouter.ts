@@ -172,7 +172,7 @@ export const controlCenterInsightsRouters = {
         await commercialGuard(async () => setFxPremise(actorOf(ctx), { ...rest, brlPerUsdMicro: fxRate(rate) }, expectedRowVersion));
         return { success: true as const };
       }),
-    scenarioDefaults: finance.query(async () => ({ ...(await getScenarioDefaults()), clients: [...DEFAULT_SCENARIO_CLIENTS] })),
+    scenarioDefaults: finance.query(async () => ({ ...(await getScenarioDefaults(new Date(), { provider: AI_CONFIG.provider, model: AI_CONFIG.model })), clients: [...DEFAULT_SCENARIO_CLIENTS] })),
     /** Simulação pura: nada é gravado e nenhuma premissa ausente é preenchida pelo servidor. */
     simulate: finance.input(z.object({
       clients: z.array(z.number().int().min(1).max(10_000)).min(1).max(10), ticket: reaisText, aiMicroUsdPerClient: z.number().int().min(0).max(100_000_000_000).nullable(),

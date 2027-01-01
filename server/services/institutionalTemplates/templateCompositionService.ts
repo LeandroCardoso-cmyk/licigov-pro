@@ -16,6 +16,7 @@
  *  - Fail-closed: organização não habilitada, ports sem backing ou qualquer inconsistência ⇒ erro, sem fallback.
  * Sem publicação externa (PNCP/BLL/Diário), sem router e sem feature flag.
  */
+import { changedExcerpts } from "../../domain/documentCurrency";
 import { supersededConferences } from "../authoring/proposalConferenceService";
 import { CNPJ_GUIDANCE, IDENTITY_SETTINGS_PLACE, WEBSITE_GUIDANCE } from "@shared/institutionalIdentityRules";
 import { assertDirectInstructionWritableTx } from "../directInstructionGuard";
@@ -841,6 +842,12 @@ export interface TemplateReviewState {
   readonly revalidation: { readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly path: string; readonly message: string }[] };
   /** MINUTA PRIMEIRO — dados reaproveitados de outros registros do processo, com a origem (cada um também é pendência de emissão). */
   readonly draftFacts?: readonly AppliedDraftFact[];
+  /** LICIGOV-FAST-DOC-JOURNEY-01 — fontes/autoridades que mudaram desde a composição (as mesmas chaves de `SOURCE_CHANGED`); ausente = nenhuma. */
+  readonly changedAuthorities?: readonly string[];
+  /** As fontes mudaram, mas a recomposição produz exatamente o mesmo texto: nada a atualizar na leitura (a emissão continua exigindo recompor). */
+  readonly sameComposedText?: boolean;
+  /** Linhas que a recomposição com os dados atuais traria e que o rascunho ainda não tem (amostra curta). */
+  readonly changedExcerpts?: readonly string[];
   /**
    * OPERATIONAL-READINESS-02 (HF-VIS-01) — avisos de coerência NÃO vinculantes (ex.: forma de adjudicação apenas presumida pela estrutura
    * dos Itens). Não alteram o texto nem o status da revalidação; conflitos vinculantes continuam em `revalidation.issues`.
@@ -954,8 +961,11 @@ export async function inspectTemplateReview(
     ? structuralDeviationStatus(recomposition.value.structuralBlocks, recomposition.value.content.text, input.content, acknowledgments)
       .map((d) => ({ blockId: d.blockId, kind: d.kind, acknowledged: d.acknowledgmentRef !== null }))
     : [];
+  const changed = recomposition.ok ? changedAuthorities(m1, recomposition.value.manifest) : [];
   return {
     composedByTemplate: true, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId, unresolvedMarkers: markerView, structuralDeviations, aiNarratives,
+    ...(changed.length ? { changedAuthorities: changed, sameComposedText: recomposition.ok && recomposition.value.manifest.composedOutputHash === m1.composedOutputHash,
+      ...(recomposition.ok ? { changedExcerpts: changedExcerpts(input.content, recomposition.value.content.text) } : {}) } : {}),
     lateBound: lateBoundView(m1.lateBound),
     slots: slotViews(input.organizationId, m1.id, recomposition.ok ? recomposition.value.content.text : input.content, input.content, slotResolutions),
     ...prelimView(new Set()),

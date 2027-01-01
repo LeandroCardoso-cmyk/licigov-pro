@@ -11,13 +11,14 @@
  * (legalOpinionAuthorityService). Papel (owner/admin/manager) ou admin de plataforma não substitui a atribuição.
  */
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
+import { readLegalOpinionForConsumer } from "../services/institutionalRequestService";
 import { requestStandaloneLegalOpinion } from "../services/processLegalOpinionService";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, tenantProcedure, orgRoleProcedure } from "../_core/trpc";
-import { listPendingForDomain } from "../db/institutionalRequests";
+import { listPendingForDomain, listRequestsByRequester } from "../db/institutionalRequests";
 import {
-  listLegalOpinionWorkspaces, getLegalOpinionWorkspace, listLawyerAssignments,
+  listLegalOpinionWorkspaces, getLegalOpinionWorkspace, getLegalOpinionWorkspaceByRequest, listLawyerAssignments,
 } from "../db/legalOpinionWorkspace";
 import {
   openWorkspaceFromRequest, loadWorkspaceContext, loadWorkspaceReasoning, createOpinionDraft,
@@ -194,14 +195,14 @@ export const legalOpinionWorkspaceRouter = router({
 
   /** Assina o parecer (apenas MANUAL implementado nesta fase). */
   signOpinion: legalMutationProcedure
-    .input(z.object({ workspaceId: z.string().min(1), method: z.enum(SIGNATURE_METHODS).optional(), idempotencyKey: z.string().min(8).max(64) }))
+    .input(z.object({ workspaceId: z.string().min(1), method: z.enum(SIGNATURE_METHODS).optional(), idempotencyKey: z.string().min(8).max(64), expectedVersion: z.number().int().min(1).optional() }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireAssignedLawyer(input.workspaceId, orgId, ctx.user!.id, ctx.correlationId, "sign_opinion");
       try {
         const result = await signOpinion({
           workspaceId: input.workspaceId, organizationId: orgId, signedBy: ctx.user!.id,
-          method: input.method, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+          method: input.method, expectedVersion: input.expectedVersion, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
         });
         return result;
       } catch (e) {
@@ -237,13 +238,33 @@ export const legalOpinionWorkspaceRouter = router({
       return { success: true, workspaceId: workspace.id, status: "ARCHIVED" as const };
     }),
 
+  /**
+   * Acompanhamento de quem PEDIU: as próprias solicitações de parecer (de qualquer origem, inclusive avulsas), com a situação e a conclusão.
+   * A conclusão só aparece quando a resposta tem origem governada (`readLegalOpinionForConsumer`): resposta sem parecer assinado nunca vira conclusão.
+   */
+  listMyRequests: tenantProcedure
+    .input(z.object({ limit: z.number().min(1).max(50).optional() }).optional())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const requests = await listRequestsByRequester(orgId, DOMAIN, ctx.user.id, input?.limit ?? 20);
+      return Promise.all(requests.map(async (r) => {
+        const [opinion, ws] = await Promise.all([readLegalOpinionForConsumer(r.id, orgId, r.sourceDomain), getLegalOpinionWorkspaceByRequest(r.id, orgId)]);
+        return {
+          id: r.id, title: r.title, sourceDomain: r.sourceDomain, requestType: r.requestType, status: r.status, createdAt: r.createdAt,
+          stage: ws?.currentStage ?? null, conclusion: opinion.response?.responseStatus ?? null, signedAt: opinion.opinion?.signedAt ?? null,
+          /** Esta lista só oferece a abertura e informa a conclusão depois da resposta governada (devolução). */
+          workspaceId: opinion.response && ws ? ws.id : null,
+        };
+      }));
+    }),
+
   /** Painel do Procurador: seus trabalhos atribuídos. */
   lawyerDashboard: tenantProcedure
     .query(async ({ ctx }) => {
       const orgId = ctx.organizationId!;
       const [assignments, workspaces] = await Promise.all([
         listLawyerAssignments(orgId, ctx.user.id),
-        listLegalOpinionWorkspaces(orgId, { activeOnly: false, limit: 100 }),
+        listLegalOpinionWorkspaces(orgId, { activeOnly: false, limit: 100, assignedLawyer: ctx.user.id }),
       ]);
       return { assignments, workspaces, total: assignments.length };
     }),

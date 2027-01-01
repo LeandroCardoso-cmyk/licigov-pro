@@ -5,8 +5,8 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { StatusTone } from "@/components/ui/statusStyles";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
-import { costLabel, formatMicroUsd } from "@/components/control-center/OwnerInsights";
-import { currentMonth, isMonth, MonthField, percentOf, Unavailable } from "./parts";
+import { formatMicroUsd } from "@/components/control-center/OwnerInsights";
+import { currentMonth, isMonth, MonthField, percentOf, Unavailable, usageCost } from "./parts";
 
 const STATES: Record<string, { label: string; tone: StatusTone }> = {
   sem_fatura: { label: "Sem fatura", tone: "neutral" }, sem_estimativa: { label: "Sem estimativa", tone: "warning" }, fatura_sem_cambio: { label: "Falta câmbio", tone: "warning" },
@@ -25,7 +25,7 @@ export function ReconciliationTab() {
       {d && (
         <>
           <Unavailable available={d.available} />
-          {d.rows.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum consumo medido nem fatura lançada neste mês.</p> : (
+          {d.rows.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum consumo nem fatura lançada neste mês.</p> : (
             <div className="overflow-x-auto rounded-md border border-border">
               <Table>
                 <TableHeader><TableRow>
@@ -35,7 +35,7 @@ export function ReconciliationTab() {
                   {d.rows.map((r) => (
                     <TableRow key={r.provider}>
                       <TableCell>{r.provider}</TableCell>
-                      <TableCell className="text-right tabular-nums">{costLabel(r.estimate)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{usageCost(r.estimate, r.uncovered)}</TableCell>
                       <TableCell className="text-right tabular-nums">{r.invoicedMicroUsd === null ? "—" : formatMicroUsd(r.invoicedMicroUsd)}</TableCell>
                       <TableCell className="text-right tabular-nums">{percentOf(r.differenceBp)}</TableCell>
                       <TableCell className="min-w-56 whitespace-normal"><StatusBadge label={STATES[r.state].label} tone={STATES[r.state].tone} /><span className="mt-1 block text-xs text-muted-foreground">{r.note}</span></TableCell>

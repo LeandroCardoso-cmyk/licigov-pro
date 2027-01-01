@@ -82,6 +82,8 @@ export default function TrStructuredParamsSection({ processId, onChanged, startC
       await utils.procurementProcess.boundTemplateComposition.invalidate();   // pendências da minuta do TR pelo modelo
       await utils.procurementProcess.editalTemplatePreparation.invalidate();
       await utils.procurementProcess.editalTemplatePreflight.invalidate();
+      void utils.procurementProcess.documentCurrency.invalidate({ processId });   // TR e Edital podem ter ficado desatualizados
+      void utils.procurementProcess.processReview.invalidate({ processId });
       onChanged?.();
     } catch (e) {
       setNotice({ kind: "error", text: domainErrorMessage(e instanceof Error ? e.message : String(e), "Não foi possível confirmar os parâmetros.") });

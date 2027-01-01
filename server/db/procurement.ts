@@ -182,6 +182,18 @@ export async function listProcesses(orgId: number, limit = 50): Promise<Array<{ 
   return rows.map(r => ({ id: r.id, processNumber: r.processNumber, object: r.object ?? "", modality: r.modality, currentStage: r.currentStage, status: r.status, updatedAt: fromDb(r.updatedAt) }));
 }
 
+/** Processos ATIVOS do órgão com as colunas da listagem (busca e paginação acontecem no servidor, sobre este conjunto). */
+export async function listProcessListRows(orgId: number): Promise<Array<{ id: string; processNumber: string; object: string; modality: string; currentStage: string; status: string; createdAt: string; updatedAt: string }>> {
+  const db = await getDb();
+  if (!db) return [];
+  const t = procurementProcessesTable;
+  const rows = await db.select({
+    id: t.id, processNumber: t.processNumber, object: t.object, modality: t.modality, currentStage: t.currentStage, status: t.status,
+    createdAt: t.createdAt, updatedAt: t.updatedAt,
+  }).from(t).where(and(eq(t.organizationId, orgId), eq(t.lifecycleState, "active")));
+  return rows.map((r) => ({ ...r, object: r.object ?? "", createdAt: fromDb(r.createdAt), updatedAt: fromDb(r.updatedAt) }));
+}
+
 /** Trava (FOR UPDATE) o processo ATIVO do órgão dentro da transação; false = inexistente neste órgão. */
 export async function lockActiveProcessTx(tx: ProcurementExecutor, orgId: number, processId: string): Promise<boolean> {
   const rows = await tx.select({ id: procurementProcessesTable.id }).from(procurementProcessesTable)
