@@ -6815,8 +6815,8 @@
     "semantic_hash": ""
   },
   "server/config/ai.ts": {
-    "mtime": 1798782972.5254605,
-    "ast_hash": "2d03c962347a5fd430e6e46b895c39ff",
+    "mtime": 1798785154.9939556,
+    "ast_hash": "53ee01cfcdd9b6d74450f0a4cf3877bb",
     "semantic_hash": ""
   },
   "server/config/app.ts": {
@@ -18490,8 +18490,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/ai-cost-enforcement-01.test.ts": {
-    "mtime": 1798783860.895679,
-    "ast_hash": "471090b12aa1d5f6817d5869611260c7",
+    "mtime": 1798785165.4960508,
+    "ast_hash": "9905665e4caf2bbf4e830e3eb606e200",
     "semantic_hash": ""
   },
   "server/domain/aiCostCeiling.ts": {
@@ -18505,8 +18505,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/AI_COST_ENFORCEMENT.md": {
-    "mtime": 1798782972.3445609,
-    "ast_hash": "da1aa8dcb72ddfb80daa3bcdea44b6c0",
+    "mtime": 1798785154.9099557,
+    "ast_hash": "cc2866608cf799ebc6b91e577f135a0e",
     "semantic_hash": ""
   },
   "server/__tests__/integration/cdf01-contract-draft-fidelity-mysql-smoke.test.ts": {
