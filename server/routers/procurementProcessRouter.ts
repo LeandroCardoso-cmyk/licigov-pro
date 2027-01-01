@@ -435,7 +435,7 @@ export const procurementProcessRouter = router({
       });
       await recordProcessEvent({
         organizationId: orgId, processId: input.processId, eventType: "change", actor: String(ctx.user!.id),
-        summary: timelineSummaryForAccess(`Edital completo exportado (${input.format.toUpperCase()}) — versão emitida com o Termo de Referência oficial vinculado.`, ctx.platformAdminAccess),
+        summary: timelineSummaryForAccess(`Edital completo exportado (${input.format.toUpperCase()}) — versão emitida com o documento oficial do Anexo I vinculado.`, ctx.platformAdminAccess),
         refId: edital.id, correlationId: ctx.correlationId,
       });
       return { url: official.url, format: official.format, fileName: official.fileName, artifactHash: official.artifactHash };

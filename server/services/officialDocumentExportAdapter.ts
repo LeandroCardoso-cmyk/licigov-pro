@@ -215,7 +215,7 @@ export async function exportOfficialDocument(params: {
     doc, format: params.format, artifactHash: exported.artifactHash, sizeBytes: exported.sizeBytes,
     mimeType: exported.mimeType, storageKey: exported.key, identityFingerprint,
     actorUserId: params.userId, correlationId: params.correlationId, platformTechnicalAccess: params.platformTechnicalAccess,
-    ...(bundle ? { bundleNote: `Edital completo com o Termo de Referência oficial incorporado (documento ${bundle.tr.documentId}, revisão técnica v${bundle.tr.version}, sha256:${bundle.tr.contentHash})` } : {}),
+    ...(bundle ? { bundleNote: `Edital completo com o ${bundle.tr.documentLabel} oficial incorporado (documento ${bundle.tr.documentId}, revisão técnica v${bundle.tr.version}, sha256:${bundle.tr.contentHash})` } : {}),
   });
 
   // Auditoria (leitura) — sem conteúdo integral; sem nova versão/evento de lifecycle.

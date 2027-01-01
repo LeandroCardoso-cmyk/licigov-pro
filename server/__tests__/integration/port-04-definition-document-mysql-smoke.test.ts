@@ -30,7 +30,7 @@ import { getModelPackageVersion, MODEL_PACKAGES } from "../../services/instituti
 import { PORT_04_BASE_VERSION, PORT_04_SUFFIX } from "../../services/institutionalTemplates/port04ConcorrenciaCandidates";
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
-import { cleanupOrgs, decision, E2E_SCENARIO, governedFieldsFor, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, syntheticCnpj, U_MANAGER, type World } from "../helpers/institutionalTemplatesE2eWorld";
+import { cleanupOrgs, decision, E2E_SCENARIO, governedFieldsFor, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, syntheticCnpj, SYNTHETIC_PLATFORMS, U_MANAGER, type World } from "../helpers/institutionalTemplatesE2eWorld";
 import { neutralizePesquisaPending } from "../helpers/neutralizePendingText";
 import { resolvePendingSlotsForTest } from "../helpers/slotResolutionFixture";
 
@@ -51,6 +51,13 @@ const SCENARIO = {
   ...E2E_SCENARIO, "decisao.aceitaRegistroCadastral": true, "decisao.protocoloAntecipado": true, "decisao.inversaoFases": false, "habilitacao.percentualGarantiaProposta": 1,
   "processo.dataFimRecebimentoPropostas": "2026-11-04", "decisao.recursosUniao": false,
 } as const;
+
+/** Objeto de obra coerente com o Projeto Básico (sintético): a pesquisa, os itens, o PB e o Edital falam da mesma obra. */
+const OBRA = "Execução sintética de obra de reforma de praça municipal";
+const OBRA_ITEMS = [
+  { description: "Execução de calçada em concreto", unit: "m²", planned: 350, price: "98,40" },
+  { description: "Assentamento de meio-fio pré-moldado", unit: "m", planned: 220, price: "61,75" },
+];
 
 type Pin = { documentId: string; version: number; contentHash: string };
 let conn: mysql.Connection;
@@ -97,8 +104,8 @@ const editalPkg = (k: string) => getModelPackageVersion(k, VERSION)!;
 /** Cadeia real do processo até o documento que define o objeto; `definition` é só gravada na decisão governada (como a tela faz). */
 async function chain(nature: string, definition: string) {
   const mgr = await caller("manager");
-  const w: World = await seedExtraProcess(ORG, `p04-${nature}-${RUN}`, ++seq);
-  const scenario = { ...SCENARIO, "processo.naturezaObjeto": nature, "controle.documentoDefinicaoObjeto": definition };
+  const w: World = await seedExtraProcess(ORG, `p04-${nature}-${RUN}`, ++seq, nature === "obra" ? { items: OBRA_ITEMS, object: OBRA } : {});
+  const scenario = { ...SCENARIO, ...(nature === "obra" ? { "processo.objetoCompleto": OBRA } : {}), "processo.naturezaObjeto": nature, "controle.documentoDefinicaoObjeto": definition };
   let processRevision = 0;
   const seed = async (catalog: any, over: Record<string, unknown> = {}) => {
     const r = await seedCandidateGoverned(w, catalog, { tag: `${++seq}-${RUN}`, orgRevision, processRevision, scenario: { ...scenario, ...over } });
@@ -159,6 +166,23 @@ async function exportAndCheck(c: Chain, label: string, doc: typeof TR | typeof P
   }
 }
 
+/** Edital completo (arquivo único) da versão emitida: traz o Projeto Básico oficial integral no Anexo I, no lugar da página de referência. */
+async function consolidatedAndCheck(c: Chain, label: string, edital: Pin, pb: Pin) {
+  const op = await caller("operator");
+  for (const fmt of ["docx", "pdf"] as const) {
+    const ex = await op.procurementProcess.exportConsolidatedEdital({ processId: c.w.processId, documentId: edital.documentId, format: fmt });
+    expect(ex.fileName, label).toMatch(/^EDITAL_COMPLETO_/);
+    const buf = STORED.get(String(ex.url).replace(/^memory:\/\//, ""))!;
+    const body = flat(fmt === "docx" ? (await mammoth.extractRawText({ buffer: buf })).value : await pdfText(buf));
+    expect(body, `${label} ${fmt}`).toContain("ANEXO I — PROJETO BÁSICO");
+    expect(body, `${label} ${fmt}`).toContain("Versão incorporada integralmente a este Edital");
+    expect(body.replace(/\s/g, ""), `${label} ${fmt}`).toContain(`ProjetoBásicoincorporada(SHA-256):${pb.contentHash}`);
+    for (const text of [OBRA, ...OBRA_ITEMS.map((i) => i.description)]) expect(body.replace(/\s/g, ""), `${label} ${fmt}: ${text}`).toContain(text.replace(/\s/g, ""));
+    expect(body, `${label} ${fmt}`).not.toMatch(/Projeto Básico — versão oficial emitida no processo|\{\{|\}\}|\[REVISAR|material de expediente|Papel sulfite/);
+    if (process.env.PORT04_ARTIFACT_DIR) { mkdirSync(process.env.PORT04_ARTIFACT_DIR, { recursive: true }); writeFileSync(`${process.env.PORT04_ARTIFACT_DIR}/${label}-completo.${fmt}`, buf); }
+  }
+}
+
 useGlobalFixtureLock("legal_reference");
 
 describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL real, órgão sintético)", () => {
@@ -191,6 +215,10 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
     const op = await caller("operator");
     const first = MODELS[2];
     for (const m of MODELS) await c.seed(editalPkg(m.key).catalog);
+    // Perfil da plataforma do órgão (endereço e regulamento), como a tela do Perfil grava: sem ele o Edital eletrônico fica com lacuna e não emite.
+    await c.mgr.institutionalTemplates.governed.recordLicitacoesProfile({
+      catalogVersion: editalPkg(MODELS[0].key).catalog.version, expectedRevision: orgRevision++, platforms: SYNTHETIC_PLATFORMS, confirm: true, idempotencyKey: key("plat"), decision: decision({ reason: REASON }),
+    });
 
     // A tela pede só o Projeto Básico; sem ele, a minuta sai com a lacuna e nenhum TR é pedido.
     expect((await resolution(c, first.ws)).definitionDocument).toEqual({ state: "CHOSEN", kind: "PROJETO_BASICO" });
@@ -256,18 +284,34 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
     expect((await err((await caller("viewer")).procurementProcess.generateNotice({ ...input, idempotencyKey: key("v") })))?.code).toBe("FORBIDDEN");
     expect(await count()).toBe(before);
 
-    // Os três modelos, com exportação.
+    // Os três modelos: minuta exportada, emissão sintética (banco descartável) e Edital completo com o Projeto Básico oficial incorporado.
+    const pbOfficial = (await rows<{ content: string }>("SELECT content FROM official_documents WHERE tenant_id = ? AND id = ?", [ORG, pb.documentId]))[0].content;
+    for (const text of [OBRA, ...OBRA_ITEMS.map((i) => i.description)]) expect(pbOfficial, text).toContain(text);
+    let edital!: Pin;
     for (const m of MODELS) {
       await resetEdital(c);
       const g = await generate(c, m.ws, pins);
       expect((await references(g.generationManifestId)).map((r: any) => [r.role, r.document_id])).toEqual([["projeto-basico", pb.documentId]]);
       await exportAndCheck(c, `${editalPkg(m.key).slug}-projeto-basico`, PB);
+      await resolvePendingSlotsForTest(ORG, pid, U[`${ORG}:operator`], key("slots"));
+      expect((await draftOf(pid, "edital")).content.match(/\[REVISAR[^\]]*\]/g) ?? [], m.key).toEqual([]);
+      edital = await c.emit("edital");
+      await consolidatedAndCheck(c, editalPkg(m.key).slug, edital, pb);
     }
     otherProcessPb = pb;
 
-    // Emissão sintética (banco descartável): o registro da emissão referencia só o Projeto Básico exato, com origem na composição.
-    await resolvePendingSlotsForTest(ORG, pid, U[`${ORG}:operator`], key("slots"));
-    const edital = await c.emit("edital");
+    // A trilha da exportação cita o documento certo (Projeto Básico, não Termo de Referência).
+    const trail = await rows<{ summary: string }>("SELECT summary FROM official_document_timeline WHERE tenant_id = ? AND document_id = ? AND event_type = 'documento_exportado'", [ORG, edital.documentId]);
+    expect(trail.some((e) => e.summary.includes(`com o Projeto Básico oficial incorporado (documento ${pb.documentId}`))).toBe(true);
+
+    // Edital completo recusado: outro órgão e Projeto Básico oficial adulterado no banco (nunca trocado por outro texto).
+    const full = { processId: pid, documentId: edital.documentId, format: "docx" };
+    expect((await err((await caller("operator", ORG_X)).procurementProcess.exportConsolidatedEdital(full)))?.code).toBe("NOT_FOUND");
+    await conn.execute("UPDATE official_documents SET content = CONCAT(content, ' adulterado') WHERE tenant_id = ? AND id = ?", [ORG, pb.documentId]);
+    expect((await err(op.procurementProcess.exportConsolidatedEdital(full)))?.message).toContain("EDITAL_TR_SOURCE_UNVERIFIABLE");
+    await conn.execute("UPDATE official_documents SET content = ? WHERE tenant_id = ? AND id = ?", [pbOfficial, ORG, pb.documentId]);
+
+    // O registro da emissão referencia só o Projeto Básico exato, com origem na composição.
     const m2 = (await rows<{ id: string; derived_from_manifest_id: string }>("SELECT id, derived_from_manifest_id FROM document_composition_manifests WHERE organization_id = ? AND stage = 'ISSUANCE' AND official_document_id = ?", [ORG, edital.documentId]))[0];
     expect(m2.derived_from_manifest_id).toBeTruthy();
     expect(await references(m2.id)).toEqual([expect.objectContaining({ role: "projeto-basico", document_id: pb.documentId, version: pb.version, content_hash: pb.contentHash })]);

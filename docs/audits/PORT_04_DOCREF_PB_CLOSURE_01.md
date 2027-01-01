@@ -62,5 +62,6 @@ distribuídas, os pinos e as retenções (BLL 1.0.2 e DR01, CD-DR01, CD-PROG-01 
   provados por chamada direta às rotas. Pela tela, o Edital de obra chega só à minuta com a lacuna no Anexo I. É pré-requisito de qualquer
   distribuição das Concorrências para obra.
 - Minuta do Edital feita sobre minuta do Projeto Básico: a desatualização é sinalizada, mas sem o comparativo de versões e trechos que existe para o TR.
-- O Edital completo (arquivo único com o Anexo I incorporado) no ramo Projeto Básico foi conferido só na função pura, não com emissão em banco.
+- O Edital completo (arquivo único com o Projeto Básico oficial incorporado ao Anexo I) foi provado com emissão sintética em banco descartável, nos três
+  modelos, com objeto de obra. Plantas, memoriais e planilhas anexos ao Projeto Básico não entram no arquivo único: seguem como arquivos próprios.
 - As cláusulas de cronograma, recursos da União e natureza do Pregão (PORT-02, PORT-05, PORT-06 e ENG-01) não foram abertas.

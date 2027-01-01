@@ -117,8 +117,8 @@ export default function OfficialDocumentPanel({ businessDomain, origin, title = 
                 <>
                   {consolidatedEdital && d.documentType === "edital" && (
                     <>
-                      <button type="button" title="Edital emitido com o Termo de Referência oficial integral no Anexo I e os demais anexos" onClick={() => exportFull.mutate({ processId: origin, documentId: d.id, format: "docx" })} disabled={exportFull.isPending || exportDoc.isPending} className={`${btn} font-semibold`}>{busyFull(d.id, "docx") ? "…" : "Edital completo — DOCX"}</button>
-                      <button type="button" title="Edital emitido com o Termo de Referência oficial integral no Anexo I e os demais anexos" onClick={() => exportFull.mutate({ processId: origin, documentId: d.id, format: "pdf" })} disabled={exportFull.isPending || exportDoc.isPending} className={`${btn} font-semibold`}>{busyFull(d.id, "pdf") ? "…" : "Edital completo — PDF"}</button>
+                      <button type="button" title="Edital emitido com o Termo de Referência ou Projeto Básico oficial integral no Anexo I e os demais anexos" onClick={() => exportFull.mutate({ processId: origin, documentId: d.id, format: "docx" })} disabled={exportFull.isPending || exportDoc.isPending} className={`${btn} font-semibold`}>{busyFull(d.id, "docx") ? "…" : "Edital completo — DOCX"}</button>
+                      <button type="button" title="Edital emitido com o Termo de Referência ou Projeto Básico oficial integral no Anexo I e os demais anexos" onClick={() => exportFull.mutate({ processId: origin, documentId: d.id, format: "pdf" })} disabled={exportFull.isPending || exportDoc.isPending} className={`${btn} font-semibold`}>{busyFull(d.id, "pdf") ? "…" : "Edital completo — PDF"}</button>
                       <span className="text-2xs text-muted-foreground">Só o Edital:</span>
                     </>
                   )}

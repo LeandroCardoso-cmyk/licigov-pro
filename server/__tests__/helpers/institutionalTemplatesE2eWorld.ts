@@ -118,8 +118,8 @@ export async function seedWorld(conn: mysql.Connection, org: number, label: stri
 }
 
 /** Processo adicional do MESMO órgão (nº AAAA/NNNN próprio) com Itens da contratação canônicos e preço. */
-export async function seedExtraProcess(org: number, label: string, seq: number, opts: { items?: Array<{ description: string; unit: string; planned: number; price: string }>; adjudication?: SeedAdjudication } = {}): Promise<World> {
-  return seedProcessWithItems(org, label, `2026/${String((org + seq * 7919) % 10000).padStart(4, "0")}`, opts.items, opts.adjudication);
+export async function seedExtraProcess(org: number, label: string, seq: number, opts: { items?: Array<{ description: string; unit: string; planned: number; price: string }>; adjudication?: SeedAdjudication; object?: string } = {}): Promise<World> {
+  return seedProcessWithItems(org, label, `2026/${String((org + seq * 7919) % 10000).padStart(4, "0")}`, opts.items, opts.adjudication, opts.object);
 }
 
 /** Confirma a forma de adjudicação pelo serviço do ponto único (mesmo caminho da tela). Fixture sintética. */
@@ -129,8 +129,8 @@ export async function confirmSyntheticAdjudication(org: number, processId: strin
   await recordAdjudicationForm({ organizationId: org, processId, actorUserId, correlationId: `e2e-adj-${org}-${form}`, form, expectedValueHash: st.selection.valueHash });
 }
 
-async function seedProcessWithItems(org: number, label: string, processNumber: string, items?: Array<{ description: string; unit: string; planned: number; price: string }>, adjudication: SeedAdjudication = "item"): Promise<World> {
-  const ws = createProcurementWorkspace({ organizationId: org, processNumber, object: "Aquisição sintética de material de expediente", modality: "pregao", startOption: "iniciar_pesquisa", responsibleUser: U_AUTHOR, correlationId: `e2e-${label}` });
+async function seedProcessWithItems(org: number, label: string, processNumber: string, items?: Array<{ description: string; unit: string; planned: number; price: string }>, adjudication: SeedAdjudication = "item", object = "Aquisição sintética de material de expediente"): Promise<World> {
+  const ws = createProcurementWorkspace({ organizationId: org, processNumber, object, modality: "pregao", startOption: "iniciar_pesquisa", responsibleUser: U_AUTHOR, correlationId: `e2e-${label}` });
   await insertProcess(ws);
   // Unidade requisitante: fato canônico informado na ABERTURA do processo (fonte = Processo), como a rota de criação faz.
   await recordContextAssertions({
