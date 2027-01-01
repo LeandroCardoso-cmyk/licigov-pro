@@ -30,7 +30,7 @@ vi.mock("@/lib/trpc", () => ({
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: [], hasMore: false }, isLoading: false, error: null }) } },
     useUtils: () => ({ procurementProcess: { listItems: { invalidate: () => {} } } }),
     procurementProcess: {
-      listProcesses: { useQuery: () => state.processes },
+      searchProcesses: { useQuery: () => state.processes },
       // PROMPT 14 / INT-029 — histórico de importações por texto reutiliza a timeline do processo.
       loadProcess: { useQuery: () => ({ data: { timeline: [] }, isLoading: false, error: null }) },
       listItems: { useQuery: () => state.items },
@@ -128,9 +128,9 @@ describe("PesquisaPrecosWorkspace — capabilities governam SÓ a ingestão can�
 });
 
 describe("ProcessoLicitatorioHome — falha de refetch não esconde a lista válida", () => {
-  const PROCESSES = { total: 2, processes: [
-    { id: "a1", processNumber: "2026/0001", status: "em_andamento", object: "Aquisição de cadeiras", currentStage: "TR", updatedAt: "2026-09-20T12:00:00Z" },
-    { id: "a2", processNumber: "2026/0002", status: "rascunho", object: "Material de limpeza", currentStage: "DFD", updatedAt: "2026-09-21T12:00:00Z" },
+  const PROCESSES = { total: 2, totalAll: 2, page: 1, pageCount: 1, facets: { years: ["2026"], modalities: [], stages: ["DFD", "TR"], statuses: ["em_andamento", "rascunho"] }, processes: [
+    { id: "a1", processNumber: "2026/0001", status: "em_andamento", object: "Aquisição de cadeiras", currentStage: "TR", updatedAt: "2026-09-20T12:00:00Z", requestingUnit: null, draftedKinds: [] },
+    { id: "a2", processNumber: "2026/0002", status: "rascunho", object: "Material de limpeza", currentStage: "DFD", updatedAt: "2026-09-21T12:00:00Z", requestingUnit: null, draftedKinds: [] },
   ] };
 
   it("primeira carga falha sem dados → erro completo com 'Tentar novamente'", async () => {

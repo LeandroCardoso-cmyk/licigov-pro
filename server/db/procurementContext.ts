@@ -5,7 +5,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { createHash } from "crypto";
 import { getDb } from "./connection";
-import { procurementContextFactsTable } from "../../drizzle/schema";
+import { procurementContextFactsTable, type ProcurementContextFactRow } from "../../drizzle/schema";
 import { fromDbDatetime } from "./institutionalConsultations";
 import type { ProcurementExecutor } from "./procurement";
 import {
@@ -36,7 +36,26 @@ export async function listContextFacts(organizationId: number, processId: string
   const rows = await db.select().from(procurementContextFactsTable)
     .where(and(eq(procurementContextFactsTable.organizationId, organizationId), eq(procurementContextFactsTable.processId, processId)))
     .orderBy(asc(procurementContextFactsTable.id));
-  return rows.map((r) => ({
+  return rows.map(toAssertion);
+}
+
+/** Afirmações de UM caminho para todos os processos do órgão, agrupadas por processo (leitura em lote para listagens). */
+export async function listContextFactsByPath(organizationId: number, path: ContextPath): Promise<Map<string, FactAssertion[]>> {
+  const out = new Map<string, FactAssertion[]>();
+  const db = await getDb();
+  if (!db) return out;
+  const rows = await db.select().from(procurementContextFactsTable)
+    .where(and(eq(procurementContextFactsTable.organizationId, organizationId), eq(procurementContextFactsTable.path, path)))
+    .orderBy(asc(procurementContextFactsTable.id));
+  for (const r of rows) {
+    const list = out.get(r.processId);
+    if (list) list.push(toAssertion(r)); else out.set(r.processId, [toAssertion(r)]);
+  }
+  return out;
+}
+
+function toAssertion(r: ProcurementContextFactRow): FactAssertion {
+  return {
     id: r.id,
     path: r.path as ContextPath,
     value: r.valueJson == null ? null : (JSON.parse(r.valueJson) as FactValue),
@@ -48,7 +67,7 @@ export async function listContextFacts(organizationId: number, processId: string
     actorUserId: r.actorUserId ?? null,
     basisValueHash: r.basisValueHash ?? null,
     createdAt: fromDbDatetime(r.createdAt) ?? r.createdAt,
-  }));
+  };
 }
 
 /**

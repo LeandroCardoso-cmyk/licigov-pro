@@ -32,7 +32,7 @@ export default function OperationalRecommendations() {
         <ul className="space-y-3">
           {recs.map((r, i) => (
             <li key={i} className="rounded-lg border border-indigo-100 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/40 p-3">
-              <div className="mb-1 flex items-center justify-between gap-2">
+              <div className="mb-1 flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${KIND_CLASSES[r.kind] ?? "bg-muted text-foreground"}`}>{KIND_LABELS[r.kind] ?? r.kind}</span>
                 <span className="rounded-full bg-card px-2 py-0.5 text-2xs text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-200 dark:ring-indigo-800">confiança {Math.round(r.confidence * 100)}% · impacto {r.impact}</span>
               </div>

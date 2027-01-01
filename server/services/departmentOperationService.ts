@@ -11,7 +11,7 @@
 import { assertKernelAccess } from "./kernelAccessService";
 import { recommendStep } from "../domain/adaptiveRecommendationEngine";
 import {
-  computeIndicators, situationColor, type OperationalIndicators, type MonitoringRow,
+  computeIndicators, situationColor, type OperationalIndicators, type MonitoringRow, type SituationColor,
 } from "../domain/operationalDashboard";
 import { listActiveProcessRefsByIds, listDraftedDocumentKindsByProcess, listProcesses } from "../db/procurement";
 import { listLatestOfficialEmissions } from "../db/officialDocumentPromotions";
@@ -23,26 +23,37 @@ import { GOVERNED_SUBJECT_TYPE } from "./institutionalTemplates/governedFieldsSt
 import { deriveSessionEvents, sessionScheduleOf, type DerivedSessionEvent } from "../domain/operationalCalendarSources";
 import { serviceLogger } from "./observabilityService";
 import { listDirectProcurementWorkspaces } from "../db/directProcurement";
-import { listContractWorkspaces, countContractAddendaByOrg } from "../db/contractWorkspace";
+import { listContractNumbersByIds, listContractWorkspaces, countContractAddendaByOrg } from "../db/contractWorkspace";
 import { listLegalOpinionWorkspaces } from "../db/legalOpinionWorkspace";
 import { listPendingForDomain } from "../db/institutionalRequests";
-import { countCompletedOperationRecords, listOperationalEvents, listOperationalTimeline, listOperationRecords, listScheduledOperationRecords, type OperationRecordListRow } from "../db/departmentOperation";
+import { countCompletedOperationRecords, listOperationalEvents, listOperationalTimeline, listOperationRecordNumbersByIds, listOperationRecords, listScheduledOperationRecords, type OperationRecordListRow } from "../db/departmentOperation";
 import { isFinalizedOperationRecord } from "../domain/operationRecordSchedule";
+import { addDays, monthGridRange, monthOf } from "../../shared/operationalCalendar";
+import { buildAgenda, filterAgenda, type AgendaFilter, type AgendaPage, type AgendaSourceItem } from "../../shared/operationalAgenda";
+import type { TvPanel } from "../../shared/tvPanel";
+import { buildTvPanel, type TvReference, type TvSourceEvent } from "../domain/tvPanel";
+import { normalizeSearch } from "../domain/processListing";
 
 const DOMAIN = "gestao_departamento" as const;
 const LEGAL_DOMAIN = "parecer_juridico" as const;
 
+/**
+ * Teto técnico das leituras consolidadas. Antes os domínios eram lidos até 200 linhas e os eventos até 500, e indicadores e painel
+ * ficavam menores que o real em órgãos maiores (cada contrato gera 6 eventos).
+ */
+const READ_LIMIT = 5000;
+
 /** Reúne o estado consolidado do departamento (sem duplicar dados dos domínios). */
 async function collect(orgId: number) {
   const [processes, directs, contracts, legalPending, requestsPending, addendaCount, records, completedRecords] = await Promise.all([
-    listProcesses(orgId, 200),
-    listDirectProcurementWorkspaces(orgId, 200),
-    listContractWorkspaces(orgId, 200),
-    listLegalOpinionWorkspaces(orgId, { activeOnly: true, limit: 200 }),
-    listPendingForDomain(orgId, LEGAL_DOMAIN, 200),
+    listProcesses(orgId, READ_LIMIT),
+    listDirectProcurementWorkspaces(orgId, READ_LIMIT),
+    listContractWorkspaces(orgId, READ_LIMIT),
+    listLegalOpinionWorkspaces(orgId, { activeOnly: true, limit: READ_LIMIT }),
+    listPendingForDomain(orgId, LEGAL_DOMAIN, READ_LIMIT),
     countContractAddendaByOrg(orgId),
     // Superfícies operacionais ATIVAS: registros concluídos ficam fora (histórico preservado no banco/timeline).
-    listOperationRecords(orgId, 5000, "active"),
+    listOperationRecords(orgId, READ_LIMIT, "active"),
     countCompletedOperationRecords(orgId),
   ]);
   return { processes, directs, contracts, legalPending, requestsPending, addendaCount, records, completedRecords };
@@ -71,6 +82,14 @@ async function certameSessionEvents(
   organizationId: number, window: { from?: string; to?: string },
   existing: readonly { eventType: string; referenceId: string | null; eventDate: string }[],
 ): Promise<DerivedSessionEvent[]> {
+  return (await readCertameSessions(organizationId, window, existing)).events;
+}
+
+/** Como `certameSessionEvents`, mas informa quando a fonte não pôde ser lida por inteiro (a tela avisa em vez de omitir). */
+async function readCertameSessions(
+  organizationId: number, window: { from?: string; to?: string },
+  existing: readonly { eventType: string; referenceId: string | null; eventDate: string }[],
+): Promise<{ events: DerivedSessionEvent[]; incomplete: boolean }> {
   try {
     const decisions = await listCurrentDecisionsBySubjectType(organizationId, GOVERNED_SUBJECT_TYPE.PROCESS);
     let corrupt = 0;
@@ -83,11 +102,11 @@ async function certameSessionEvents(
     }
     if (corrupt > 0) log.warn("calendar_certame_record_skipped", { organizationId, corrupt });
     const activeProcesses = await listActiveProcessRefsByIds(organizationId, records.map((r) => r.subjectId));
-    return deriveSessionEvents({ records, activeProcesses, ...window, existing });
+    return { events: deriveSessionEvents({ records, activeProcesses, ...window, existing }), incomplete: corrupt > 0 };
   } catch (error) {
     // Fonte DERIVADA: falha aqui nunca derruba o calendário/painel (eventos cadastrados continuam); fica registrada.
     log.error("calendar_certame_sessions_unavailable", { organizationId, error: error instanceof Error ? error.message : String(error) });
-    return [];
+    return { events: [], incomplete: true };
   }
 }
 
@@ -120,22 +139,32 @@ export function expiringContractRefs(
     .map(e => e.referenceId));
 }
 
+/** Vencimentos de contrato na janela do indicador, lidos à parte para que o volume de outros eventos não altere a contagem. */
+function listExpiringContractEvents(organizationId: number, today: string) {
+  return listOperationalEvents(organizationId, { from: today, to: addDays(today, EXPIRING_WINDOW_DAYS), eventTypes: ["vencimento_contrato"], limit: READ_LIMIT });
+}
+
+/** Tarefa registrada, ativa e não finalizada (mesma fonte do painel; antes o indicador era zero fixo). */
+const isOpenTask = (r: OperationRecordListRow): boolean => r.recordType === "tarefa" && !isFinalizedOperationRecord(r.currentStage);
+
 /** ÁREA 1 — Centro de Operações: indicadores + eventos de hoje e futuros. */
 export async function getDashboard(params: { organizationId: number; today: string }): Promise<DepartmentSnapshot> {
   assertKernelAccess(DOMAIN, "observability");
   const { processes, directs, contracts, legalPending, requestsPending, addendaCount, records, completedRecords } = await collect(params.organizationId);
-  const events = await listOperationalEvents(params.organizationId, { from: params.today, limit: 500 });
+  const [events, expirations] = await Promise.all([
+    listOperationalEvents(params.organizationId, { from: params.today, limit: READ_LIMIT }), listExpiringContractEvents(params.organizationId, params.today),
+  ]);
   const scheduled = records.filter(r => r.eventDate).map(recordCalendarEvent);
   const sessions = await certameSessionEvents(params.organizationId, { from: params.today }, events);
   const allEvents = [...events.map(e => ({ ...e, eventEndDate: "" })), ...scheduled, ...sessions]
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate) || a.eventTime.localeCompare(b.eventTime));
 
-  const contractsExpiringSoon = expiringContractRefs(events, params.today).size;
+  const contractsExpiringSoon = expiringContractRefs(expirations, params.today).size;
 
   const indicators = computeIndicators({
     processes, directProcurements: directs, contracts,
     legalOpinionsPending: legalPending.length, institutionalRequestsPending: requestsPending.length,
-    addendaCount, contractsExpiringSoon, pendingTasks: 0, operationalRecords: records, completedOperationalRecords: completedRecords,
+    addendaCount, contractsExpiringSoon, pendingTasks: records.filter(isOpenTask).length, operationalRecords: records, completedOperationalRecords: completedRecords,
   });
 
   const todayEvents = allEvents.filter(e => e.eventDate <= params.today && lastEventDate(e) >= params.today);
@@ -166,32 +195,70 @@ export function directDocumentProgress(
 
 /** ÁREA 2 — Painel de Acompanhamento: uma linha por contratação (versão inteligente). */
 export async function getMonitoringPanel(params: { organizationId: number; today: string }): Promise<MonitoringRow[]> {
-  const { processes, directs, records } = await collect(params.organizationId);
-  const concluded = new Set(["emitido", "arquivado", "concluido", "publicado"]);
+  return withDocumentProgress(params.organizationId, await monitoringRows(params));
+}
+
+export interface MonitoringFilter {
+  readonly search?: string; readonly origin?: "processo_licitatorio" | "contratacao_direta" | "registro" | null; readonly situation?: SituationColor | null;
+  readonly page: number; readonly pageSize: number;
+}
+
+/** Painel com busca, filtros e paginação no servidor; o progresso documental é lido só para a página exibida. */
+export async function getMonitoringPage(params: { organizationId: number; today: string; filter: MonitoringFilter }): Promise<{ rows: MonitoringRow[]; total: number; totalAll: number; page: number; pageCount: number }> {
+  const all = await monitoringRows(params);
+  const { origin, situation, pageSize } = params.filter;
+  const terms = normalizeSearch(params.filter.search ?? "").split(" ").filter(Boolean);
+  const matched = all.filter(r => {
+    const rowOrigin = r.origin === "processo_licitatorio" || r.origin === "contratacao_direta" ? r.origin : "registro";
+    if ((origin && rowOrigin !== origin) || (situation && r.situation !== situation)) return false;
+    if (terms.length === 0) return true;
+    const haystack = normalizeSearch(`${r.processNumber} ${r.object}`);
+    return terms.every(t => haystack.includes(t));
+  });
+  const pageCount = Math.max(1, Math.ceil(matched.length / pageSize));
+  const page = Math.min(Math.max(1, params.filter.page), pageCount);
+  const rows = await withDocumentProgress(params.organizationId, matched.slice((page - 1) * pageSize, page * pageSize));
+  return { rows, total: matched.length, totalAll: all.length, page, pageCount };
+}
+
+/** Acrescenta a elaboração documental às linhas recebidas. A etapa formal e a situação não mudam por causa dela. */
+async function withDocumentProgress(organizationId: number, rows: readonly MonitoringRow[]): Promise<MonitoringRow[]> {
   // C3 — elaboração documental (minutas e versões emitidas) lida à parte; a etapa formal e a situação NÃO mudam por causa dela.
-  const ids = processes.map(p => p.id);
+  const ids = rows.filter(r => r.origin === "processo_licitatorio").map(r => r.processId);
   // HOM-CO-CD-01 — a Contratação Direta usa as MESMAS fontes canônicas (rascunho por workspace; ledger de emissão e versão oficial
   // emitida pela origem do workspace), lidas em LOTE e tenant-scoped. A etapa formal e a situação continuam vindo só do workspace.
-  const directIds = directs.map(d => d.id);
+  const directIds = rows.filter(r => r.origin === "contratacao_direta").map(r => r.processId);
   const [drafted, emitted, directDrafted, directPromoted, directEmitted] = await Promise.all([
-    listDraftedDocumentKindsByProcess(params.organizationId, ids),
-    listLatestOfficialEmissions(params.organizationId, ids),
-    listDraftedDocumentKindsByProcess(params.organizationId, directIds),
-    listLatestOfficialEmissions(params.organizationId, directIds),
-    listEmittedDocumentTypesByOrigins(params.organizationId, "contratacao_direta", directIds, DIRECT_ELABORATION_KINDS),
+    listDraftedDocumentKindsByProcess(organizationId, ids),
+    listLatestOfficialEmissions(organizationId, ids),
+    listDraftedDocumentKindsByProcess(organizationId, directIds),
+    listLatestOfficialEmissions(organizationId, directIds),
+    listEmittedDocumentTypesByOrigins(organizationId, "contratacao_direta", directIds, DIRECT_ELABORATION_KINDS),
   ]);
+  return rows.map((r): MonitoringRow => {
+    if (r.origin === "processo_licitatorio") {
+      return { ...r, documentProgress: { drafted: drafted.get(r.processId)?.length ?? 0, emitted: Object.keys(emitted.get(r.processId) ?? {}).length } };
+    }
+    if (r.origin === "contratacao_direta") {
+      return { ...r, documentProgress: directDocumentProgress(directDrafted.get(r.processId), directPromoted.get(r.processId), directEmitted.get(r.processId)) };
+    }
+    return r;
+  });
+}
+
+async function monitoringRows(params: { organizationId: number; today: string }): Promise<MonitoringRow[]> {
+  const { processes, directs, records } = await collect(params.organizationId);
+  const concluded = new Set(["emitido", "arquivado", "concluido", "publicado"]);
 
   const fromProcesses: MonitoringRow[] = processes.map(p => ({
     processId: p.id, processNumber: p.processNumber, object: p.object, modality: p.modality ?? "",
     currentStage: p.currentStage, origin: "processo_licitatorio",
     situation: situationColor({ overdue: false, concluded: concluded.has(p.status), hasFutureEvent: false, started: p.currentStage !== "NEW_PROCESS" }),
-    documentProgress: { drafted: drafted.get(p.id)?.length ?? 0, emitted: Object.keys(emitted.get(p.id) ?? {}).length },
   }));
   const fromDirects: MonitoringRow[] = directs.map(d => ({
     processId: d.id, processNumber: d.processNumber, object: d.object, modality: d.procurementType,
     currentStage: d.currentStage, origin: "contratacao_direta",
     situation: situationColor({ overdue: false, concluded: concluded.has(d.status), hasFutureEvent: false, started: d.currentStage !== "NEW" }),
-    documentProgress: directDocumentProgress(directDrafted.get(d.id), directPromoted.get(d.id), directEmitted.get(d.id)),
   }));
   const fromRecords: MonitoringRow[] = records.map(r => ({
     processId: r.id, processNumber: r.number || "Sem número", object: r.object,
@@ -206,12 +273,66 @@ export async function getMonitoringPanel(params: { organizationId: number; today
 /** ÁREA 3 — Calendário Operacional: eventos por janela (diária/semanal/mensal). */
 export async function getCalendar(params: { organizationId: number; from: string; to: string }) {
   const [events, records] = await Promise.all([
-    listOperationalEvents(params.organizationId, { from: params.from, to: params.to, limit: 500 }),
+    listOperationalEvents(params.organizationId, { from: params.from, to: params.to, limit: READ_LIMIT }),
     listScheduledOperationRecords(params.organizationId, params.from, params.to),
   ]);
   const sessions = await certameSessionEvents(params.organizationId, { from: params.from, to: params.to }, events);
   return [...events.map(e => ({ ...e, eventEndDate: "" })), ...records.map(recordCalendarEvent), ...sessions]
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate) || a.eventTime.localeCompare(b.eventTime));
+}
+
+/** Agenda acionável: os mesmos eventos do calendário, agrupados por contrato e ordenados por urgência (ver `shared/operationalAgenda`). */
+export async function getAgenda(params: { organizationId: number; today: string; filter: AgendaFilter; limit: number }): Promise<AgendaPage & { incomplete: boolean }> {
+  const [events, records] = await Promise.all([
+    listOperationalEvents(params.organizationId, { from: params.today, limit: READ_LIMIT }),
+    listOperationRecords(params.organizationId, READ_LIMIT, "active"),
+  ]);
+  const sessions = await readCertameSessions(params.organizationId, { from: params.today }, events);
+  const scheduled = records.filter(r => r.eventDate && !isFinalizedOperationRecord(r.currentStage)
+    && ((r.eventEndDate || r.eventDate) >= params.today || isOpenTask(r)));
+  const items: AgendaSourceItem[] = [...events.map(e => ({ ...e, eventEndDate: "" })), ...scheduled.map(recordCalendarEvent), ...sessions.events];
+  return {
+    ...filterAgenda(buildAgenda(items, params.today), params.today, params.filter, params.limit),
+    incomplete: sessions.incomplete || events.length >= READ_LIMIT || records.length >= READ_LIMIT,
+  };
+}
+
+export const TV_TIME_ZONE = "America/Sao_Paulo";
+const TV_EXPIRATION_HORIZON_DAYS = 90;
+
+/**
+ * Modo TV — SOMENTE LEITURA. Lê as fontes do calendário e devolve apenas a lista fechada de `shared/tvPanel.ts`; títulos e objetos
+ * digitados ficam no servidor.
+ */
+export async function getTvPanel(params: {
+  organizationId: number; organizationName: string; scope: string; elevatedSession: boolean; today: string; now: string;
+}): Promise<TvPanel> {
+  const org = params.organizationId;
+  const grid = monthGridRange(monthOf(params.today));
+  const horizon = addDays(params.today, TV_EXPIRATION_HORIZON_DAYS);
+  const window = { from: grid.from, to: horizon > grid.to ? horizon : grid.to };
+  const [events, records] = await Promise.all([
+    listOperationalEvents(org, { ...window, limit: READ_LIMIT }), listScheduledOperationRecords(org, window.from, window.to, READ_LIMIT),
+  ]);
+  const sessions = await readCertameSessions(org, window, events);
+  const source: TvSourceEvent[] = [
+    ...events.map(e => ({ ...e, eventEndDate: "" })), ...records.map(recordCalendarEvent), ...sessions.events,
+  ];
+  const idsOf = (...types: string[]): string[] => [...new Set(source.filter(e => types.includes(e.referenceType) && e.referenceId).map(e => e.referenceId as string))];
+  const [processes, contracts, recordRefs] = await Promise.all([
+    listActiveProcessRefsByIds(org, idsOf("procurement_process")), listContractNumbersByIds(org, idsOf("contrato")),
+    // Vencimento de contrato externo referencia o próprio registro operacional.
+    listOperationRecordNumbersByIds(org, idsOf("operation_record", "contrato", "aditivo", "ata")),
+  ]);
+  const references = new Map<string, TvReference>();
+  for (const r of recordRefs) for (const type of ["operation_record", "contrato", "aditivo", "ata"]) references.set(`${type}|${r.id}`, { number: r.number, recordType: r.recordType });
+  for (const c of contracts) references.set(`contrato|${c.id}`, { number: c.contractNumber });
+  for (const p of processes) references.set(`procurement_process|${p.id}`, { number: p.processNumber });
+  return buildTvPanel({
+    organizationName: params.organizationName, scope: params.scope, generatedAt: params.now, today: params.today, timeZone: TV_TIME_ZONE,
+    elevatedSession: params.elevatedSession, events: source, references,
+    incomplete: sessions.incomplete || events.length >= READ_LIMIT || records.length >= READ_LIMIT,
+  });
 }
 
 /** ÁREA 4 — Timeline Operacional (append-only). */
@@ -252,7 +373,7 @@ export interface OperationalRecommendation {
 export async function getRecommendations(params: { organizationId: number; today: string }): Promise<OperationalRecommendation[]> {
   assertKernelAccess(DOMAIN, "explainability");
   const { legalPending, requestsPending } = await collect(params.organizationId);
-  const events = await listOperationalEvents(params.organizationId, { limit: 500 });
+  const events = await listExpiringContractEvents(params.organizationId, params.today);
   const out: OperationalRecommendation[] = [];
 
   const expiring = expiringContractRefs(events, params.today);
