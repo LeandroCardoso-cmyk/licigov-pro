@@ -149,8 +149,9 @@ describe("R2 — Revisão 2 CANDIDATA (1.0.2-draft)", () => {
     expect(getModelPackage(BLL_MODEL_KEY)!.candidate).toBeUndefined();
     // BLL: só a 1.0.1 está nos presets (o lote 1 acrescenta DFD/PP/ETP/TR por pino, sem outras versões do BLL)
     expect(MODEL_REGISTRATION_PRESETS.filter((p) => p.presetId === BLL_MODEL_KEY).map((p) => p.sourceLogicalVersion)).toEqual(["1.0.1-draft"]);
-    // Revisão 1 (vigente), Revisão 2 candidata (1.0.2) e a candidata DOC-READINESS-01 derivada da 1.0.2 (proposta pendente; não promovida).
-    expect(MODEL_PACKAGES.filter((p) => p.modelKey === BLL_MODEL_KEY).map((p) => p.provenance.sourceLogicalVersion)).toEqual(["1.0.1-draft", "1.0.2-draft", "1.0.2-draft.dr01"]);
+    // Revisão 1 (vigente), Revisão 2 candidata (1.0.2) e a candidata DOC-READINESS-01 derivada da 1.0.2 (proposta pendente; não promovida);
+    // MEI-DOC-JOURNEY-01 acrescenta a proposta da cláusula de MEI, derivada da 1.0.1.
+    expect(MODEL_PACKAGES.filter((p) => p.modelKey === BLL_MODEL_KEY).map((p) => p.provenance.sourceLogicalVersion)).toEqual(["1.0.1-draft", "1.0.2-draft", "1.0.2-draft.dr01", "1.0.1-draft.mei1"]);
     const port = createVariableCatalogPort();
     expect(port.byVersion(bllCatalog.version)).not.toBeNull();
     expect(port.byVersion(r2Catalog.version)).not.toBeNull();

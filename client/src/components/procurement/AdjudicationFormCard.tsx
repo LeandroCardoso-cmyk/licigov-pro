@@ -37,6 +37,7 @@ export default function AdjudicationFormCard({ processId }: { processId: string 
     } finally {
       await Promise.allSettled([
         utils.procurementProcess.adjudicationForm.invalidate({ processId }),
+        utils.procurementProcess.itemsParticipation.invalidate({ processId }),
         utils.procurementProcess.editalTemplatePreparation.invalidate(),
         utils.procurementProcess.editalTemplatePreflight.invalidate(),
         utils.procurementProcess.boundTemplateComposition.invalidate(),

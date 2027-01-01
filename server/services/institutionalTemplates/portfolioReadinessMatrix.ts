@@ -8,6 +8,7 @@
  * Cobre a superfície que os pinos não cobrem: as REGRAS governadas (`rules`) ficam fora do hash semântico e do catálogo; aqui o digest delas entra
  * na fotografia, e o teste de deriva acusa qualquer mudança (inclusive nos pacotes distribuídos).
  */
+import { MEI01_SUFFIX } from "./meiClauseCandidates";
 import { canonicalJson, sha256Hex } from "../../domain/canonicalJson";
 import { findRegistrationPin } from "../../domain/institutionalTemplates/candidateRegistrationAllowlist";
 import { matchesDistributionPin, PLATFORM_DISTRIBUTION_PINS } from "../../domain/institutionalTemplates/distributionEligibility";
@@ -31,6 +32,7 @@ export interface PendingDecision {
 }
 
 const DR01_DOC = "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md";
+const MEI_DOC = "docs/audits/MEI_DOC_JOURNEY_01_LEGAL_REVIEW.md";
 const ACT_DOC = "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md";
 const ROADMAP_DOC = "docs/audits/MODEL_ENABLEMENT_FAST_01_AVAILABILITY_ROADMAP.md";
 const LEGAL_DOC = "docs/audits/DOC_MODELS_LEGAL_REVIEW_PACKAGE_2026-12.md";
@@ -78,6 +80,8 @@ export const PENDING_DECISIONS: readonly PendingDecision[] = Object.freeze([
     alternatives: ["autorizar o registro como rascunho", "aguardar a revisão jurídica"], references: [{ file: ROADMAP_DOC, needle: "OWN-02 (registro/publicação/binding das candidatas)" }] },
   { id: "OWN-DIST", owners: ["OWNER_PLATAFORMA"], question: "Incluir o modelo na distribuição da plataforma (novo pino exato, em entrega própria)?",
     alternatives: ["incluir por lote, por família", "incluir individualmente", "não incluir agora"], references: [{ file: DIST_DOC, needle: "## 4. Ato futuro para incluir um pacote" }] },
+  { id: "MEI-01", owners: ["JURIDICO"], question: "Aceitar, ajustar ou rejeitar a cláusula de participação exclusiva de MEI (LC nº 123/2006, art. 48, IV) proposta para os Editais?",
+    alternatives: ["aceitar a redação proposta", "ajustar a redação", "rejeitar e manter só a exclusividade de ME/EPP"], references: [{ file: MEI_DOC, needle: "**MEI-01 (redação):**" }] },
   { id: "PORT-01", owners: ["CURADORIA", "JURIDICO"], question: "No presencial, o protocolo antecipado dos envelopes pode terminar no mesmo dia da sessão?",
     alternatives: ["exigir dia anterior (regra atual da Concorrência Presencial) também no Pregão Presencial", "admitir o mesmo dia, como sugere o catálogo da própria Concorrência (\"Anterior ou igual à abertura\"), e ajustar a regra dela", "comparar data e hora (depende do motor de regras)"],
     references: [{ file: PRESENCIAL_CATALOG, needle: "Anterior à data/horário da sessão" }, { file: `${MODELS}/edital-concorrencia-presencial/rules.json`, needle: "R_PROTOCOLO_ANTECIPADO_ANTES_DA_SESSAO" }] },
@@ -143,6 +147,13 @@ const HELD_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   "CD_INSTRUCAO_CONTRATACAO_DIRETA@1.0.0-draft.dr01": "fora de promoção; aguarda JUR-05/D12 e D12-TESE",
   "CD_INSTRUCAO_CONTRATACAO_DIRETA@1.0.0-draft.dr01.cdp1": "fora de promoção; registro restrito ao destino exato do pino, preservado em rascunho",
 });
+
+/**
+ * MEI-DOC-JOURNEY-01 — proposta PARALELA, só da cláusula de MEI: enquanto MEI-01 não é decidida, a versão de origem continua sendo a candidata
+ * vigente da linha (não vira "base preservada").
+ */
+const isMeiProposal = (version: string): boolean => version.endsWith(MEI01_SUFFIX);
+const MEI_HELD = "proposta paralela com a cláusula de MEI; aguarda MEI-01";
 
 export type TechnicalStatus =
   /** Distribuído pela plataforma (pino exato). Revisão jurídica continua pendente. */
@@ -223,9 +234,9 @@ export function derivePortfolioReadiness(registry: readonly ModelPackage[]): Por
     const distributed = PLATFORM_DISTRIBUTION_PINS.some((pin) => matchesDistributionPin(p, pin));
     const regPin = findRegistrationPin(p.modelKey, version);
     const blocked = LEGAL_REVIEW_BLOCKED_KINDS[p.documentKind];
-    const held = HELD_VERSIONS[keyOf(p)];
+    const held = HELD_VERSIONS[keyOf(p)] ?? (isMeiProposal(version) ? MEI_HELD : undefined);
     const technicalStatus: TechnicalStatus = blocked ? "BLOQUEADO_JURIDICO" : distributed ? "DISTRIBUIDO" : held ? "RETIDO"
-      : supersededBy.length > 0 ? "BASE_PRESERVADA" : cur.gaps.length > 0 ? "PRONTO_PARA_REVISAO_COM_LIMITE" : "PRONTO_PARA_REVISAO";
+      : supersededBy.some((v) => !isMeiProposal(v)) ? "BASE_PRESERVADA" : cur.gaps.length > 0 ? "PRONTO_PARA_REVISAO_COM_LIMITE" : "PRONTO_PARA_REVISAO";
     const distribution = distributed || technicalStatus === "BASE_PRESERVADA" ? [] : blocked ? ["OWN-DIST"] : held ? [...(held.includes("OWN-01") ? ["OWN-01"] : []), "OWN-DIST"] : ["OWN-02", "OWN-DIST"];
     return {
       family: cur.family, modelKey: p.modelKey, sourceLogicalVersion: version, documentKind: p.documentKind,
@@ -240,7 +251,7 @@ export function derivePortfolioReadiness(registry: readonly ModelPackage[]): Por
       legalReview: effectiveLegalReviewStatus(p.legalReview), candidate: p.candidate === true, distributed,
       registration: distributed ? "CATALOGO_DA_PLATAFORMA" : !regPin ? "SEM_ROTA" : regPin.destination ? "ALLOWLIST_RASCUNHO_DESTINO_EXATO" : "ALLOWLIST_RASCUNHO",
       technicalStatus, note: blocked ?? held ?? null,
-      decisions: technicalStatus === "BASE_PRESERVADA" ? [] : [...cur.decisions, ...distribution],
+      decisions: technicalStatus === "BASE_PRESERVADA" ? [] : [...cur.decisions, ...(isMeiProposal(version) ? ["MEI-01"] : []), ...distribution],
       gaps: technicalStatus === "BASE_PRESERVADA" ? [] : cur.gaps,
     };
   });

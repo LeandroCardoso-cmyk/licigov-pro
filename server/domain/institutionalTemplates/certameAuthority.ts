@@ -196,7 +196,7 @@ export function deriveRegimeParticipacao(p: ParticipationConfig | null | undefin
  * vez (escritor único `recordBudgetAllocation`, no mesmo registro governado do processo e no MESMO caminho em que a CertameConfig as
  * gravava — valores anteriores continuam válidos, sem migração) e apenas consumida pelo TR e pelo Edital.
  */
-export type DerivationKind = "PLATFORM" | "FORMA_JULGAMENTO" | "REGIME_PARTICIPACAO" | "BUDGET_DATE" | "BUDGET_ALLOCATION" | "EMISSION_DATE" | "SCHEDULE";
+export type DerivationKind = "PLATFORM" | "FORMA_JULGAMENTO" | "REGIME_PARTICIPACAO" | "EXCLUSIVIDADE_MEI" | "BUDGET_DATE" | "BUDGET_ALLOCATION" | "EMISSION_DATE" | "SCHEDULE";
 
 /** Variáveis cujo valor NUNCA é digitado no Edital (autoridade é derivada). `SCHEDULE` só quando a regra da plataforma o declara. */
 export const DERIVED_VARIABLES: Readonly<Record<string, DerivationKind>> = Object.freeze({
@@ -204,6 +204,7 @@ export const DERIVED_VARIABLES: Readonly<Record<string, DerivationKind>> = Objec
   "processo.regulamentoBllVersao": "PLATFORM",
   "decisao.formaJulgamento": "FORMA_JULGAMENTO",
   "julgamento.regimeParticipacao": "REGIME_PARTICIPACAO",
+  "decisao.exclusivoMei": "EXCLUSIVIDADE_MEI",
   "julgamento.dataOrcamentoEstimado": "BUDGET_DATE",
   "julgamento.dotacaoOrcamentaria": "BUDGET_ALLOCATION",
   "julgamento.fonteRecursos": "BUDGET_ALLOCATION",

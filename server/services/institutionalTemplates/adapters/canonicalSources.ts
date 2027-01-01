@@ -49,6 +49,7 @@ import type { OfficialDocumentPin } from "../../../domain/institutionalTemplates
 import type { PreliminaryDocumentPin } from "../../../domain/institutionalTemplates/preliminaryReference";
 import { preliminaryStructuredParamsDigest } from "../preliminaryReferenceService";
 import { PROJECTION_BY_VARIABLE, canonicalProjectedPaths } from "../../../domain/institutionalTemplates/canonicalProjectionPolicy";
+import { MEI_EXCLUSIVE_REGIME, mentionsMei } from "../../../domain/institutionalTemplates/meiExclusivity";
 import { ALWAYS_DERIVED } from "../../../domain/institutionalTemplates/certameAuthority";
 
 const unavailable = (source: string, reason: string, message: string) => new TemplateSourceUnavailableError(source, reason, message);
@@ -225,7 +226,7 @@ interface ItemRow {
 }
 
 /** Itens canônicos → linhas do quadro. Valores monetários SÓ com divulgação pública (sigiloso/ausente ⇒ chaves inexistentes). */
-async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | null, participation: GovernedParticipation | undefined): Promise<ItemRow[]> {
+async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | null, participation: GovernedParticipation | undefined, confirmMei: () => Promise<boolean>): Promise<ItemRow[]> {
   const ctx = await resolveProcurementContext({ organizationId: rc.organizationId, processId: rc.processId }).catch(() => {
     throw unavailable("ITEMS", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
   });
@@ -240,10 +241,13 @@ async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | nu
   }
   const showValues = disclosure === "publico";
   const undefinedQuantity = new Set(state.missingPlannedQuantity.map((q) => q.id));
+  const meiConfirmed = mentionsMei(participation) ? await confirmMei() : true;
   return items.map((it, i): ItemRow => {
     const quantified = !undefinedQuantity.has(it.id);
     const priced = showValues && !it.priceBlockedReason && it.averagePriceCents > 0;
-    const regime = participationRegimeFor(participation, { itemKey: it.id, lotCode: it.lotCode ?? null });
+    const declared = participationRegimeFor(participation, { itemKey: it.id, lotCode: it.lotCode ?? null });
+    // MEI-DOC-JOURNEY-01: opção por MEI sem conferência válida não entra no quadro (célula pendente na minuta; emissão recusada).
+    const regime = declared === MEI_EXCLUSIVE_REGIME && !meiConfirmed ? null : declared;
     return {
       item: it.lotCode ? `Lote ${it.lotCode} — ${i + 1}` : String(i + 1),
       descricao: it.description, unidade: it.unit, ...(quantified ? { quantidade: it.quantity } : {}),
@@ -590,7 +594,7 @@ export async function resolveSourcesV2(
       case "CERTAME_CONFIG": put(source, await govern(rc, memo, source, {}, await processRecordOf(rc, memo))); break;
       case "ITEMS": {
         const record = await processRecordOf(rc, memo);
-        const rows = await itemRows(rc, await disclosureOf(rc, memo), record?.payload.participation);
+        const rows = await itemRows(rc, await disclosureOf(rc, memo), record?.payload.participation, async () => (await reuseOf(rc, memo)).mei.state === "OK");
         const data = await govern(rc, memo, source, declares(rc.catalog, "ITEMS", "quadroItensContratacao") ? { quadroItensContratacao: rows } : {}, record);
         put(source, data);
         break;

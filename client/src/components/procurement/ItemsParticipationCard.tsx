@@ -2,15 +2,17 @@ import { useMemo, useRef, useState } from "react";
 import { trpc } from "../../lib/trpc";
 import DecisionFieldset from "./DecisionFieldset";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
+import { useOrgRole } from "@/_core/hooks/useOrgRole";
+import { MIN_RATIONALE, canReconfirmMei, meiAllowedAsDefault, participationPayload, participationUnits, rationaleCopy, rationaleNeed, type Participation } from "@/lib/itemsParticipationView";
 import { brlFromCents, lc123DateLabel, lc123LimitsLabel, lc123MeEppLabel, lc123MeiLabel, lc123RegimeLabel } from "@/lib/lc123View";
-import { decisionPayload, emptyDecisionForm, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
+import { decisionPayload, emptyDecisionForm, formalDecisionUsed, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
 
 const SELECT = "rounded-lg border border-input bg-background px-3 py-2 text-sm";
 const today = () => new Date().toISOString().slice(0, 10);
-type Participation = { default?: string; byLot?: Record<string, string> };
 
 /**
- * Regime de participação dos Itens (origem da autoridade): UMA configuração canônica (padrão e, opcionalmente, por lote) da qual o
+ * Regime de participação dos Itens (origem da autoridade): UMA configuração canônica (padrão e, opcionalmente, por item ou
+ * por lote, conforme a unidade de disputa) da qual o
  * Edital DERIVA o regime efetivo e a forma de julgamento. O Edital não pede isto de novo. Só aparece quando há modelo institucional
  * vinculado (senão a decisão não é exigida). A escrita é governada: ator humano, confirmação, idempotência e CAS.
  */
@@ -24,6 +26,10 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
   const [showErrors, setShowErrors] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [rationale, setRationale] = useState("");
+  const [unitsOpen, setUnitsOpen] = useState<boolean | null>(null);
+  const { hasInstitutionalRole } = useOrgRole();
+  const canRegister = hasInstitutionalRole("manager");
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const key = useRef<string | null>(null);
   const current: Participation = draft ?? (data?.status === "READY" ? (data.participation ?? {}) : {});
@@ -31,23 +37,36 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
   if (!data || data.status !== "READY") return null;
 
   const set = (patch: Participation) => setDraft({ ...current, ...patch });
-  const setLot = (code: string, v: string) => {
-    const byLot = { ...(current.byLot ?? {}) };
-    if (v) byLot[code] = v; else delete byLot[code];
-    setDraft({ ...current, byLot });
+  const setUnit = (kind: "item" | "lote", ref: string, v: string) => {
+    const field = kind === "item" ? "byItem" : "byLot";
+    const map = { ...(current[field] ?? {}) };
+    if (v) map[ref] = v; else delete map[ref];
+    setDraft({ ...current, [field]: map });
   };
+  const units = participationUnits(data, current);
+  const own = units.filter((u) => u.own !== null).length;
+  const need = rationaleNeed(data, units);
+  // Mudou valor, quantidade ou limite e a MEI ainda cabe: a pessoa pode confirmar a MESMA escolha, com nova conferência no servidor.
+  const reconfirm = !dirty && canReconfirmMei(data, units);
+  const rationaleMissing = need !== null && rationale.trim().length < MIN_RATIONALE;
+  const meiRegime = data.mei.regime;
+  const options = (allowMei: boolean, reason: string) => data.regimes.map((r) => (
+    <option key={r} value={r} disabled={r === meiRegime && !allowMei}>{r}{r === meiRegime && !allowMei ? ` — indisponível: ${reason}` : ""}</option>));
   const save = async () => {
     setShowErrors(true);
-    if (!validateDecisionForm(decision).valid || !draft) return;
+    if (!validateDecisionForm(decision).valid || rationaleMissing || (!dirty && !reconfirm)) return;
     setBusy(true); setNotice(null);
     try {
       key.current ??= crypto.randomUUID();
-      const payload: Participation = { ...(draft.default ? { default: draft.default } : {}), ...(draft.byLot && Object.keys(draft.byLot).length ? { byLot: draft.byLot } : {}) };
+      const act = decisionPayload(decision);
+      const note = need ? rationale.trim() : "";
       await record.mutateAsync({
-        confirm: true, idempotencyKey: key.current, expectedRevision: data.revision, catalogVersion: data.catalogVersion, processId, participation: payload,
-        ...decisionPayload(decision),
+        confirm: true, idempotencyKey: key.current, expectedRevision: data.revision, catalogVersion: data.catalogVersion, processId, participation: participationPayload(data, current),
+        // O fundamento vai no MESMO registro: na observação ou, havendo ato formal, na justificativa do ato.
+        ...(act.decision && note ? { decision: { ...act.decision, reason: `${note}\n${act.decision.reason}` } } : act),
+        ...(note && !formalDecisionUsed(decision) ? { note } : {}),
       });
-      key.current = null; setDraft(null); setReviewing(false); setDecision((d) => ({ ...d, confirmed: false }));
+      key.current = null; setDraft(null); setReviewing(false); setDecision((d) => ({ ...d, confirmed: false })); setRationale("");
       setNotice({ kind: "ok", text: "Regime de participação registrado. O Edital passa a derivá-lo daqui." });
     } catch (e) { setNotice({ kind: "error", text: domainErrorMessage(e instanceof Error ? e.message : String(e), "Não foi possível registrar o regime.") }); }
     finally {
@@ -65,22 +84,43 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
     <section className="space-y-3 rounded-xl border border-border bg-card p-4" aria-label="Regime de participação dos itens" data-card="participacao">
       <h2 className="font-medium text-foreground">Regime de participação (para o Edital)</h2>
       <p className="text-sm text-muted-foreground">Defina aqui, uma vez. O Edital deriva o regime de participação desta configuração — sem pedir de novo.</p>
-      <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Regime padrão dos itens</span>
-        <select className={SELECT} value={current.default ?? ""} disabled={busy} onChange={(e) => set({ default: e.target.value || undefined })}>
-          <option value="">Não definido</option>{data.regimes.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
-      {data.lots.length > 0 && (
-        <div className="space-y-2" aria-label="Regime por lote">
-          <p className="text-xs text-muted-foreground">Opcional: regime diferente por lote (substitui o padrão apenas naquele lote).</p>
-          {data.lots.map((l) => (
-            <label key={l.code} className="flex flex-col text-sm"><span className="mb-1">Lote {l.code} — {l.name}</span>
-              <select className={SELECT} value={current.byLot?.[l.code] ?? ""} disabled={busy} onChange={(e) => setLot(l.code, e.target.value)}>
-                <option value="">Usar o padrão</option>{data.regimes.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
-          ))}
+      {data.mei.state === "BLOCKED" && (
+        <p role="alert" className="rounded-lg border border-amber-500/50 p-3 text-sm text-amber-800 dark:text-amber-200" data-testid="mei-reconferir">
+          O regime exclusivo de MEI precisa de nova conferência: {data.mei.issues.slice(0, 3).join(" ")}{data.mei.issues.length > 3 ? ` E mais ${data.mei.issues.length - 3}.` : ""}
+        </p>)}
+      {data.dispute.unit === null && data.dispute.reason && data.itemCount > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">Defina se a disputa é por item ou por lote: {data.dispute.reason}</p>}
+      {data.lc123 && data.lc123.status !== "SEM_DATA" && <p className="text-xs text-muted-foreground" data-testid="lc123-limites"><strong>Limites na data considerada:</strong> {lc123LimitsLabel(data.lc123.parameters)}</p>}
+      {canRegister ? (
+        <>
+          <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Regime padrão {data.dispute.unit === "lote" ? "dos lotes" : "dos itens"}</span>
+            <select className={SELECT} value={current.default ?? ""} disabled={busy} onChange={(e) => set({ default: e.target.value || undefined })}>
+              <option value="">Não definido</option>{options(meiAllowedAsDefault(units), `não cabe em todos os ${data.dispute.unit === "lote" ? "lotes" : "itens"}`)}</select></label>
+          {units.length > 0 && (
+            <details open={unitsOpen ?? own > 0} onToggle={(e) => setUnitsOpen(e.currentTarget.open)} className="rounded-lg border border-border p-3 text-sm" data-testid="regime-por-unidade">
+              <summary className="cursor-pointer font-medium">{units[0].kind === "lote" ? "Regime diferente por lote" : "Regime diferente por item"} (opcional){own > 0 ? ` · ${own} definido${own > 1 ? "s" : ""}` : ""}</summary>
+              <ul className="mt-2 space-y-3" aria-label={units[0].kind === "lote" ? "Regime por lote" : "Regime por item"}>
+                {units.map((u) => (
+                  <li key={`${u.kind}:${u.ref}`}>
+                    <label className="flex flex-col"><span className="mb-1 break-words">{u.label} · {u.value}</span>
+                      <select className={`${SELECT} w-full`} value={u.own ?? ""} disabled={busy} onChange={(e) => setUnit(u.kind, u.ref, e.target.value)}>
+                        <option value="">Usar o padrão{current.default ? ` (${current.default})` : ""}</option>{options(u.meiAllowed, u.meiReason)}</select></label>
+                    <p className="mt-1 text-xs text-muted-foreground">{u.hint}</p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      ) : (
+        <div className="text-sm" data-testid="regime-somente-leitura">
+          {units.some((u) => u.regime) ? <ul className="space-y-1" aria-label="Regime registrado">{units.map((u) => <li key={`${u.kind}:${u.ref}`}>{u.label}: <strong>{u.regime ?? "não definido"}</strong></li>)}</ul>
+            : <p>{current.default ? <>Regime padrão: <strong>{current.default}</strong></> : "Regime ainda não definido."}</p>}
+          <p className="mt-1 text-xs text-muted-foreground">O registro cabe à gestão do órgão.</p>
         </div>
       )}
       <ul className="space-y-1 text-xs text-muted-foreground" aria-label="O que o Edital deriva">
         <li>Estrutura dos itens (sugestão; a forma de adjudicação é confirmada no quadro próprio): {d.formaJulgamento.state === "OK" ? <strong>{d.formaJulgamento.value}</strong> : d.formaJulgamento.state === "AMBIGUOUS" ? <span className="text-destructive">ambíguo — {d.formaJulgamento.reason}</span> : "sem itens"}</li>
-        <li>Regime de participação: {d.regime.state === "OK" ? <strong>{d.regime.value}{d.regime.combined ? " (regimes diferentes por item/lote)" : ""}</strong> : <span className="text-amber-700 dark:text-amber-300">{d.regime.reason}</span>}</li>
+        <li>Regime {dirty ? "já registrado" : "de participação"}: {d.regime.state === "OK" ? <strong>{d.regime.value}{d.regime.combined ? " (regimes diferentes por item/lote)" : ""}</strong> : <span className="text-amber-700 dark:text-amber-300">{d.regime.reason}</span>}</li>
       </ul>
       {data.lc123 && (
         <details className="rounded-lg border border-border p-3 text-sm" aria-label="Tratamento diferenciado ME/EPP/MEI (LC 123)">
@@ -88,7 +128,6 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
           {data.lc123.status === "SEM_DATA" ? <p className="mt-2 text-muted-foreground">{data.lc123.dateNote}</p> : (
             <div className="mt-2 space-y-2">
               <p className="text-xs text-muted-foreground">{lc123RegimeLabel(data.lc123.regime)} · data considerada {lc123DateLabel(data.lc123.legalDate)} · {data.lc123.dateNote}</p>
-              <p className="text-xs" data-testid="lc123-limites"><strong>Limites aplicados:</strong> {lc123LimitsLabel(data.lc123.parameters)}</p>
               <ul className="space-y-1" aria-label="Avaliação por item">
                 {data.lc123.items.map((it) => (
                   <li key={it.key} className="text-xs">
@@ -113,16 +152,23 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
               <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground" aria-label="Pontos a conferir">
                 {data.lc123.reviewPoints.map((r) => <li key={r}>{r}</li>)}
               </ul>
-              {data.lc123.parameters.mei && <p className="text-xs text-muted-foreground">Os modelos de edital atuais têm cláusula de exclusividade para ME/EPP, que inclui o MEI. Ainda não há cláusula própria para itens exclusivos de MEI (art. 48, IV): se essa for a decisão, o texto precisa ser redigido e revisado.</p>}
+              {data.lc123.parameters.mei && meiRegime === null && <p className="text-xs text-muted-foreground">O modelo de edital em uso não tem cláusula própria para itens exclusivos de MEI (art. 48, IV), por isso a opção não aparece. A exclusividade de ME/EPP inclui o MEI.</p>}
               <p className="text-xs text-muted-foreground">Exceções (art. 49, II, III e IV) e a opção pela exclusividade de MEI são decisões humanas fundamentadas no processo. Nada é aplicado automaticamente.</p>
             </div>
           )}
         </details>
       )}
       {notice && <p role={notice.kind === "ok" ? "status" : "alert"} className={`text-sm ${notice.kind === "ok" ? "text-emerald-700 dark:text-emerald-300" : "text-destructive"}`}>{notice.text}</p>}
-      {dirty && !reviewing && <button type="button" className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onClick={() => setReviewing(true)}>Salvar regime de participação</button>}
-      {reviewing && (
+      {canRegister && (dirty || reconfirm) && !reviewing && <button type="button" className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onClick={() => setReviewing(true)}>{dirty ? "Salvar regime de participação" : "Conferir e registrar de novo"}</button>}
+      {canRegister && reviewing && (
         <div className="space-y-3 rounded-lg border border-primary/40 p-3" role="dialog" aria-label="Registrar regime de participação">
+          {need && (
+            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">{rationaleCopy(need).question}</span>
+              <textarea rows={3} className={SELECT} value={rationale} maxLength={1500} disabled={busy} onChange={(e) => setRationale(e.target.value)} />
+              <span className="mt-1 text-xs text-muted-foreground">{rationaleCopy(need).help} Este fundamento fica no registro da decisão.</span>
+              {showErrors && rationaleMissing && <span role="alert" className="text-xs text-destructive">Escreva o fundamento com ao menos {MIN_RATIONALE} caracteres.</span>}
+            </label>
+          )}
           <DecisionFieldset decision={decision} onDecision={setDecision} showErrors={showErrors} consent="Confirmo, como pessoa responsável, o REGISTRO do regime de participação (não é preenchimento automático)." />
           <div className="flex gap-2">
             <button type="button" disabled={busy} onClick={save} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">{busy ? "Registrando…" : "Confirmar e registrar"}</button>

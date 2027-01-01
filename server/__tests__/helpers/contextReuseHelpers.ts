@@ -7,6 +7,7 @@
 import { expect } from "vitest";
 import type mysql from "mysql2/promise";
 import { getTemplateCompositionPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
 import { renderTrStructuredBlock } from "../../services/institutionalTemplates/trStructuredParamsService";
 import { buildSavePlan, executeSavePlan, isStaleSave, livePendingItems, toFormValue, type PlannedWrite, type PreparationStateView, type SectionEdits } from "../../../client/src/lib/editalPreparation";
 import type { RoleAssignments } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
@@ -37,7 +38,7 @@ export interface ReuseHarness {
 /** Valor sintético para uma variável do catálogo: cenário do E2E quando houver; senão amostra por tipo. */
 export function scenarioValueByName(name: string): unknown {
   if (Object.prototype.hasOwnProperty.call(E2E_SCENARIO, name)) return (E2E_SCENARIO as Record<string, unknown>)[name];
-  const def = BLL_CATALOG.vars.find((v) => v.name === name);
+  const def = [BLL_CATALOG, ...MODEL_PACKAGES.map((m) => m.catalog)].flatMap((c) => [...c.vars]).find((v) => v.name === name);
   if (!def) throw new Error(`variável desconhecida: ${name}`);
   return sampleValue(def);
 }

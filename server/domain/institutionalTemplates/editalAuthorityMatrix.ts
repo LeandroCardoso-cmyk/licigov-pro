@@ -103,6 +103,9 @@ put("processo.enderecoEletronicoBll processo.regulamentoBllVersao",
 // ── Derivados da estrutura canônica dos Itens e da Pesquisa de Preços ─────────────────────────────────────────────
 put("julgamento.regimeParticipacao",
   E("UPSTREAM_ITEMS", "ITEMS", "Derivado da estrutura canônica dos Itens (regime de participação por item/lote): o Edital não cria segunda decisão"));
+// MEI-DOC-JOURNEY-01: consequência da MESMA decisão de participação (nunca uma segunda escolha).
+put("decisao.exclusivoMei",
+  E("UPSTREAM_ITEMS", "ITEMS", "Derivado do regime de participação por item/lote: há item ou lote com exclusividade de MEI confirmada (LC 123/2006, art. 48, IV)"));
 // MODEL-ENABLEMENT-FAST-01 (OWN-03): forma de adjudicação = decisão HUMANA única do processo (Itens da contratação), coerente com os lotes;
 // a estrutura dos Itens só sugere. O Edital não cria segunda decisão.
 put("decisao.formaJulgamento",

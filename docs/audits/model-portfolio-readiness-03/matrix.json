@@ -3,11 +3,11 @@
   "evidence": "MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED",
   "totals": {
     "models": 20,
-    "versions": 32,
+    "versions": 35,
     "distributed": 5,
     "byStatus": {
       "DISTRIBUIDO": 5,
-      "RETIDO": 4,
+      "RETIDO": 7,
       "BASE_PRESERVADA": 9,
       "PRONTO_PARA_REVISAO": 7,
       "BLOQUEADO_JURIDICO": 1,
@@ -28,7 +28,8 @@
       "origin": "FONTE_COMPILADA",
       "derivedFrom": null,
       "supersededBy": [
-        "1.0.2-draft"
+        "1.0.2-draft",
+        "1.0.1-draft.mei1"
       ],
       "sourceSha256": "6795b2abc858660d5658d8ce55afa3633cdbab772e1a7e32fd771cec43997904",
       "semanticHash": "e62297e16e4d3c2e0bbef5d288f1a0e675675c4d741f6b2afe1d5c265431da5d",
@@ -801,7 +802,9 @@
       },
       "origin": "DERIVADA_POR_PATCHES",
       "derivedFrom": "1.0.0-draft",
-      "supersededBy": [],
+      "supersededBy": [
+        "1.0.0-draft.dr01.mei1"
+      ],
       "sourceSha256": "d499a98d6139dd26e3b025064b7e017eaffce302fdd485ba10db8e595940bab7",
       "semanticHash": "35b4b4e9bdf389c62a05796a68dc41114fc57864bf1ffc9f376977c6c987d9af",
       "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01",
@@ -845,7 +848,9 @@
       },
       "origin": "DERIVADA_POR_PATCHES",
       "derivedFrom": "1.0.0-draft",
-      "supersededBy": [],
+      "supersededBy": [
+        "1.0.0-draft.dr01.mei1"
+      ],
       "sourceSha256": "dcbf42bdb8d613fbc6169c29fdf61fc706d7873cda30c507422fd63750ecf3f9",
       "semanticHash": "16f374a0f6580fff36590fbea7103159bd62a9dc6b66aa3da1795c8d8412f8e9",
       "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2.dr01",
@@ -1187,6 +1192,142 @@
       ],
       "gaps": [
         "GAP-PB-NA-DIRETA"
+      ]
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_BLL",
+      "sourceLogicalVersion": "1.0.1-draft.mei1",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "eletronica",
+        "platform": "bll"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.1-draft",
+      "supersededBy": [],
+      "sourceSha256": "6795b2abc858660d5658d8ce55afa3633cdbab772e1a7e32fd771cec43997904",
+      "semanticHash": "7dedd0db850190d956a06d95b057f830a6f23383cd59ea67c6ef41a7811bee3d",
+      "catalogVersion": "edital-pregao-eletronico-bll/1.0.1-draft.c2.mei1",
+      "catalogSha256": "7ff5a7fc9003b5c63bcf2b8c15642a3cde4421e561afa73a6a5930e26e28c40f",
+      "mappingSha256": "faf71abcd53a5b7abc49a2b31c6e6f4c1ce3f4cd69c7018406586bccc7edca83",
+      "rules": {
+        "count": 13,
+        "sha256": "3f3c9673aff95882fbb627fce9cb37a1c937c31a65893cc5408b386f8177d81c"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "RETIDO",
+      "note": "proposta paralela com a cláusula de MEI; aguarda MEI-01",
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-02",
+        "MEI-01",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-NATUREZA-PREGAO"
+      ]
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_COMPRASGOV",
+      "sourceLogicalVersion": "1.0.0-draft.dr01.mei1",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "eletronica",
+        "platform": "compras-gov"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft.dr01",
+      "supersededBy": [],
+      "sourceSha256": "d499a98d6139dd26e3b025064b7e017eaffce302fdd485ba10db8e595940bab7",
+      "semanticHash": "2c0eba8d04a27396552daed9a6d9938a56d6e093d8af56733867c5b291035cdb",
+      "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01.mei1",
+      "catalogSha256": "0d3d63a37632e6903b25026671a09dd73108b32ac465c15b50baf7a317ecfe37",
+      "mappingSha256": "d8a935b019e3db181abf3a0d332f730c2190519a0fe1e63d4b387a29bd2c44ff",
+      "rules": {
+        "count": 12,
+        "sha256": "7a48754d980a8da46312100394ffda8a39a7576938ae06800bb382d4f371509a"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "RETIDO",
+      "note": "proposta paralela com a cláusula de MEI; aguarda MEI-01",
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-02",
+        "MEI-01",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-NATUREZA-PREGAO"
+      ]
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_PRESENCIAL",
+      "sourceLogicalVersion": "1.0.0-draft.dr01.mei1",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "presencial"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft.dr01",
+      "supersededBy": [],
+      "sourceSha256": "dcbf42bdb8d613fbc6169c29fdf61fc706d7873cda30c507422fd63750ecf3f9",
+      "semanticHash": "c02f570b842fc86a358a898b5bca224dc83f83176633b700b59c47906b4204ad",
+      "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2.dr01.mei1",
+      "catalogSha256": "f3706da6d678e5527121aca6c0e0c4cb14a64fd1a6e83a63cfed87f09d0f017c",
+      "mappingSha256": "108e0b2357e207ca43477d4b87277bd8feeb0c88e11250e004640c241b9dc12d",
+      "rules": {
+        "count": 12,
+        "sha256": "09cbfa583a3c63542321f9aebf9cdd7d7101f37948b06fcf00f6f8688ff1111d"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "RETIDO",
+      "note": "proposta paralela com a cláusula de MEI; aguarda MEI-01",
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-01",
+        "PORT-02",
+        "PORT-03",
+        "MEI-01",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-NATUREZA-PREGAO"
       ]
     }
   ],
@@ -1543,6 +1684,24 @@
         {
           "file": "docs/audits/MODEL_ONBOARDING_FAST_01_DISTRIBUTION_MATRIX.md",
           "needle": "## 4. Ato futuro para incluir um pacote"
+        }
+      ]
+    },
+    {
+      "id": "MEI-01",
+      "owners": [
+        "JURIDICO"
+      ],
+      "question": "Aceitar, ajustar ou rejeitar a cláusula de participação exclusiva de MEI (LC nº 123/2006, art. 48, IV) proposta para os Editais?",
+      "alternatives": [
+        "aceitar a redação proposta",
+        "ajustar a redação",
+        "rejeitar e manter só a exclusividade de ME/EPP"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/MEI_DOC_JOURNEY_01_LEGAL_REVIEW.md",
+          "needle": "**MEI-01 (redação):**"
         }
       ]
     },

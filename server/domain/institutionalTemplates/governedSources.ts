@@ -15,6 +15,7 @@
  * O LiciGov NÃO cadastra o certame em nenhuma plataforma: a configuração é a DECISÃO do órgão registrada no sistema.
  * Puro, determinístico, sem I/O.
  */
+import { isMeiBasis, type MeiBasis } from "./meiExclusivity";
 import { isCanonicalProjection } from "./canonicalProjectionPolicy";
 import { isDefaultEligible, validateRoleAssignments, type RoleAssignments } from "./editalAuthorityMatrix";
 import { ALWAYS_DERIVED, PLATFORM_VARIABLES, validatePlatformProfiles, type PlatformProfiles } from "./certameAuthority";
@@ -145,6 +146,8 @@ export interface GovernedParticipation {
   readonly default?: string;
   readonly byLot?: Readonly<Record<string, string>>;
   readonly byItem?: Readonly<Record<string, string>>;
+  /** MEI-DOC-JOURNEY-01 — base do limite conferida pelo SERVIDOR no registro do regime exclusivo de MEI; nunca aceita do cliente. */
+  readonly meiBasis?: MeiBasis;
 }
 /** Padrões institucionais EXPLÍCITOS (nome da variável → valor tipado). Só variáveis elegíveis (Authority Matrix); só escopo ÓRGÃO. */
 export type GovernedDefaults = Readonly<Record<string, unknown>>;
@@ -263,8 +266,8 @@ export function validateDefaults(catalog: VariableCatalog2, raw: unknown, mode: 
   return issues.length ? { ok: false, issues } : { ok: true, value: out, rejected };
 }
 
-export function validateParticipation(raw: unknown): TemplateResult<GovernedParticipation> {
-  if (!isObj(raw) || Object.keys(raw).some((k) => !["default", "byLot", "byItem"].includes(k))) return fail([bad("participation", "participação deve ter apenas default, byLot e byItem")]);
+export function validateParticipation(raw: unknown, mode: "write" | "read" = "write"): TemplateResult<GovernedParticipation> {
+  if (!isObj(raw) || Object.keys(raw).some((k) => !["default", "byLot", "byItem", ...(mode === "read" ? ["meiBasis"] : [])].includes(k))) return fail([bad("participation", "participação deve ter apenas default, byLot e byItem")]);
   const issues: TemplateIssue[] = [];
   const text = (path: string, v: unknown) => { if (typeof v !== "string" || v.trim() === "" || v.length > 200) issues.push(bad(path, "regime deve ser texto não vazio (até 200)")); };
   if (raw.default !== undefined) text("participation.default", raw.default);
@@ -274,6 +277,7 @@ export function validateParticipation(raw: unknown): TemplateResult<GovernedPart
     if (!isObj(m) || Object.keys(m).length > 500) { issues.push(bad(`participation.${k}`, "mapa inválido (até 500 entradas)")); continue; }
     for (const [ref, regime] of Object.entries(m)) { if (ref.trim() === "" || ref.length > 64) issues.push(bad(`participation.${k}.${ref}`, "referência vazia ou longa demais")); text(`participation.${k}.${ref}`, regime); }
   }
+  if (raw.meiBasis !== undefined && !isMeiBasis(raw.meiBasis)) issues.push(bad("participation.meiBasis", "base de conferência do regime de MEI inválida"));
   return issues.length ? fail(issues) : ok(raw as GovernedParticipation);
 }
 
@@ -343,7 +347,7 @@ export function validateGovernedPayload(catalog: VariableCatalog2, scope: Govern
   let participation: GovernedParticipation | undefined;
   if (raw.participation !== undefined) {
     if (scope !== "PROCESS") issues.push(bad("participation", "participação só existe no escopo do processo"));
-    else { const p = validateParticipation(raw.participation); if (!p.ok) issues.push(...p.issues); else participation = p.value; }
+    else { const p = validateParticipation(raw.participation, "read"); if (!p.ok) issues.push(...p.issues); else participation = p.value; }
   }
   let roles: RoleAssignments | undefined;
   if (raw.roles !== undefined) {
