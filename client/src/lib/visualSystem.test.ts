@@ -41,6 +41,9 @@ function sources(dir: string): string[] {
     e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx$/.test(e.name) ? [join(dir, e.name)] : []);
 }
 
+/** Arquivos sujeitos à guarda de microtexto: só a landing pública fica fora. */
+const checked = () => sources(join(ROOT, "src")).filter((f) => !/pages[\\/]Home\.tsx|landing/i.test(f));
+
 describe("escala tipográfica", () => {
   it("nenhum passo da escala fica abaixo de 13px e o texto-base é 16px", () => {
     const px = (step: string) => Number(new RegExp(`--text-${step}:\\s*([\\d.]+)rem`).exec(css)?.[1]) * 16;
@@ -50,10 +53,15 @@ describe("escala tipográfica", () => {
     expect(px("base")).toBe(16);
   });
 
-  it("a aplicação não volta a usar microtexto arbitrário (landing pública e Central em outra frente ficam fora)", () => {
-    const outside = /pages[\\/]Home\.tsx|components[\\/]judgment[\\/]|CentralJulgamento\.tsx|landing/i;
-    const found = sources(join(ROOT, "src")).filter((f) => !outside.test(f) && /text-\[(?:\d|1[0-2])(?:\.\d+)?px\]/.test(readFileSync(f, "utf8")));
+  it("a aplicação não volta a usar microtexto arbitrário (só a landing pública fica fora)", () => {
+    const found = checked().filter((f) => /text-\[(?:\d|1[0-2])(?:\.\d+)?px\]/.test(readFileSync(f, "utf8")));
     expect(found).toEqual([]);
+  });
+
+  it("a Central de Julgamento está entre os arquivos verificados", () => {
+    const all = checked().map((f) => f.replace(/\\/g, "/"));
+    expect(all.some((f) => f.endsWith("/CentralJulgamento.tsx"))).toBe(true);
+    expect(all.some((f) => f.includes("/components/judgment/"))).toBe(true);
   });
 });
 
