@@ -11,6 +11,7 @@ import { getContractingSubjectView } from "../../db/contractingSubject";
 import { getDraftById } from "../../db/draftRevisions";
 import type { PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
 import type { DocRefKind2 } from "../../domain/institutionalTemplates/ast2";
+import { DEFINITION_DOCUMENT, definitionKindIn, type DefinitionDocumentKind } from "../../domain/institutionalTemplates/definitionDocument";
 import type { OfficialDocumentPin } from "../../domain/institutionalTemplates/composer";
 import { PROJECTION_BY_VARIABLE, type ProjectionKey, type ProjectionOrigin } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { UF_EXTENSO } from "../../domain/institutionalTemplates/editalPreparationModel";
@@ -30,15 +31,15 @@ const contentHashOf = (c: string | null | undefined): string => createHash("sha2
 const clean = (s: unknown): string | null => (typeof s === "string" && s.replace(/\s+/g, " ").trim() ? s.replace(/\s+/g, " ").trim() : null);
 
 /**
- * O TR da projeção é SEMPRE o documento oficial EXATO do pin (id + versão + hash) — a MESMA autoridade que a composição referencia
+ * O documento da projeção é SEMPRE o oficial EXATO do pin (id + versão + hash) — a MESMA autoridade que a composição referencia
  * (`pinOfficialDocuments`). Nunca "o último": relê aquele documento pelo id e confere tenant, origem, tipo, status, versão e hash.
- * Divergência ⇒ falha fechada (OFFICIAL_PIN_MISMATCH); pin ausente ⇒ sem projeção do TR (pendência humana explícita / aguardando pin).
+ * Divergência ⇒ falha fechada (OFFICIAL_PIN_MISMATCH); pin ausente ⇒ sem projeção (pendência humana explícita / aguardando pin).
  */
-async function exactTrDocument(organizationId: number, processId: string, pin: OfficialDocumentPin) {
+async function exactDefinitionDocument(organizationId: number, processId: string, kind: DefinitionDocumentKind, pin: OfficialDocumentPin) {
   const doc = await getOfficialDocument(pin.documentId, organizationId);
-  if (!doc || doc.documentType !== "tr" || doc.origin !== processId || doc.status !== "emitido"
+  if (!doc || doc.documentType !== DEFINITION_DOCUMENT[kind].type || doc.origin !== processId || doc.status !== "emitido"
       || doc.version !== pin.version || contentHashOf(doc.content) !== pin.contentHash) {
-    throw new TemplateSourceUnavailableError("official:TR", "OFFICIAL_PIN_MISMATCH", "o documento do TR projetado não corresponde ao pin exato informado");
+    throw new TemplateSourceUnavailableError(`official:${kind}`, "OFFICIAL_PIN_MISMATCH", `o documento (${DEFINITION_DOCUMENT[kind].short}) projetado não corresponde ao pin exato informado`);
   }
   return doc;
 }
@@ -80,23 +81,28 @@ export async function resolveEditalProjections(
     const uf = clean(org?.uf)?.toUpperCase();
     put("ORG_UF_EXTENSO", uf ? UF_EXTENSO[uf] ?? null : null, { organizationId, uf: uf ?? "" });
   }
-  if (wanted.has("TR_OBJECT") && official?.TR) {
-    const pin = official.TR;
-    const tr = await exactTrDocument(organizationId, processId, pin);
-    // Dado ESTRUTURADO do TR exato (metadata do documento oficial); texto livre do TR nunca é interpretado.
-    put("TR_OBJECT", clean(tr.metadata?.["object"]), { documentId: pin.documentId, version: pin.version, contentHash: pin.contentHash });
-  } else if (wanted.has("TR_OBJECT") && preliminary?.TR) {
-    // PROMPT 14.3 — minuta EXATA do TR (ainda não emitida): o objeto do TR é o objeto do processo — a MESMA autoridade que a emissão do TR
-    // carimba (`metadata.object` da promoção). Origem explícita "TR (minuta preliminar)"; texto livre da minuta nunca é interpretado.
-    const pin = preliminary.TR;
+  // PORT-04 — o documento que define o objeto (TR ou Projeto Básico) é o que a composição referencia; com TR incondicional nada muda.
+  const officialKind = definitionKindIn(official);
+  const preliminaryKind = definitionKindIn(preliminary);
+  if (wanted.has("TR_OBJECT") && officialKind) {
+    const pin = official![officialKind]!;
+    const doc = await exactDefinitionDocument(organizationId, processId, officialKind, pin);
+    // Dado ESTRUTURADO do documento exato (metadata da versão oficial); texto livre nunca é interpretado.
+    const name = wanted.get("TR_OBJECT")!;
+    const value = clean(doc.metadata?.["object"]);
+    if (value) out.set(name, { value, origin: officialKind === "TR" ? "TR oficial" : "Projeto Básico oficial", ref: { documentId: pin.documentId, version: pin.version, contentHash: pin.contentHash } });
+  } else if (wanted.has("TR_OBJECT") && preliminaryKind) {
+    // PROMPT 14.3 — minuta EXATA (ainda não emitida): o objeto é o do processo — a MESMA autoridade que a emissão carimba (`metadata.object`
+    // da promoção). Origem explícita "(minuta preliminar)"; texto livre da minuta nunca é interpretado.
+    const pin = preliminary![preliminaryKind]!;
     const draft = await getDraftById(organizationId, pin.documentId);
-    if (!draft || draft.processId !== processId || draft.kind !== "tr" || contentHashOf(draft.content) !== pin.contentHash) {
-      throw new TemplateSourceUnavailableError("preliminary:TR", "PRELIMINARY_PIN_MISMATCH", "a minuta do TR projetada não corresponde à referência exata informada");
+    if (!draft || draft.processId !== processId || draft.kind !== DEFINITION_DOCUMENT[preliminaryKind].type || contentHashOf(draft.content) !== pin.contentHash) {
+      throw new TemplateSourceUnavailableError(`preliminary:${preliminaryKind}`, "PRELIMINARY_PIN_MISMATCH", `a minuta (${DEFINITION_DOCUMENT[preliminaryKind].short}) projetada não corresponde à referência exata informada`);
     }
     const p = await getContractingSubjectView(organizationId, processId).catch(() => null);
-    const name = wanted.get("TR_OBJECT");
+    const name = wanted.get("TR_OBJECT")!;
     const value = clean(p?.object);
-    if (name && value) out.set(name, { value, origin: "TR (minuta preliminar)", ref: { draftId: pin.documentId, revision: pin.revision, contentHash: pin.contentHash, referenceStatus: "PRELIMINARY" } });
+    if (value) out.set(name, { value, origin: preliminaryKind === "TR" ? "TR (minuta preliminar)" : "Projeto Básico (minuta preliminar)", ref: { draftId: pin.documentId, revision: pin.revision, contentHash: pin.contentHash, referenceStatus: "PRELIMINARY" } });
   }
   return out;
 }

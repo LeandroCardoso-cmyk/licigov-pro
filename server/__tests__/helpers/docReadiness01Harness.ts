@@ -42,7 +42,8 @@ export function syntheticSources(p: ModelPackage, overrides: Scenario = {}): Par
 }
 
 /** Compõe o pacote com o cenário sintético (todos os campos com amostra; `overrides` por variável). */
-export function composeSynthetic(p: ModelPackage, overrides: Scenario = {}, draftMode?: "STRICT" | "PROGRESSIVE") {
+/** `docKinds` restringe os documentos oficiais informados (padrão: um de cada tipo citado pelo modelo). */
+export function composeSynthetic(p: ModelPackage, overrides: Scenario = {}, draftMode?: "STRICT" | "PROGRESSIVE", docKinds?: readonly DocRefKind2[]) {
   const key = p.slug.replace(/[^a-z0-9]/g, "").slice(0, 12);
   const identity: TemplateIdentity = {
     id: `tplid_dr01_${key}`, organizationId: DR01_SYNTHETIC_ORG, documentKind: p.documentKind, slug: p.slug, createdAt: "2026-12-14T00:00:00Z", createdByUserId: 7,
@@ -61,7 +62,7 @@ export function composeSynthetic(p: ModelPackage, overrides: Scenario = {}, draf
     if (n.t === "aiSlot") slots.add(n.slotKey as string);
   });
   const officialDocuments: Partial<Record<DocRefKind2, OfficialDocumentPin>> = {};
-  for (const k of kinds) {
+  for (const k of docKinds ?? kinds) {
     officialDocuments[k] = { organizationId: DR01_SYNTHETIC_ORG, documentId: `odoc_${k}`, lineageId: `odln_${k}`, version: 1, contentHash: "b".repeat(64), title: `Documento sintético ${k}` };
   }
   return composeTemplate({

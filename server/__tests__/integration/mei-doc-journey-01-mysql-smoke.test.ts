@@ -45,6 +45,7 @@ import { ModelRegistrationService } from "../../services/institutionalTemplates/
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts, getTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
 import { InstitutionalTemplatesWorkflow } from "../../services/institutionalTemplates/workflowService";
 import { buildSavePlan, executeSavePlan, isStaleSave, livePendingItems, toFormValue } from "../../../client/src/lib/editalPreparation";
+import { profileAsPrepView } from "../../../client/src/lib/contextReuse";
 import { completeProfile, fillTrParams, scenarioValueByName, setBudgetDisclosure, stampTrLineage, type ReuseHarness } from "../helpers/contextReuseHelpers";
 import { makeContext, mockUser } from "../helpers/fixtures";
 import { resolvePendingSlotsForTest } from "../helpers/slotResolutionFixture";
@@ -65,6 +66,12 @@ const DATES: Record<string, unknown> = {
   "decisao.exclusivoMeEpp": false, "decisao.cotaReservada": false,
 };
 
+/** Concorrência para bem especial, definida por Termo de Referência (combinação coerente com as regras do modelo). */
+const CONCORRENCIA: Record<string, unknown> = {
+  "processo.naturezaObjeto": "bem especial", "controle.documentoDefinicaoObjeto": "Termo de Referência", "decisao.inversaoFases": false, "decisao.recursosUniao": false,
+  "decisao.protocoloAntecipado": true, "decisao.aceitaRegistroCadastral": true, "habilitacao.percentualGarantiaProposta": 1,
+};
+
 let conn: mysql.Connection;
 let installed = false;
 const REF_TABLES = ["legal_reference_set_events", "legal_value_overrides", "legal_reference_entries", "legal_reference_sets"];
@@ -77,7 +84,7 @@ const proc = (org: number, role = "manager") => procurementProcessRouter.createC
 const tpl = (org: number, role = "manager") => institutionalTemplatesRouter.createCaller(ctx(org, role, U_MANAGER));
 const itemsApi = (org: number) => procurementItemsRouter.createCaller(ctx(org, "operator", 101));
 
-interface P extends World { ws: { modality: "pregao"; form: string; platform?: string }; h: ReuseHarness; tr: { documentId: string; version: number; contentHash: string } }
+interface P extends World { ws: { modality: "pregao" | "concorrencia"; form: string; platform?: string }; h: ReuseHarness; tr: { documentId: string; version: number; contentHash: string } }
 
 async function bind(org: number, pkg: ModelPackage): Promise<void> {
   const ports = getTemplateWorkflowPorts();
@@ -115,6 +122,17 @@ async function prepare(label: string, pkg: ModelPackage, ws: P["ws"], opts: { it
 }
 const pins = (p: P) => ({ officialPins: { TR: { documentId: p.tr.documentId, version: p.tr.version, contentHash: p.tr.contentHash } } });
 const preparation = (p: P): Promise<any> => proc(p.org).editalTemplatePreparation({ processId: p.processId, ...p.ws, ...pins(p) } as any);
+/** Grava pelo MESMO plano de salvar da tela (campos já registrados são preservados por ele). */
+async function savePlan(p: P, st: any, edits: Record<string, Record<string, any>>): Promise<void> {
+  const plan = buildSavePlan(st, { edits: edits as any });
+  expect(plan.errors, JSON.stringify(plan.errors) + JSON.stringify(edits)).toEqual({});
+  const out = await executeSavePlan(plan.writes, st.revisions, { async write(w, expectedRevision) {
+    const b = { confirm: true as const, idempotencyKey: key(w.id), decision: decision(), expectedRevision, catalogVersion: st.catalogVersion, source: w.source as any, fields: w.fields ?? {} };
+    const r: any = w.kind === "ORG" ? await tpl(p.org).governed.recordOrganizationFields(b) : await tpl(p.org).governed.recordProcessFields({ ...b, processId: p.processId });
+    return { revision: r.decision.revision as number };
+  } }, (e: any) => isStaleSave(e?.data?.code, e instanceof Error ? e.message : String(e)));
+  expect(out.failed, JSON.stringify(out.failed)).toBeNull();
+}
 /** Decisões próprias do certame, pelo plano de salvar da tela (o regime de participação fica de fora: é dos Itens). */
 async function certame(p: P, over: Record<string, unknown> = {}): Promise<void> {
   const value = (name: string, st: any) => {
@@ -128,16 +146,15 @@ async function certame(p: P, over: Record<string, unknown> = {}): Promise<void> 
     if (pend.length === 0) return;
     const edits: Record<string, Record<string, any>> = {};
     for (const { section, field } of pend) (edits[section.source] ??= {})[field.path] = toFormValue(field, value(field.name, field) as any);
-    const plan = buildSavePlan(st, { edits: edits as any });
-    expect(plan.errors, JSON.stringify(plan.errors) + JSON.stringify(edits)).toEqual({});
-    const out = await executeSavePlan(plan.writes, st.revisions, { async write(w, expectedRevision) {
-      const b = { confirm: true as const, idempotencyKey: key(w.id), decision: decision(), expectedRevision, catalogVersion: st.catalogVersion, source: w.source as any, fields: w.fields ?? {} };
-      const r: any = w.kind === "ORG" ? await tpl(p.org).governed.recordOrganizationFields(b) : await tpl(p.org).governed.recordProcessFields({ ...b, processId: p.processId });
-      return { revision: r.decision.revision as number };
-    } }, (e: any) => isStaleSave(e?.data?.code, e instanceof Error ? e.message : String(e)));
-    expect(out.failed, JSON.stringify(out.failed)).toBeNull();
+    await savePlan(p, st, edits);
   }
   throw new Error("decisões do certame não convergiram");
+}
+/** Troca UM campo do certame, pelo plano de salvar da tela. */
+async function setField(p: P, name: string, value: unknown): Promise<void> {
+  const st = await preparation(p);
+  const section = st.sections.find((s: any) => s.fields.some((x: any) => x.name === name)), f = section.fields.find((x: any) => x.name === name);
+  await savePlan(p, st, { [section.source]: { [f.path]: toFormValue(f, value as any) } });
 }
 const state = (p: P, role = "manager"): Promise<any> => proc(p.org, role).itemsParticipation({ processId: p.processId, ...p.ws } as any);
 async function record(p: P, participation: Record<string, unknown>, o: { note?: string; role?: string; org?: number; revision?: number; idem?: string } = {}): Promise<any> {
@@ -242,11 +259,7 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
     expect(pending.issues.map((i: any) => i.code)).toEqual(["PARTICIPATION_CLAUSE_MISMATCH"]);
     expect(await emit(a)).toMatch(/PRECONDITION_FAILED.*PARTICIPATION_CLAUSE_MISMATCH.*exclusividade de ME\/EPP/);
     // A cláusula de ME/EPP segue com decisão própria do certame (contrato anterior): a pessoa a corrige onde ela vive.
-    const st = await preparation(a);
-    const f = st.sections.flatMap((s: any) => s.fields.map((x: any) => ({ ...x, source: s.source }))).find((x: any) => x.name === "decisao.exclusivoMeEpp");
-    const section = st.sections.find((s: any) => s.source === f.source);
-    const fields = Object.fromEntries(section.fields.filter((x: any) => x.editable && x.status !== "PENDING" && x.value !== undefined && x.value !== null).map((x: any) => [x.path, x.value]));
-    await tpl(a.org).governed.recordProcessFields({ confirm: true, idempotencyKey: key("fix"), decision: decision(), expectedRevision: st.revisions.process, catalogVersion: st.catalogVersion, processId: a.processId, source: f.source, fields: { ...fields, [f.path]: true } } as any);
+    await setField(a, "decisao.exclusivoMeEpp", true);
     await certame(a, { "decisao.exclusivoMeEpp": true });   // abrangência da exclusividade, pedida pelo próprio Edital
     const g = await generate(a);
     expect(g.generationMode).toBe("INSTITUTIONAL_TEMPLATE");
@@ -346,10 +359,20 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
     expect((await state(p)).participation.meiBasis.units).toEqual([{ ref: "2", valueCents: 2_000_000 }]);
   }, 180_000);
 
-  it("as outras duas famílias de Pregão compõem a mesma cláusula", async () => {
-    for (const [k, ws] of [["EDITAL_PREGAO_ELETRONICO_COMPRASGOV", { modality: "pregao", form: "eletronico", platform: "compras_gov" }], ["EDITAL_PREGAO_PRESENCIAL", { modality: "pregao", form: "presencial" }]] as const) {
-      const p = await prepare(`mei-${k.slice(-6).toLowerCase()}`, getModelPackageVersion(k, "1.0.0-draft.dr01.mei1")!, ws as P["ws"], { items: [ITEMS[0]] });
-      await certame(p);
+  it("as outras cinco famílias de Edital compõem a mesma cláusula e a emissão estrita passa", async () => {
+    for (const [k, version, ws] of [["EDITAL_PREGAO_ELETRONICO_COMPRASGOV", "1.0.0-draft.dr01.mei1", { modality: "pregao", form: "eletronico", platform: "compras_gov" }], ["EDITAL_PREGAO_PRESENCIAL", "1.0.0-draft.dr01.mei1", { modality: "pregao", form: "presencial" }],
+      ["EDITAL_CONCORRENCIA_ELETRONICA_BLL", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "eletronico", platform: "bll" }],
+      ["EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "eletronico", platform: "compras_gov" }],
+      ["EDITAL_CONCORRENCIA_PRESENCIAL", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "presencial" }]] as const) {
+      const p = await prepare(`mei-${k.slice(-6).toLowerCase()}`, getModelPackageVersion(k, version)!, ws as P["ws"], { items: [ITEMS[0]] });
+      await certame(p, k.startsWith("EDITAL_CONCORRENCIA") ? CONCORRENCIA : {});
+      // Nas Concorrências as datas de publicação são opcionais na minuta: sem elas a MEI é recusada; com a data prevista, é aceita.
+      if (k.startsWith("EDITAL_CONCORRENCIA")) {
+        await expect(record(p, { default: MEI }, { note: WHY }), k).rejects.toThrow(/data prevista de divulgação/);
+        await setField(p, "controle.dataDivulgacaoPrevista", "2027-02-01");
+        const profile: any = await proc(p.org).licitacoesProfile({ processId: p.processId, ...p.ws } as any);   // campo opcional do órgão, citado no preâmbulo
+        await savePlan(p, { ...profileAsPrepView(profile), catalogVersion: profile.catalogVersion }, { IDENTITY: { agenteContratacaoNome: "Agente Sintético Lima" } });
+      }
       await record(p, { default: MEI }, { note: WHY });
       await generate(p);
       const t = flat(await draft(p));

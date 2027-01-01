@@ -13,7 +13,7 @@ import {
 } from "../../domain/institutionalTemplates/meiExclusivity";
 import { assessLc123ForProcessItems } from "../../services/lc123ExclusivityService";
 import { decidedSchedule, participationFactsFrom } from "../../services/institutionalTemplates/participationFacts";
-import { MEI01_AWAITING_PORT04, MEI01_CLAUSE_TITLE, MEI01_TARGETS, deriveMei01Candidate } from "../../services/institutionalTemplates/meiClauseCandidates";
+import { MEI01_CLAUSE_TITLE, MEI01_TARGETS } from "../../services/institutionalTemplates/meiClauseCandidates";
 import { MODEL_PACKAGES, distributablePackages, getModelPackageVersion, type ModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { composeSynthetic } from "../helpers/docReadiness01Harness";
 
@@ -108,8 +108,6 @@ describe("registro: o cliente nunca fornece a conferência", () => {
 
 const base = (slug: string, version: string): ModelPackage => MODEL_PACKAGES.find((p) => p.slug === slug && p.provenance.sourceLogicalVersion === version)!;
 const registered = MEI01_TARGETS.map((t) => [t.slug, base(t.slug, t.baseSourceLogicalVersion), getModelPackageVersion(t.modelKey, `${t.baseSourceLogicalVersion}.mei1`)!] as const);
-/** As Concorrências ainda não estão registradas: aqui só se prova que o MESMO conjunto de patches se aplica à revisão anterior. */
-const concorrencias = MEI01_AWAITING_PORT04.map((t) => { const b = base(t.slug, "1.0.1-draft.dr01"); return [t.slug, b, deriveMei01Candidate(b)] as const; });
 const SCENARIO = {
   "decisao.consorcio": "veda", "decisao.formaJulgamento": "item", "decisao.inversaoFases": false, "decisao.recursosUniao": false, "decisao.protocoloAntecipado": false,
   "controle.dataDivulgacaoPrevista": "2027-02-01", "processo.dataFimRecebimentoPropostas": "2027-02-19", "processo.dataAbertura": "2027-02-20", "habilitacao.percentualGarantiaProposta": 1,
@@ -126,9 +124,10 @@ const text = (p: ModelPackage, over: Record<string, unknown>): string => {
 };
 const NONE = { "decisao.exclusivoMeEpp": false, "decisao.cotaReservada": false, [MEI_EXCLUSIVITY_VARIABLE]: false };
 
-describe.each([...registered, ...concorrencias])("cláusula candidata — %s", (_slug, b, c) => {
+describe.each(registered)("cláusula candidata — %s", (_slug, b, c) => {
   it("sem MEI, o documento é idêntico ao da versão anterior (ampla e ME/EPP); a cota reservada segue com a mesma recusa prévia", () => {
-    for (const over of [{}, { "decisao.exclusivoMeEpp": true }]) {
+    const obra = _slug.startsWith("edital-concorrencia") ? [{ "processo.naturezaObjeto": "obra", "controle.documentoDefinicaoObjeto": "Projeto Básico" }] : [];
+    for (const over of [{}, { "decisao.exclusivoMeEpp": true }, ...obra]) {
       const s = { ...NONE, ...over };
       expect(text(c, s)).toBe(text(b, s));
     }
@@ -158,10 +157,19 @@ describe.each([...registered, ...concorrencias])("cláusula candidata — %s", (
 });
 
 describe("portfólio", () => {
-  it("nenhuma candidata de MEI é distribuída; as Concorrências seguem fora do registro", () => {
+  it("as seis famílias de Edital têm candidata com MEI; nenhuma é distribuída; as Concorrências nascem da revisão do Anexo I condicional", () => {
     expect(distributablePackages().some((p) => p.provenance.sourceLogicalVersion.includes(".mei1"))).toBe(false);
     expect(distributablePackages().length).toBe(5);
-    for (const t of MEI01_AWAITING_PORT04) expect(MODEL_PACKAGES.some((p) => p.slug === t.slug && p.provenance.sourceLogicalVersion.includes(".mei1"))).toBe(false);
+    expect(registered.length).toBe(6);
+    for (const [slug, b, c] of registered) {
+      expect(c.catalog.version.length).toBeLessThanOrEqual(64);
+      expect((c.provenance as any).derivedFrom.semanticHash).toBe(b.report.astSemanticHash);
+      if (!slug.startsWith("edital-concorrencia")) continue;
+      expect(b.provenance.sourceLogicalVersion).toBe("1.0.1-draft.dr01.port04");
+      const annexes = (p: ModelPackage) => JSON.stringify((p.ast as any).root.filter((n: any) => n.t === "annex"));
+      expect(annexes(c).length).toBeGreaterThan(2);
+      expect(annexes(c)).toBe(annexes(b));   // Anexo I da PORT-04 intocado
+    }
   });
 });
 

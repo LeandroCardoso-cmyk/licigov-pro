@@ -81,6 +81,11 @@ export interface ProgressiveScope {
   readonly absentDocumentRefs?: boolean;
   readonly governedLifecycle?: boolean;
   readonly absentItems?: boolean;
+  /**
+   * PORT-04 — como `absentDocumentRefs`, mas só para o documento citado exclusivamente dentro de ramo (`conditional`/`choice`): a minuta do
+   * ramo escolhido pode ser elaborada antes de o documento existir, com a lacuna explícita. Referência incondicional segue exigindo o pino.
+   */
+  readonly absentBranchDocumentRefs?: boolean;
 }
 
 /** Ausência obrigatória representável como lacuna textual na minuta (ver cabeçalho). */

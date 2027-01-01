@@ -44,6 +44,7 @@ import { draftContentHash } from "../domain/generatedDocument";
 import { snapshotInstitutionalIdentity } from "./institutionalIdentityService";
 import type { OrgRole } from "../../drizzle/schema";
 import { getLatestEmittedByOrigin } from "../db/officialDocuments";
+import { getManifest } from "../db/institutionalTemplates";
 import { getOrganizationMemberNames } from "../db/organizations";
 import { getAuthoringSourceState, getEditalSourceState } from "./procurementProcessService";
 import { emissionBlockers, lineDiffStats, type EmissionBlocker } from "../domain/emissionPreconditions";
@@ -119,6 +120,18 @@ async function fictitiousPriceItemCount(organizationId: number, processId: strin
 }
 
 /**
+ * PORT-04 — Edital de obra: o documento que define o objeto é o Projeto Básico. Só conta o Projeto Básico EMITIDO que a própria minuta do Edital
+ * referencia como oficial (registro de composição M1 do rascunho); a existência de um Projeto Básico qualquer no processo não dispensa o TR.
+ */
+async function emittedProjetoBasicoOf(organizationId: number, domain: EmissionSubject["businessDomain"], processId: string) {
+  const pb = await getLatestEmittedByOrigin(organizationId, domain, processId, "projeto_basico");
+  if (!pb) return null;
+  const m1Id = (await getGeneratedDocumentByKind(processId, organizationId, "edital"))?.sources?.find((s) => s.startsWith("tpl-m1:"))?.slice("tpl-m1:".length);
+  const m1 = m1Id ? (await getManifest(organizationId, m1Id))?.manifest : null;
+  return m1?.officialDocRefs.some((r) => r.documentId === pb.id) ? pb : null;
+}
+
+/**
  * R9 / SEM-057 — reúne as entradas das pré-condições semânticas da emissão (leituras tenant-scoped, sem efeito).
  */
 async function resolveEmissionPreconditions(params: {
@@ -137,7 +150,7 @@ async function resolveEmissionPreconditions(params: {
         : getAuthoringSourceState({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, object }),
     getLatestOfficialPromotion(params.organizationId, params.processId, params.kind),
     getLatestEmittedByOrigin(params.organizationId, domain, params.processId, params.kind),
-    params.kind === "edital" ? getLatestEmittedByOrigin(params.organizationId, domain, params.processId, "tr") : Promise.resolve(null),
+    params.kind === "edital" ? getLatestEmittedByOrigin(params.organizationId, domain, params.processId, "tr").then((tr) => tr ?? emittedProjetoBasicoOf(params.organizationId, domain, params.processId)) : Promise.resolve(null),
     fictitiousPriceItemCount(params.organizationId, params.processId),
   ]);
   // Sem objeto AUTORITATIVO no processo (legado/ausente), a autoria usou o objeto informado na geração, que não é
@@ -358,8 +371,8 @@ export async function promoteOfficialDocument(params: {
           institutionalIdentityFingerprint: identity.fingerprint,
           processNumber: process?.processNumber ?? null,
           object: process?.object ?? null,
-          // CONTEXT_REUSE 2.0 — snapshot lógico dos Parâmetros estruturados do TR que participaram DESTA versão (marcador do rascunho).
-          ...(params.kind === "tr" && trParamsMarker(draft.sources) ? { structuredParamsDigest: trParamsMarker(draft.sources) } : {}),
+          // CONTEXT_REUSE 2.0 — snapshot lógico dos Parâmetros estruturados do TR que participaram DESTA versão (marcador do rascunho). PORT-04: idem no Projeto Básico.
+          ...((params.kind === "tr" || params.kind === "projeto_basico") && trParamsMarker(draft.sources) ? { structuredParamsDigest: trParamsMarker(draft.sources) } : {}),
           ...(materialized ? {
             templateGenerationManifestId: materialized.issuanceManifest.derivedFromManifestId,
             templateIssuanceManifestId: materialized.issuanceManifest.id,

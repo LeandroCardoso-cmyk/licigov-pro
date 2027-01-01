@@ -332,13 +332,14 @@ export async function publishBllModel(org: number, rev: 1 | 2, key: (p: string) 
  * SINTÉTICO de banco DESCARTÁVEL, pelos serviços governados reais. Mecanismo de teste apenas (MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED):
  * não é revisão jurídica, não é promoção do candidato e nunca é usado contra órgão real (a API pública recusa candidatos).
  */
-export async function publishCandidateModel(org: number, slug: string, key: (p: string) => string): Promise<{ identityId: string; revisionId: string; catalogVersion: string }> {
+/** `version`: versão lógica exata do pacote (padrão: o primeiro registrado do slug). */
+export async function publishCandidateModel(org: number, slug: string, key: (p: string) => string, version?: string): Promise<{ identityId: string; revisionId: string; catalogVersion: string }> {
   const { getTemplateWorkflowPorts } = await import("../../services/institutionalTemplates/portsRegistry");
   const { ModelRegistrationService } = await import("../../services/institutionalTemplates/modelRegistrationService");
   const { TemplateGovernanceService } = await import("../../services/institutionalTemplates/governanceService");
   const { InstitutionalTemplatesWorkflow } = await import("../../services/institutionalTemplates/workflowService");
   const { MODEL_PACKAGES } = await import("../../services/institutionalTemplates/modelPackages");
-  const pkg = MODEL_PACKAGES.find((p) => p.slug === slug && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"));
+  const pkg = MODEL_PACKAGES.find((p) => p.slug === slug && (version === undefined || p.provenance.sourceLogicalVersion === version) && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"));
   if (!pkg) throw new Error(`pacote candidato inexistente: ${slug}`);
   const neutral = (basisReference: string) => decision({ decidedByName: "Ator sintético de teste", decidedByRole: "Perfil sintético", basisReference, reason: "Registro sintético de teste automatizado (MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED)." });
   const wports = getTemplateWorkflowPorts();

@@ -2,10 +2,23 @@
  * Bridge Edital → Modelos Institucionais (UI) — lógica pura, sem React/rede. O SERVIDOR decide o motor
  * (`generateNotice` roteia); aqui só se exibe a resolução autoritativa e se bloqueia a ação quando é obrigatório.
  */
+/**
+ * PORT-04 — documento que define o objeto (Anexo I), calculado no servidor. `FIXED`: o modelo cita sempre o TR. `CHOSEN`: TR ou Projeto Básico,
+ * conforme a decisão registrada no processo. `PENDING`: a decisão ainda falta e nenhum documento é pedido. Ausente ⇒ `FIXED`.
+ */
+export type DefinitionKind = "TR" | "PROJETO_BASICO";
+export interface DefinitionDocumentView { state: "FIXED" | "CHOSEN" | "PENDING"; kind: DefinitionKind | null }
+export const FIXED_TR: DefinitionDocumentView = { state: "FIXED", kind: "TR" };
+export const definitionOf = (r: TemplateResolutionView | undefined): DefinitionDocumentView => (r?.status === "BOUND" ? r.definitionDocument ?? FIXED_TR : FIXED_TR);
+/** Textos da tela escritos para o TR, lidos com o nome do documento que vale neste Edital. */
+export const withDefinitionLabel = (text: string, kind: DefinitionKind | null | undefined): string => (kind === "PROJETO_BASICO" ? text.replace(/\bTR\b|Termo de Referência/g, "Projeto Básico") : text);
+export const DEFINITION_PENDING_MESSAGE = "Falta registrar, nas decisões deste certame, se o Anexo I será o Termo de Referência ou o Projeto Básico. O documento é pedido depois dessa decisão; a minuta já pode ser elaborada com a pendência marcada.";
+export const DEFINITION_ABSENT_MESSAGE = "Ainda não há TR neste processo. A minuta do Edital pode ser elaborada com a pendência marcada no Anexo I; a emissão exigirá o TR oficial.";
+
 export type TemplateResolutionView =
   | { status: "FEATURE_OFF" }
   | { status: "NOT_BOUND"; reason: "NO_BINDING" | "UNMAPPED_SCOPE" | "PARAMETERS_INCOMPLETE"; detail?: string }
-  | { status: "BOUND"; template: { bindingId: string; identityId: string; displayName: string; revisionId: string; revision: number; semanticHash: string; scope: Record<string, string | undefined> } }
+  | { status: "BOUND"; definitionDocument?: DefinitionDocumentView; template: { bindingId: string; identityId: string; displayName: string; revisionId: string; revision: number; semanticHash: string; scope: Record<string, string | undefined> } }
   | { status: "CONFLICT"; bindingIds: readonly string[] }
   | { status: "INVALID"; codes: readonly string[] };
 
@@ -51,8 +64,9 @@ export interface TrDraftCandidateView {
   /** PROMPT 14.3.1 — estado do histórico de alterações (só `VERIFIED*` tem versão; os demais explicam a impossibilidade). */
   historyState?: string;
 }
-export type OfficialTrPin = { documentId: string; version: number; contentHash: string };
-export type PreliminaryTrPin = { documentId: string; revision: number; contentHash: string; acknowledgeReturnedForAdjustments?: true };
+/** `kind` só aparece quando o documento é o Projeto Básico (ausente ⇒ TR). */
+export type OfficialTrPin = { documentId: string; version: number; contentHash: string; kind?: "PROJETO_BASICO" };
+export type PreliminaryTrPin = { documentId: string; revision: number; contentHash: string; acknowledgeReturnedForAdjustments?: true; kind?: "PROJETO_BASICO" };
 /** Referência exata do TR escolhida por pessoa: o TR OFICIAL emitido OU a minuta exata do TR (preliminar). */
 export type TrReferencePin = OfficialTrPin | PreliminaryTrPin;
 
@@ -106,12 +120,16 @@ export function soleTrSelectionId(candidates: readonly TrCandidateView[], draft:
 }
 export const TR_SOLE_SELECTION_NOTICE = "Já selecionado: o TR oficial vigente ou, sem ele, a minuta atual. Confira antes de gerar; você pode trocar quando houver outra opção.";
 
+/** PORT-04 — marca o pino com o tipo do documento que vale neste Edital (TR ⇒ pino inalterado). */
+export const pinForDefinition = <P extends TrReferencePin>(pin: P | null, kind: DefinitionKind | null): P | null => (pin && kind === "PROJETO_BASICO" ? { ...pin, kind } : pin);
+
 /** Campo do payload para o servidor: `officialPins` (TR oficial) OU `preliminaryPins` (minuta do TR) — nunca os dois. */
-export function trPinsPayload(pin: TrReferencePin | null | undefined): { officialPins?: { TR: OfficialTrPin }; preliminaryPins?: { TR: PreliminaryTrPin } } {
+export function trPinsPayload(pin: TrReferencePin | null | undefined): { officialPins?: Partial<Record<DefinitionKind, OfficialTrPin>>; preliminaryPins?: Partial<Record<DefinitionKind, PreliminaryTrPin>> } {
   if (!pin) return {};
+  const kind: DefinitionKind = pin.kind ?? "TR";
   return isPreliminaryTrPin(pin)
-    ? { preliminaryPins: { TR: { documentId: pin.documentId, revision: pin.revision, contentHash: pin.contentHash, ...(pin.acknowledgeReturnedForAdjustments ? { acknowledgeReturnedForAdjustments: true as const } : {}) } } }
-    : { officialPins: { TR: { documentId: pin.documentId, version: pin.version, contentHash: pin.contentHash } } };
+    ? { preliminaryPins: { [kind]: { documentId: pin.documentId, revision: pin.revision, contentHash: pin.contentHash, ...(pin.acknowledgeReturnedForAdjustments ? { acknowledgeReturnedForAdjustments: true as const } : {}) } } }
+    : { officialPins: { [kind]: { documentId: pin.documentId, version: pin.version, contentHash: pin.contentHash } } };
 }
 
 /** A minuta do TR usada na composição ainda é EXATAMENTE a minuta vigente (mesmo id, versão e hash)? Senão nada é escolhido. */
@@ -154,6 +172,11 @@ export function bridgeAllowsGeneration(resolution: TemplateResolutionView | unde
   if (!resolution) return { allowed: true };
   if (resolution.status === "CONFLICT") return { allowed: false, reason: "Mais de um vínculo vigente para este escopo: nenhum modelo é escolhido automaticamente." };
   if (resolution.status === "INVALID") return { allowed: false, reason: `Vínculo do modelo institucional inválido (${resolution.codes.join(", ")}).` };
-  if (resolution.status === "BOUND" && !trPin) return { allowed: false, reason: hasCurrentCandidate ? TR_SELECT_MESSAGE : TR_REQUIRED_MESSAGE };
+  if (resolution.status === "BOUND" && !trPin) {
+    const definition = definitionOf(resolution);
+    // PORT-04 — documento do ramo ainda inexistente (ou decisão pendente): a minuta sai com a lacuna; havendo documento, a pessoa escolhe.
+    if (definition.state !== "FIXED" && !hasCurrentCandidate) return { allowed: true };
+    return { allowed: false, reason: withDefinitionLabel(hasCurrentCandidate ? TR_SELECT_MESSAGE : TR_REQUIRED_MESSAGE, definition.kind) };
+  }
   return { allowed: true };
 }

@@ -33,7 +33,7 @@ As remissões são calculadas na composição. Não há exigência de habilitaç
 | Pregão Eletrônico BLL | 1.0.1-draft (distribuída) | 1.0.1-draft.mei1 | Candidata. Não incorpora a 1.0.2 nem a DR01, retidas por OWN-01 |
 | Pregão Eletrônico Compras.gov | 1.0.0-draft.dr01 | 1.0.0-draft.dr01.mei1 | Candidata |
 | Pregão Presencial | 1.0.0-draft.dr01 | 1.0.0-draft.dr01.mei1 | Candidata |
-| Concorrência Eletrônica BLL, Eletrônica Compras.gov e Presencial | revisão do Anexo I condicional (PORT-04) | a derivar | Aguarda a revisão da PORT-04. O mesmo texto já é verificado, em teste, sobre as versões DR01 |
+| Concorrência Eletrônica BLL, Eletrônica Compras.gov e Presencial | 1.0.1-draft.dr01.port04 (Anexo I condicional, PORT-04) | 1.0.1-draft.dr01.port04.mei1 | Candidatas. O Anexo I e o item 1.1.1 da PORT-04 não mudam |
 
 ETP, TR e Projeto Básico não ganharam texto novo: o quadro de itens deles já tem a coluna "Regime de participação" e passa a mostrar a opção registrada.
 

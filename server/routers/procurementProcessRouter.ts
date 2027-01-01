@@ -34,7 +34,7 @@ import {
 import { resolveProcurementContext, recordContextAssertions } from "../services/canonicalContextService";
 import { promoteOfficialDocument, getOfficialPromotionSummary, draftContentHash } from "../services/documentPromotionService";
 import { templateIssuanceHook } from "../services/institutionalTemplates/integration";
-import { generateTemplatedDocument, inspectTemplateReview, preflightTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
+import { editalDefinitionDocument, generateTemplatedDocument, inspectTemplateReview, preflightTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { isTemplatePersistenceError } from "../db/institutionalTemplates";
 import { getEditalPreparationState } from "../services/institutionalTemplates/editalPreparationService";
 import { getLicitacoesProfileState, type LicitacoesProfileContext } from "../services/institutionalTemplates/licitacoesProfileService";
@@ -73,6 +73,7 @@ import { getRequestingUnitState, recordRequestingUnit, REQUESTING_UNIT_MAX } fro
 import { storedProposalSet } from "../services/authoring/dfdProposalAcceptance";
 import { recordContextProposals } from "../services/authoring/contextProposalService";
 import { getProcessReview } from "../services/processReviewService";
+import { EDITAL_OFFICIAL_PINS, PRELIMINARY_PINS, projetoBasicoPins } from "./editalPinsInput";
 import { getDocumentCurrency, getProcessCurrency } from "../services/documentCurrencyService";
 import { currencyFileNotices } from "../domain/documentCurrency";
 import { withSuggestionTrail } from "../domain/suggestionTrail";
@@ -211,11 +212,7 @@ async function currencyForExport(subjectKind: string | undefined, organizationId
   return !document || subjectKind === "direta" ? null : getDocumentCurrency(bridgeDeps().ports ?? null, { organizationId, processId, kind: document, correlationId });
 }
 
-const TR_PIN = z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().length(64) }).strict();
-/** PROMPT 14.3 — minuta EXATA do TR (rascunho canônico: id + versão do ledger + hash), validada no servidor. Disjunta do TR oficial. */
-// PROMPT 14.3.1 (Frente C) — `acknowledgeReturnedForAdjustments`: ciência explícita de minuta devolvida para ajustes (não é aprovação).
-const TR_DRAFT_PIN = z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().length(64), acknowledgeReturnedForAdjustments: z.boolean().optional() }).strict();
-const PRELIMINARY_PINS = z.object({ TR: TR_DRAFT_PIN.optional() }).strict().optional();
+const EDITAL_DEFINITION_KIND = z.enum(["TR", "PROJETO_BASICO"]).default("TR");
 
 /**
  * A4/P2 — contexto do Perfil para UM processo, da MESMA fonte do preflight: políticas que o processo exige (perfil incompleto + pendências
@@ -232,7 +229,7 @@ export function profileContextFrom(prep: Awaited<ReturnType<typeof getEditalPrep
   if (prep.trPin.state === "VALID" || prep.trPin.state === "PRELIMINARY") return { requiredNow, status: "CONFIRMED" };
   return {
     requiredNow, status: "UNVERIFIED",
-    reason: prep.trPin.state === "INVALID" ? `TR oficial selecionado inválido ou desatualizado (${prep.trPin.code})` : "TR oficial exato não informado",
+    reason: ((doc) => (prep.trPin.state === "INVALID" ? `${doc} oficial selecionado inválido ou desatualizado (${prep.trPin.code})` : `${doc} oficial exato não informado`))(prep.definitionDocument?.kind === "PROJETO_BASICO" ? "Projeto Básico" : "TR"),
   };
 }
 
@@ -751,7 +748,7 @@ export const procurementProcessRouter = router({
       /** Só Edital: as escolhas da pessoa que definem o modelo (as mesmas de `generateNotice`). */
       edital: z.object({
         modality: z.enum(MODALITIES).optional(), form: z.enum(FORMS).optional(), platform: z.enum(PLATFORMS).optional(),
-        officialPins: z.object({ TR: TR_PIN.optional() }).strict().optional(), preliminaryPins: PRELIMINARY_PINS,
+        officialPins: EDITAL_OFFICIAL_PINS, preliminaryPins: PRELIMINARY_PINS,
       }).strict().optional(),
     }))
     .mutation(async ({ input, ctx }) => {
@@ -1092,7 +1089,7 @@ export const procurementProcessRouter = router({
       judgmentCriterion: EDITAL_TEXT_PARAMETER, executionRegime: EDITAL_TEXT_PARAMETER,
       confirmParameterChange: z.boolean().optional(),
       /** Pin EXATO do TR oficial emitido (usado SÓ quando o servidor resolve um modelo institucional; nunca "o último"). */
-      officialPins: z.object({ TR: TR_PIN.optional() }).strict().optional(),
+      officialPins: EDITAL_OFFICIAL_PINS,
       /** PROMPT 14.3 — minuta EXATA do TR (preliminar) para compor a MINUTA do Edital antes da emissão do TR; nunca emissível. */
       preliminaryPins: PRELIMINARY_PINS,
       /** MINUTA ASSISTIDA — execução da proposta assistida deste Edital (só com modelo institucional; conferida no servidor). */
@@ -1108,8 +1105,8 @@ export const procurementProcessRouter = router({
       const routed = await generateEditalRouted(bridgeDeps(), {
         organizationId: orgId, processId: input.processId, object: input.object, actorUserId: ctx.user!.id, correlationId: ctx.correlationId,
         params: await editalBoundaryParams(orgId, input.processId, { modality: input.modality, form: input.form, platform: input.platform }),
-        ...(input.officialPins?.TR ? { officialPins: { TR: input.officialPins.TR } } : {}),
-        ...(input.preliminaryPins?.TR ? { preliminaryPins: { TR: input.preliminaryPins.TR } } : {}),
+        ...(input.officialPins ? { officialPins: input.officialPins } : {}),
+        ...(input.preliminaryPins ? { preliminaryPins: input.preliminaryPins } : {}),
         institutional: (p) => loadAssistedNarratives(getTemplateCompositionPorts(), { organizationId: orgId, processId: input.processId, documentKind: "edital", executionIds: input.aiExecutionIds }).then((assisted) => generateTemplatedDocument(
           // RECOMPOSIÇÃO governada (nova versão do rascunho): só com o hash do rascunho que a pessoa viu (+ confirmação se houver edição humana).
           // HOM20-PERSIST-01 — o mesmo hash permite ADOTAR o modelo sobre a minuta legada (nova versão; a anterior fica no histórico).
@@ -1153,7 +1150,12 @@ export const procurementProcessRouter = router({
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireProcess(input.processId, orgId);
-      return resolveEditalTemplate(bridgeDeps(), orgId, await editalBoundaryParams(orgId, input.processId, input));
+      const deps = bridgeDeps();
+      const resolution = await resolveEditalTemplate(deps, orgId, await editalBoundaryParams(orgId, input.processId, input));
+      // PORT-04 — qual documento define o objeto (Anexo I) neste processo: a tela pede só esse, uma vez.
+      return resolution.status === "BOUND" && deps.ports
+        ? { ...resolution, definitionDocument: await editalDefinitionDocument(deps.ports, orgId, input.processId, resolution.template.identityId, resolution.template.revisionId) }
+        : resolution;
     }),
 
   /**
@@ -1164,13 +1166,13 @@ export const procurementProcessRouter = router({
     .input(z.object({
       processId: z.string().min(1), modality: z.enum(MODALITIES).optional(), form: z.enum(FORMS).optional(), platform: z.enum(PLATFORMS).optional(),
       /** TR oficial EXATO escolhido: as projeções do TR só existem para um pin válido (nunca "o último"). */
-      officialPins: z.object({ TR: TR_PIN.optional() }).strict().optional(),
+      officialPins: EDITAL_OFFICIAL_PINS,
       preliminaryPins: PRELIMINARY_PINS,
     }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireProcess(input.processId, orgId);
-      return getEditalPreparationState(bridgeDeps(), orgId, input.processId, await editalBoundaryParams(orgId, input.processId, input), input.officialPins?.TR, input.preliminaryPins?.TR);
+      return getEditalPreparationState(bridgeDeps(), orgId, input.processId, await editalBoundaryParams(orgId, input.processId, input), input.officialPins?.TR, input.preliminaryPins?.TR, projetoBasicoPins(input));
     }),
 
   /**
@@ -1193,7 +1195,7 @@ export const procurementProcessRouter = router({
       /** A4 — `false` dispensa a leitura contextual (preparação do Edital) quando a tela só precisa dos padrões/revisão. Default: contextual. */
       contextual: z.boolean().optional(),
       /** P2 — pin EXATO do TR oficial (o MESMO que o preflight recebe): sem ele a prontidão do processo é "não verificada", nunca "confirmada". */
-      officialPins: z.object({ TR: TR_PIN.optional() }).strict().optional(),
+      officialPins: EDITAL_OFFICIAL_PINS,
     }).default({}))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
@@ -1203,7 +1205,7 @@ export const procurementProcessRouter = router({
       let context: LicitacoesProfileContext | null = null;
       if (input.processId && input.contextual !== false) {
         // P2: o pin do TR (quando informado) é validado pela MESMA rotina da preparação/preflight (órgão + processo + versão + hash).
-        const prep = await getEditalPreparationState(bridgeDeps(), orgId, input.processId, params, input.officialPins?.TR).catch((err: unknown) => {
+        const prep = await getEditalPreparationState(bridgeDeps(), orgId, input.processId, params, input.officialPins?.TR, undefined, projetoBasicoPins(input)).catch((err: unknown) => {
           // Falha da leitura contextual não derruba o Perfil, mas também não vira prontidão: fica "não verificável", sem ficar silenciosa.
           log.warn("licitacoes_profile_context_unavailable", { correlationId: ctx.correlationId, organizationId: orgId, error: err instanceof Error ? err.message : String(err) });
           return null;
@@ -1364,7 +1366,7 @@ export const procurementProcessRouter = router({
     .input(z.object({
       processId: z.string().min(1),
       modality: z.enum(MODALITIES).optional(), form: z.enum(FORMS).optional(), platform: z.enum(PLATFORMS).optional(),
-      officialPins: z.object({ TR: TR_PIN.optional() }).strict().optional(),
+      officialPins: EDITAL_OFFICIAL_PINS,
       preliminaryPins: PRELIMINARY_PINS,
     }))
     .query(async ({ input, ctx }) => {
@@ -1376,13 +1378,12 @@ export const procurementProcessRouter = router({
       const result = await preflightTemplatedDocument({
         organizationId: orgId, subjectId: input.processId, documentKind: "edital", documentType: "edital",
         scope: resolution.normalizedScope, title: "Edital (preflight)", actorUserId: ctx.user!.id, correlationId: ctx.correlationId,
-        officialPins: input.officialPins?.TR ? { TR: input.officialPins.TR } : {},
-        ...(input.preliminaryPins?.TR ? { preliminaryPins: { TR: input.preliminaryPins.TR } } : {}),
+        officialPins: input.officialPins ?? {}, ...(input.preliminaryPins ? { preliminaryPins: input.preliminaryPins } : {}),
       }, deps.ports);
       if (result.status === "READY_FOR_COMPOSITION") return { ...result, pendingDecisions: result.draftGaps?.pendingDecisions.length ?? 0, resolution: resolution.status };
       // Resumo para a pessoa (decisões humanas pendentes) + detalhes técnicos em `issues` (expansão na UI). A composição para no
       // primeiro erro de forma/tabela; as pendências governadas por fonte vêm do estado de preparação (mesma fonte da tela).
-      const prep = await getEditalPreparationState(deps, orgId, input.processId, await editalBoundaryParams(orgId, input.processId, input), input.officialPins?.TR, input.preliminaryPins?.TR);
+      const prep = await getEditalPreparationState(deps, orgId, input.processId, await editalBoundaryParams(orgId, input.processId, input), input.officialPins?.TR, input.preliminaryPins?.TR, projetoBasicoPins(input));
       const pendingBySource = prep.status === "READY_FOR_PREPARATION"
         ? prep.sections.filter((s) => s.pendingRequired > 0).map((s) => ({ code: "GOVERNED_SOURCE_PENDING", source: s.source, message: `${s.pendingRequired} campo(s) obrigatório(s) pendente(s) na fonte ${s.source}` }))
         : [];
@@ -1414,11 +1415,11 @@ export const procurementProcessRouter = router({
 
   /** TRs OFICIAIS emitidos do processo (id, versão, hash calculado no servidor). A seleção é humana; só a versão vigente é aceita. */
   editalTrCandidates: tenantProcedure
-    .input(z.object({ processId: z.string().min(1) }))
+    .input(z.object({ processId: z.string().min(1), kind: EDITAL_DEFINITION_KIND }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireProcess(input.processId, orgId);
-      return listEditalTrCandidates(orgId, input.processId);
+      return listEditalTrCandidates(orgId, input.processId, input.kind);
     }),
 
   /**
@@ -1426,11 +1427,11 @@ export const procurementProcessRouter = router({
    * MINUTA do Edital antes da emissão do TR. Somente leitura; a seleção é humana; `revision: null` ⇒ não selecionável.
    */
   editalTrDraftCandidate: tenantProcedure
-    .input(z.object({ processId: z.string().min(1) }))
+    .input(z.object({ processId: z.string().min(1), kind: EDITAL_DEFINITION_KIND }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireProcess(input.processId, orgId);
-      return describeEditalTrDraft(orgId, input.processId);
+      return describeEditalTrDraft(orgId, input.processId, input.kind);
     }),
 
   /**

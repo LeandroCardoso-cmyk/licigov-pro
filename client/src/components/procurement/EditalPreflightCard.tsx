@@ -1,4 +1,5 @@
 import type { PreflightView } from "@/lib/editalPreparation";
+import { withDefinitionLabel, type DefinitionKind } from "@/lib/editalTemplateBridge";
 import { SOURCE_TITLE, draftGapsSummary } from "@/lib/editalPreparation";
 
 export interface EditalPreflightCardProps {
@@ -6,10 +7,12 @@ export interface EditalPreflightCardProps {
   loading?: boolean;
   hasTrPin: boolean;
   onRecheck: () => void;
+  /** Documento que define o objeto neste Edital (ausente ⇒ TR). */
+  definitionKind?: DefinitionKind | null;
 }
 
 /** Resultado do preflight (somente leitura no servidor: não grava rascunho/M1, não reserva geração, não chama IA). */
-export default function EditalPreflightCard({ preflight, loading = false, hasTrPin, onRecheck }: EditalPreflightCardProps) {
+export default function EditalPreflightCard({ preflight, loading = false, hasTrPin, onRecheck, definitionKind }: EditalPreflightCardProps) {
   if (preflight?.status === "NOT_APPLICABLE") return null;
   return (
     <div className="space-y-2 rounded-lg border border-border px-4 py-3 text-sm" aria-label="Preflight do Edital institucional">
@@ -17,7 +20,7 @@ export default function EditalPreflightCard({ preflight, loading = false, hasTrP
         <p className="font-semibold text-foreground">Verificação das fontes (preflight)</p>
         <button type="button" onClick={onRecheck} disabled={loading} className="rounded-lg border border-input px-3 py-1 text-xs">{loading ? "Verificando…" : "Verificar novamente"}</button>
       </div>
-      {!hasTrPin && <p className="text-xs text-amber-700 dark:text-amber-400">Confirme o TR exato (versão oficial emitida ou minuta exata do TR) para verificar a composição.</p>}
+      {!hasTrPin && <p className="text-xs text-amber-700 dark:text-amber-400">{withDefinitionLabel("Confirme o TR exato (versão oficial emitida ou minuta exata do TR) para verificar a composição.", definitionKind)}</p>}
       {preflight?.status === "READY_FOR_COMPOSITION" && !draftGapsSummary(preflight) && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">Fontes prontas para a composição. O rascunho continuará exigindo revisão humana.</p>}
       {preflight?.status === "READY_FOR_COMPOSITION" && draftGapsSummary(preflight) && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{draftGapsSummary(preflight)}</p>}
       {preflight?.status === "BLOCKED" && (

@@ -13,13 +13,13 @@
  * Ancestral de cada linha:
  *  - Pregão BLL: a 1.0.1 distribuída. A 1.0.2 e a DR01 seguem RETIDAS (OWN-01): o delta delas não é aceito por aqui;
  *  - Pregão Compras.gov e presencial: a DR01 vigente da linha;
- *  - Concorrências: a revisão do Anexo I condicional (PORT-04), de outra entrega. Até ela existir no registro, estas três não são registradas
- *    (`MEI01_AWAITING_PORT04`); o conjunto de patches já é verificado sobre a DR01 em teste.
+ *  - Concorrências: a revisão do Anexo I condicional (PORT-04). O Anexo I e o item 1.1.1 dela não são tocados.
  */
 import type { CandidatePatch, PatchSet } from "../../domain/institutionalTemplates/candidateDerivation";
 import { ME_EPP_EXCLUSIVE_REGIME, MEI_EXCLUSIVE_REGIME, MEI_EXCLUSIVITY_VARIABLE } from "../../domain/institutionalTemplates/meiExclusivity";
 import { DR01_SUFFIX, derivePatchedCandidate } from "./docReadiness01Candidates";
 import type { ModelPackage } from "./modelPackages";
+import { PORT_04_BASE_VERSION, PORT_04_SUFFIX } from "./port04ConcorrenciaCandidates";
 
 export const MEI01_ID = "MEI-DOC-JOURNEY-01";
 export const MEI01_SUFFIX = ".mei1";
@@ -36,7 +36,7 @@ export const MEI01_PATCHES: readonly CandidatePatch[] = Object.freeze([
         name: MEI_EXCLUSIVITY_VARIABLE, type: "boolean", source: "ITEMS", path: "decisoes.exclusivoMei", required: false, renderable: false,
         description: "Há item ou lote com exclusividade de MEI confirmada (derivado do regime de participação em Itens) [controle de composição; não é placeholder do mestre]",
       } },
-      { op: "addConditionType", key: "SE_EXCLUSIVO_MEI", when: { op: "eq", var: MEI_EXCLUSIVITY_VARIABLE, value: true } },
+      { op: "declareConditionType", key: "SE_EXCLUSIVO_MEI", when: { op: "eq", var: MEI_EXCLUSIVITY_VARIABLE, value: true } },
     ],
   },
   {
@@ -64,12 +64,9 @@ export const MEI01_TARGETS: readonly Mei01Target[] = Object.freeze([
   { slug: "edital-pregao-eletronico-bll", modelKey: "EDITAL_PREGAO_ELETRONICO_BLL", baseSourceLogicalVersion: "1.0.1-draft" },
   { slug: "edital-pregao-eletronico-comprasgov", modelKey: "EDITAL_PREGAO_ELETRONICO_COMPRASGOV", baseSourceLogicalVersion: `1.0.0-draft${DR01_SUFFIX}` },
   { slug: "edital-pregao-presencial", modelKey: "EDITAL_PREGAO_PRESENCIAL", baseSourceLogicalVersion: `1.0.0-draft${DR01_SUFFIX}` },
-]);
-/** Concorrências: só entram em `MEI01_TARGETS` com a versão sucessora publicada pela entrega PORT-04. */
-export const MEI01_AWAITING_PORT04: readonly Omit<Mei01Target, "baseSourceLogicalVersion">[] = Object.freeze([
-  { slug: "edital-concorrencia-eletronica-bll", modelKey: "EDITAL_CONCORRENCIA_ELETRONICA_BLL" },
-  { slug: "edital-concorrencia-eletronica-comprasgov", modelKey: "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV" },
-  { slug: "edital-concorrencia-presencial", modelKey: "EDITAL_CONCORRENCIA_PRESENCIAL" },
+  { slug: "edital-concorrencia-eletronica-bll", modelKey: "EDITAL_CONCORRENCIA_ELETRONICA_BLL", baseSourceLogicalVersion: `${PORT_04_BASE_VERSION}${PORT_04_SUFFIX}` },
+  { slug: "edital-concorrencia-eletronica-comprasgov", modelKey: "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV", baseSourceLogicalVersion: `${PORT_04_BASE_VERSION}${PORT_04_SUFFIX}` },
+  { slug: "edital-concorrencia-presencial", modelKey: "EDITAL_CONCORRENCIA_PRESENCIAL", baseSourceLogicalVersion: `${PORT_04_BASE_VERSION}${PORT_04_SUFFIX}` },
 ]);
 
 export function mei01PatchSet(base: ModelPackage): PatchSet {
@@ -82,7 +79,9 @@ export function mei01PatchSet(base: ModelPackage): PatchSet {
 /** Deriva a candidata de uma base exata. Patch inaplicável ⇒ lança (nada parcial). */
 export function deriveMei01Candidate(base: ModelPackage): ModelPackage {
   return derivePatchedCandidate(base, mei01PatchSet(base), {
-    missionId: MEI01_ID, suffix: MEI01_SUFFIX, label: "candidata com exclusividade de MEI", legalPendingNote: MEI01_LEGAL_PENDING_NOTE,
+    missionId: MEI01_ID, suffix: MEI01_SUFFIX,
+    // A versão do catálogo cabe em 64 caracteres: nas Concorrências o final é trocado; a linhagem completa fica na versão lógica e na proveniência.
+    ...(base.provenance.sourceLogicalVersion.endsWith(PORT_04_SUFFIX) ? { catalogSuffixReplaces: PORT_04_SUFFIX } : {}), label: "candidata com exclusividade de MEI", legalPendingNote: MEI01_LEGAL_PENDING_NOTE,
   });
 }
 
