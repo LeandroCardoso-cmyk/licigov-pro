@@ -1,0 +1,1679 @@
+{
+  "schema": "model-portfolio-readiness/1",
+  "evidence": "MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED",
+  "totals": {
+    "models": 20,
+    "versions": 32,
+    "distributed": 5,
+    "byStatus": {
+      "DISTRIBUIDO": 5,
+      "RETIDO": 4,
+      "BASE_PRESERVADA": 9,
+      "PRONTO_PARA_REVISAO": 7,
+      "BLOQUEADO_JURIDICO": 1,
+      "PRONTO_PARA_REVISAO_COM_LIMITE": 6
+    }
+  },
+  "rows": [
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_BLL",
+      "sourceLogicalVersion": "1.0.1-draft",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "eletronica",
+        "platform": "bll"
+      },
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.2-draft"
+      ],
+      "sourceSha256": "6795b2abc858660d5658d8ce55afa3633cdbab772e1a7e32fd771cec43997904",
+      "semanticHash": "e62297e16e4d3c2e0bbef5d288f1a0e675675c4d741f6b2afe1d5c265431da5d",
+      "catalogVersion": "edital-pregao-eletronico-bll/1.0.1-draft.c2",
+      "catalogSha256": "793c02815da5d12ab8c2b872a188fb1fa292adf3144a76c3ca470047a4220510",
+      "mappingSha256": "731559a54c8e47473a3fb3cc560fef9a17153918d606438dda4e2f7bc14b5f7a",
+      "rules": {
+        "count": 13,
+        "sha256": "82c6306d85eb1c09846c6f5981a18b2764817dabd051ed585c3b130929a8ca5c"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": false,
+      "distributed": true,
+      "registration": "CATALOGO_DA_PLATAFORMA",
+      "technicalStatus": "DISTRIBUIDO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-02"
+      ],
+      "gaps": [
+        "GAP-NATUREZA-PREGAO"
+      ]
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_BLL",
+      "sourceLogicalVersion": "1.0.2-draft",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "eletronica",
+        "platform": "bll"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.1-draft",
+      "supersededBy": [
+        "1.0.2-draft.dr01"
+      ],
+      "sourceSha256": "6795b2abc858660d5658d8ce55afa3633cdbab772e1a7e32fd771cec43997904",
+      "semanticHash": "33ee30bc76b79fa92dfe7952e5e6fbce1c5e830d8da9227d3333bac68a63c0cd",
+      "catalogVersion": "edital-pregao-eletronico-bll/1.0.2-draft.c3",
+      "catalogSha256": "2192916c61327fdd22905b85f672666973b804298ce75ec4ce1b3054809a0b88",
+      "mappingSha256": "731559a54c8e47473a3fb3cc560fef9a17153918d606438dda4e2f7bc14b5f7a",
+      "rules": {
+        "count": 13,
+        "sha256": "848a60c8a1abde242adce8ab93b1a9894ae33ccb638da977608094913ca7aec6"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "RETIDO",
+      "note": "fora de promoção; aguarda OWN-01",
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-02",
+        "OWN-01",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-NATUREZA-PREGAO"
+      ]
+    },
+    {
+      "family": "PLANEJAMENTO",
+      "modelKey": "DFD_FORMALIZACAO_DEMANDA",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "dfd",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "b59bde0bb503c056b13de0d50d56510f63a8a353920e1fe01b2dd83ba5e3ef09",
+      "semanticHash": "f24d5710697a26052267238a10fc6a7d1a59ddb769efaa00be0b92a92f85d8b1",
+      "catalogVersion": "dfd/1.0.0-draft.c3",
+      "catalogSha256": "d9e92d642015d18ecb1f1e068e41d09478fc15a58082856a0e54485fffa5fee1",
+      "mappingSha256": "7afde1ea9d9be5e1e7f80fa40537c19c52dae0c63f55d7e149a670867d6a7ef8",
+      "rules": {
+        "count": 0,
+        "sha256": "27aa40f45a440af81c827916fd15d31b892b5254440a088fbe992691b0e7d6d1"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": false,
+      "distributed": true,
+      "registration": "CATALOGO_DA_PLATAFORMA",
+      "technicalStatus": "DISTRIBUIDO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "ACERVO"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "PLANEJAMENTO",
+      "modelKey": "ETP_ESTUDO_TECNICO_PRELIMINAR",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "etp",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "b016aaefe5289d59385e3e71283a5ffb7d713d437252d51e2e9fe927ac18b56a",
+      "semanticHash": "2761bb89eacf66c8c830087b98a8b8190b28b1f05030bef67c61ccebe05159f1",
+      "catalogVersion": "etp/1.0.0-draft.c3",
+      "catalogSha256": "e0d7aaa1563b89f2b2e1da08578aeeb543ca753c00eba744cf33f9982bd20371",
+      "mappingSha256": "c41eec53cfcaa971be2dea5d20a97befcce88e0ff2d11c6a5a17089e689d0cf7",
+      "rules": {
+        "count": 0,
+        "sha256": "67af2ae490bf572b03d6b2a9d7d55691169af17c7db70ee6a16fe877f48a7b55"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": false,
+      "distributed": true,
+      "registration": "CATALOGO_DA_PLATAFORMA",
+      "technicalStatus": "DISTRIBUIDO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "ACERVO"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "PLANEJAMENTO",
+      "modelKey": "PP_PESQUISA_PRECOS",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "pesquisa_precos",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.0-draft.dr01"
+      ],
+      "sourceSha256": "7d413dd7fd567cf2785e0962ce93122700fbd949a7322dfe423ace83847f3e1d",
+      "semanticHash": "ccb35851bf8af9157f9e79ec776de47d3fc29f6171b10acd7baedb42f3a1c967",
+      "catalogVersion": "pesquisa-precos/1.0.0-draft.c3",
+      "catalogSha256": "c4f80243da95796144f4eeddfdfe681991af530c3fb8d60bb36ce6f7c7759f09",
+      "mappingSha256": "291c7fc486fc8eaf1b93edee2dc524ec60d1c1f85bffa05c08b7a6f9f2397e6e",
+      "rules": {
+        "count": 0,
+        "sha256": "b9d817b04d4cebe2d1395680ef5258458caf84f12db3d587cb21c46654ef5dfa"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "PLANEJAMENTO",
+      "modelKey": "TR_TERMO_REFERENCIA_BENS_SERVICOS",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "tr",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.0-draft.dr01"
+      ],
+      "sourceSha256": "bd1d8b62210f417cc0ea2c660704e82ec38c17d0c8a14b1150eff830ea01fb1b",
+      "semanticHash": "65a6fa831265d4d691961b9fecdf446fe65fe87a9370b562312f3b85e6797b4c",
+      "catalogVersion": "tr-bens-servicos/1.0.0-draft.c3",
+      "catalogSha256": "6eaca5fa57defaff1ef0d6a38fb7df6fe52830176a444a74d30ef70b2eb86bfc",
+      "mappingSha256": "2c3d0a3c3ee8c0132c74636c462e7c2fac2e1d77db001b3d91fa60f9f4b26fb4",
+      "rules": {
+        "count": 1,
+        "sha256": "278b259cb0c148a29e34f26490257a38159e6272ea7129336b5f7ce00ae08f93"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "PLANEJAMENTO",
+      "modelKey": "PB_PROJETO_BASICO_ENGENHARIA",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "projeto_basico",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.0-draft.dr01"
+      ],
+      "sourceSha256": "db6413af57028eb399eaed6f37fcaf65908b5718a3514197c3a973dfe1b8e1ee",
+      "semanticHash": "e975453883fb1a0800ab0723a89023c76ae8625946fd333fe574c541f3d3cea7",
+      "catalogVersion": "projeto-basico/1.0.0-draft.c3",
+      "catalogSha256": "46e761fa7234bdd1ecffe7a23016fad69270feacd1597ae6596d566f682ee960",
+      "mappingSha256": "2a6b18b7ed6015193acdaad9e1f4006b89459f55456949af5583f80b2000094a",
+      "rules": {
+        "count": 1,
+        "sha256": "cf6adfc29219ad30bcbb3a596f3027946192a3928b4d1514acc6e8533b865657"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_COMPRASGOV",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "eletronica",
+        "platform": "compras-gov"
+      },
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.0-draft.dr01"
+      ],
+      "sourceSha256": "d499a98d6139dd26e3b025064b7e017eaffce302fdd485ba10db8e595940bab7",
+      "semanticHash": "4d02bd254f56b241b156172c19194181753d78dd5007ecb460595fccf3e0c7a9",
+      "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2",
+      "catalogSha256": "0e15c9ed42985eb4f7be3ec3481d6c273dd53789d607cc60fb7eb6f5ff7ff319",
+      "mappingSha256": "f92c15480d15e12495f703a77797a529584f8ebc35be7784802113b5cb016da8",
+      "rules": {
+        "count": 12,
+        "sha256": "fbfd7cd4ca25de0072228a08e34c34d334486cb9309502df1114e8d00a335aad"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_PRESENCIAL",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "presencial"
+      },
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.0-draft.dr01"
+      ],
+      "sourceSha256": "dcbf42bdb8d613fbc6169c29fdf61fc706d7873cda30c507422fd63750ecf3f9",
+      "semanticHash": "5250d692ae117ecf6b00b0d9bd064bf1b3c9b94f8642c22eafabf112c3959661",
+      "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2",
+      "catalogSha256": "34b130827351a5554515c9241171160acfd9c2724b5b4c735e1368e4bec96c79",
+      "mappingSha256": "ad75b9a35c29385fe9cb306ca64020c36ff6d3560ead9be177400f2d8aa58c4d",
+      "rules": {
+        "count": 12,
+        "sha256": "d5cd08999333e126b63121d5bd15d7f6ea47fea63224c7ed1361271dd43457ef"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_BLL",
+      "sourceLogicalVersion": "1.0.1-draft",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "eletronica",
+        "platform": "bll"
+      },
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.1-draft.dr01"
+      ],
+      "sourceSha256": "bf24b8f013fb47cb6458bcd4f70054ac86dd0ab754e2319108a15ac556b3688b",
+      "semanticHash": "9788e81b4ec61bc35c9c6d3cb804b2ba9cc6fb78f183855dd602559aee675fcf",
+      "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2",
+      "catalogSha256": "fc29929404da07f2a40263bbe45e797f65501a07527f871a7fba82da425c8aae",
+      "mappingSha256": "3c666b93a34412818c36e52cde017695cb8305ebcbaaefe1e2282a4273c9ae8a",
+      "rules": {
+        "count": 18,
+        "sha256": "d0bf3cc23b4f639572043d245193e008a8921f4bd991bceee53a92e3c6ce4422"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV",
+      "sourceLogicalVersion": "1.0.1-draft",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "eletronica",
+        "platform": "compras-gov"
+      },
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.1-draft.dr01"
+      ],
+      "sourceSha256": "41ea00abba4f1d5e06df0b106e43125084fae10ab98768fc7a87ac42fca30900",
+      "semanticHash": "6ce2613cc06606ac50565f178a6c62525aae95f6179c5c19d4265199266bb96b",
+      "catalogVersion": "edital-concorrencia-eletronica-comprasgov/1.0.1-draft.c2",
+      "catalogSha256": "3c53ec11d420986f0a44b349e9573ca9b753eb1d9073304c7c8dc8220cbf0cd2",
+      "mappingSha256": "5e423904084756a9a1a630a91b3dabc7b974c2affa7b913c1ca6be117864764c",
+      "rules": {
+        "count": 18,
+        "sha256": "dc8eaffbffe4d94d7598114df9d8cbb80b4ff41f161f941cd43dac1d8da0463c"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_PRESENCIAL",
+      "sourceLogicalVersion": "1.0.1-draft",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "presencial"
+      },
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.1-draft.dr01"
+      ],
+      "sourceSha256": "b44d17090297181aa03daf3f1390eccb25c7f780ccaa8d3e5e786095dffa81ab",
+      "semanticHash": "579fbfbb117f5bfbc20421530674a186ebef225a59fe15139c697edd1b6364fc",
+      "catalogVersion": "edital-concorrencia-presencial/1.0.1-draft.c2",
+      "catalogSha256": "32ae0d745ae6a9d33a783acd886ebe4b724e94c9264c2736d04e97c7e73014a2",
+      "mappingSha256": "b2de598f2caa8a1bc010c0dc82c4c6e978abb69d967d5b13beaea319ea81302d",
+      "rules": {
+        "count": 20,
+        "sha256": "8000217a4aa102c21e85ca5a9549205d41fe0d20392d6162d0e2429e97ba3f6a"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "CONTRATACAO_DIRETA",
+      "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "contr_direta",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [
+        "1.0.0-draft.dr01"
+      ],
+      "sourceSha256": "873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2",
+      "semanticHash": "8ba77b4635e614b7cb2ba43b06d845f5a7929b3c810faa7b93ab69e9ba87a48c",
+      "catalogVersion": "contratacao-direta/1.0.0-draft.c3",
+      "catalogSha256": "3f9f546c4dfbc5518e055c4a67550093b1f8f8346e5d977a59e0dea310c5b877",
+      "mappingSha256": "acd827b142f579a538dd41d878bfe0f55bf018bad07b59d24218bb21e8ae4aa4",
+      "rules": {
+        "count": 0,
+        "sha256": "8f0523f1deb86b2ee37ef6e45e4fa30a84ee8fd93d7d12fda53727b129594329"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BASE_PRESERVADA",
+      "note": null,
+      "decisions": [],
+      "gaps": []
+    },
+    {
+      "family": "CONTRATO",
+      "modelKey": "CT_CONTRATO_AQUISICAO_BENS",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "contrato",
+      "scope": {
+        "nature": "bens"
+      },
+      "origin": "FONTE_COMPILADA_COM_EDICAO_CURADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "a1742487ef544577efea54e06cdd1c4298abb8679de96e2dc4d40166405d08b2",
+      "semanticHash": "c952ed38a6ae7fef8d0fca0210ceff16bd391fd8aaac7fce00b4a1519eac2756",
+      "catalogVersion": "contrato-aquisicao-bens/1.0.0-draft.c3",
+      "catalogSha256": "644b095c5a69a343ab48eeb2f7e0ea83f841b46ecb5b75d20a61fd6d11eb086c",
+      "mappingSha256": "0dad7b36b9899c318476c040d5c8be18d512607c4c4e08b104773e2d23024c69",
+      "rules": {
+        "count": 0,
+        "sha256": "225ebd4746a23d0710f774905099c24fbc74b173ee3ece8db520bb4a246e0bd0"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "DOC-D08-D10",
+        "DOC-D09-PRAZO",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "CONTRATO",
+      "modelKey": "CT_CONTRATO_OBRAS_ENGENHARIA",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "contrato",
+      "scope": {
+        "nature": "obras-engenharia"
+      },
+      "origin": "FONTE_COMPILADA_COM_EDICAO_CURADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "0b4e4d61789f8122c3759d3ef656e84c887b2c06359ad1e7d3425efe3763a142",
+      "semanticHash": "08b6e2e59111c13e0760e26f057f41823a44e4485c98c164c0390f3dacb186c7",
+      "catalogVersion": "contrato-obras-engenharia/1.0.0-draft.c3",
+      "catalogSha256": "44e1a309e226c3d8b161bc7cfebe96e23dafd7d2a447f4bdb8894e6f4189a20d",
+      "mappingSha256": "c310a685e1d55a2222c118dad728cda0d80f1037a5c1f107b7a508a28fb5ca4a",
+      "rules": {
+        "count": 0,
+        "sha256": "4d259df4726db9afbc29e0f51331ecea33a21979f4100a6ed61e2945ca6eb505"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "DOC-D08-D10",
+        "DOC-D09-PRAZO",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "CONTRATO",
+      "modelKey": "CT_CONTRATO_PRESTACAO_SERVICOS",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "contrato",
+      "scope": {
+        "nature": "servicos"
+      },
+      "origin": "FONTE_COMPILADA_COM_EDICAO_CURADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "e3b68d4d776ab9ae49aa1c12408deee48b9a213d16dcf5a4f22c8aabb9898672",
+      "semanticHash": "fc88792f04dfbf87e7e166bb455411885f0f17ed18b5120983825f5940dd7089",
+      "catalogVersion": "contrato-prestacao-servicos/1.0.0-draft.c3",
+      "catalogSha256": "11c10363150f80e8fa5eeab78f5d57f1ee8c50a13294d9cc769049d5045eccba",
+      "mappingSha256": "e767b1da73d7bfcccde8d05d0526f7755f5c55b0980de805d69d1bec309fc5a9",
+      "rules": {
+        "count": 0,
+        "sha256": "5139c578fead521dfa1c97ce3dc7ba9d8bbd8a782b7fcef5c48d1a39f5f9476a"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "DOC-D08-D10",
+        "DOC-D09-PRAZO",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "PARECER",
+      "modelKey": "PJ_PARECER_JURIDICO_CONTRATACOES",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "parecer",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "a49e0574104c3e0b2fdf2b2359d9b10d77803ef1ff4fda3d80ae69610d0660f9",
+      "semanticHash": "eb5366d564e0e2614e6423b7a3eeb95bdd28b2beec5f7c80afed8ddd473cbdb4",
+      "catalogVersion": "parecer-juridico/1.0.0-draft.c2",
+      "catalogSha256": "5a6476cfcb8ac6c091c9becf2a85f59e30eee694e7dc99e0a9dc607a7487f8d3",
+      "mappingSha256": "21c64d2c8e11c4212deaee87512cf82e4343c404a2f89d0a6f5e4c5b316a6615",
+      "rules": {
+        "count": 0,
+        "sha256": "c01636fb7f2d96921ff18502fbf3b9e155fb60a554bcbb7b4c4ef1571adeb77e"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "REGISTRO_DE_PRECOS",
+      "modelKey": "RP_ATA_REGISTRO_PRECOS",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "ata_rp",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "8f9d131e9ca0a4f6b1620155f32eafc348820a009f42926703b1e108c2e08068",
+      "semanticHash": "01f39afb474f46f1af92122a8d2aa00c88ddab7885625bb747b68cb9e1cab912",
+      "catalogVersion": "ata-registro-precos/1.0.0-draft.c2",
+      "catalogSha256": "56c09cb6e9be76597e1106f0c35f578c40c3fc04289db91305963e942b37f1bc",
+      "mappingSha256": "52d4e1d914fd4479c21dc4e286a2eeaff906c850463d080677bd4a926d383557",
+      "rules": {
+        "count": 0,
+        "sha256": "1d4628ee7670077502f5da3c8fc39c5ed45ee275b31357a466ee9c5f55a92dfa"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "BLOQUEADO_JURIDICO",
+      "note": "SRP_WITHOUT_ATA_LOCAL_PRACTICE",
+      "decisions": [
+        "ARP-SRP",
+        "JUR-REV",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "TERMO_CONTRATUAL",
+      "modelKey": "TA_TERMO_ADITIVO",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "aditivo",
+      "scope": {},
+      "origin": "FONTE_COMPILADA_COM_EDICAO_CURADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "e4436499fc39efd771594f463e7954850ffda1bb7481d563039ea7bd6419dc7b",
+      "semanticHash": "6c322d88d3b82b59320fd556c94db9b34df137f4a03e8d78a6dccfbd291451b3",
+      "catalogVersion": "termo-aditivo/1.0.0-draft.c3",
+      "catalogSha256": "eff3a824c2fbdc8d750b77663689707917e04c9d04fd0b30881fd4fd702bd23e",
+      "mappingSha256": "76beb7f0ffc33e770d521153cc25790b792533cf8e8a7861ce87d642644a6d50",
+      "rules": {
+        "count": 0,
+        "sha256": "334d9c9ea2f5962b308930413dba88e011d4a708943857395c21e61beb42d60e"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "DOC-D11",
+        "ACT-D07",
+        "ACT-DISPENSA",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "TERMO_CONTRATUAL",
+      "modelKey": "AP_TERMO_APOSTILAMENTO",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "apostilamento",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "91d04bc39ce960ed6e8e6570582f4de12a09e751225f6a31869ee20cdd462bf2",
+      "semanticHash": "2eb6b3ae5016bcb06330ab3874e8227b415671fad2af3d1e76ae53de38db4757",
+      "catalogVersion": "termo-apostilamento/1.0.0-draft.c3",
+      "catalogSha256": "3795b1feb916bde98cbb240cd34fcea7ac38333cbce6eea0b8c2ea8f232cd349",
+      "mappingSha256": "bb4ae941b1d05b9e7a7e5e60eb03b809d1ca65579012e42cae14123c02f35e77",
+      "rules": {
+        "count": 0,
+        "sha256": "cd729e2e3378f5f4641a351a74d66ef8eaaad357f5d54862fcdb80e3d25d11bc"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "ACT-INDICE",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-SERIE-INDICE"
+      ]
+    },
+    {
+      "family": "TERMO_CONTRATUAL",
+      "modelKey": "EX_TERMO_EXTINCAO_CONTRATUAL",
+      "sourceLogicalVersion": "1.0.0-draft",
+      "documentKind": "extincao",
+      "scope": {},
+      "origin": "FONTE_COMPILADA",
+      "derivedFrom": null,
+      "supersededBy": [],
+      "sourceSha256": "dd37bd92a9424a1c59a11714568dfea25ae80c3dfc7ee7ee36ccba836cf98f73",
+      "semanticHash": "20dcd8892891fddc5fd9882a33d9e14e5c5395d41af8f9cb359729153b1b23f9",
+      "catalogVersion": "termo-extincao-contratual/1.0.0-draft.c2",
+      "catalogSha256": "1d4372f1cf5086cb351bbbf6b7fd44c3b9455d04e0eef6190ff9a040565f2730",
+      "mappingSha256": "9d8d292ec54cb5b6a9a484a814455bee3600f265017a83498da458caa9eeefea",
+      "rules": {
+        "count": 0,
+        "sha256": "3b003bb469f7cb969769e315949511d95bc946eaf0207f9508d89382d140d1fc"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "ACT-EXTINCAO-PUB",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_BLL",
+      "sourceLogicalVersion": "1.0.2-draft.dr01",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "eletronica",
+        "platform": "bll"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.2-draft",
+      "supersededBy": [],
+      "sourceSha256": "6795b2abc858660d5658d8ce55afa3633cdbab772e1a7e32fd771cec43997904",
+      "semanticHash": "aa9d22e3d65c69afaa9bb0946e942af1d9477a9499bd42116e9b4a0bfa1c15b3",
+      "catalogVersion": "edital-pregao-eletronico-bll/1.0.2-draft.c3.dr01",
+      "catalogSha256": "b6ef8aeee73a2c05a4dcf9e958447e8622273f2fc42736f3ed217c741fa39014",
+      "mappingSha256": "1e5984f637e77829810fd5c6bc1141657af26a86d02e6c9ebde2085613abe98b",
+      "rules": {
+        "count": 13,
+        "sha256": "b0f78c68f915021aa16c584d35186fb73521d406487622db1e6bc9612f55a84c"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "SEM_ROTA",
+      "technicalStatus": "RETIDO",
+      "note": "fora de promoção; aguarda OWN-01 (implica o delta da 1.0.2)",
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-02",
+        "OWN-01",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-NATUREZA-PREGAO"
+      ]
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_COMPRASGOV",
+      "sourceLogicalVersion": "1.0.0-draft.dr01",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "eletronica",
+        "platform": "compras-gov"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft",
+      "supersededBy": [],
+      "sourceSha256": "d499a98d6139dd26e3b025064b7e017eaffce302fdd485ba10db8e595940bab7",
+      "semanticHash": "35b4b4e9bdf389c62a05796a68dc41114fc57864bf1ffc9f376977c6c987d9af",
+      "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01",
+      "catalogSha256": "8a7cb15ba5483e32fd361d895d2ab66d417a18caf20db09910c245a852fe21fa",
+      "mappingSha256": "8a8a43a63c4882deb620c9bf0446ccbe8fffb8dbb007c2684168a7fbd421bde3",
+      "rules": {
+        "count": 12,
+        "sha256": "49323c35825b07fdc380be27f85018b166ba038cab322a622229f68fbfdc8585"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-02",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-NATUREZA-PREGAO"
+      ]
+    },
+    {
+      "family": "EDITAL_PREGAO",
+      "modelKey": "EDITAL_PREGAO_PRESENCIAL",
+      "sourceLogicalVersion": "1.0.0-draft.dr01",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "pregao",
+        "form": "presencial"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft",
+      "supersededBy": [],
+      "sourceSha256": "dcbf42bdb8d613fbc6169c29fdf61fc706d7873cda30c507422fd63750ecf3f9",
+      "semanticHash": "16f374a0f6580fff36590fbea7103159bd62a9dc6b66aa3da1795c8d8412f8e9",
+      "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2.dr01",
+      "catalogSha256": "42f3fc3e2258d59adfc40fbb2a1118ed2a8bbba89ee5a5219c431417b28c9b49",
+      "mappingSha256": "2a505af8c862ca167559fa7061304f930c631719ba084e7afe1464abb8c684ac",
+      "rules": {
+        "count": 12,
+        "sha256": "93929db26b5ef5105ddd52adb7d84861a6feb1f7cfa4bdefd1db5e9582b41da4"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-01",
+        "PORT-02",
+        "PORT-03",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-NATUREZA-PREGAO"
+      ]
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_BLL",
+      "sourceLogicalVersion": "1.0.1-draft.dr01",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "eletronica",
+        "platform": "bll"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.1-draft",
+      "supersededBy": [],
+      "sourceSha256": "bf24b8f013fb47cb6458bcd4f70054ac86dd0ab754e2319108a15ac556b3688b",
+      "semanticHash": "912e7e5536d2b2052c10aa87fe32b59aa2a3e38c72b598a33105024193b6113d",
+      "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2.dr01",
+      "catalogSha256": "30828e12380543196d738bca85314cd83fa41d962fd6cb16f72955f8a8f3fdd5",
+      "mappingSha256": "c87d98e14483a21b3c081811b6369f30982e4e2405859266bcba9f680d497dda",
+      "rules": {
+        "count": 18,
+        "sha256": "2e98f92be13354b7c775af42f5a77ce2b3f0a7f1e3da62b4a529b3a9b0812aa7"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-04",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-DOCREF-CONDICIONAL"
+      ]
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV",
+      "sourceLogicalVersion": "1.0.1-draft.dr01",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "eletronica",
+        "platform": "compras-gov"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.1-draft",
+      "supersededBy": [],
+      "sourceSha256": "41ea00abba4f1d5e06df0b106e43125084fae10ab98768fc7a87ac42fca30900",
+      "semanticHash": "fde45d72523cd37ddb8f3d3dcfcdcdb8c77e694a75be1a5279c84d9becea0236",
+      "catalogVersion": "edital-concorrencia-eletronica-comprasgov/1.0.1-draft.c2.dr01",
+      "catalogSha256": "32b6d42c536c48aedfdefb6f7e43636d841891481b7859ce837320ce00f92678",
+      "mappingSha256": "07001018a9e9d44ff455ecc23a507c420da75be60214b346ada4660359057b18",
+      "rules": {
+        "count": 18,
+        "sha256": "026d6e676e1a8b7c403a30bc1b540e1d101f82bafc7591b7e440d35f654d3391"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-04",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-DOCREF-CONDICIONAL"
+      ]
+    },
+    {
+      "family": "EDITAL_CONCORRENCIA",
+      "modelKey": "EDITAL_CONCORRENCIA_PRESENCIAL",
+      "sourceLogicalVersion": "1.0.1-draft.dr01",
+      "documentKind": "edital",
+      "scope": {
+        "modality": "concorrencia",
+        "form": "presencial"
+      },
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.1-draft",
+      "supersededBy": [],
+      "sourceSha256": "b44d17090297181aa03daf3f1390eccb25c7f780ccaa8d3e5e786095dffa81ab",
+      "semanticHash": "35024301691487f3538e96a74248d693248541aad6985ac5dd4cff617b4225ce",
+      "catalogVersion": "edital-concorrencia-presencial/1.0.1-draft.c2.dr01",
+      "catalogSha256": "0e354d4f7c128371e747a007dcbfcdfe8f924a1de7eb30b0dedb5301a4e3a5c1",
+      "mappingSha256": "8a9f64ffd3e6614f6f864124dd9a5340a4788813ec1ed50708eec3c8c7814618",
+      "rules": {
+        "count": 20,
+        "sha256": "caa9329c31ecff544a23faf312566c72de94c2a8ca66a7b259519e7ad21d32c1"
+      },
+      "blockDocRefs": [
+        "TR"
+      ],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO_COM_LIMITE",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "JUR-01",
+        "D07-a",
+        "JUR-06",
+        "PORT-01",
+        "PORT-04",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-DOCREF-CONDICIONAL"
+      ]
+    },
+    {
+      "family": "PLANEJAMENTO",
+      "modelKey": "PP_PESQUISA_PRECOS",
+      "sourceLogicalVersion": "1.0.0-draft.dr01",
+      "documentKind": "pesquisa_precos",
+      "scope": {},
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft",
+      "supersededBy": [],
+      "sourceSha256": "7d413dd7fd567cf2785e0962ce93122700fbd949a7322dfe423ace83847f3e1d",
+      "semanticHash": "c9a759c93071df3f090a3271d80d75ec976f266dbd5372941867e7a89f09a842",
+      "catalogVersion": "pesquisa-precos/1.0.0-draft.c3.dr01",
+      "catalogSha256": "d7fd350152f1774bf240c8927cbecfe02d308d7c230ef952beb826741bad3471",
+      "mappingSha256": "72a9fed25f0ab5e65a8d4d08878b42eea17703057e3047d921fff0d316ce655f",
+      "rules": {
+        "count": 0,
+        "sha256": "407cc22b350632f21c49efcb3e1c29db383e0baacdcfcd23572bfbde21b738b4"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": false,
+      "distributed": true,
+      "registration": "CATALOGO_DA_PLATAFORMA",
+      "technicalStatus": "DISTRIBUIDO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "ACERVO"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "PLANEJAMENTO",
+      "modelKey": "TR_TERMO_REFERENCIA_BENS_SERVICOS",
+      "sourceLogicalVersion": "1.0.0-draft.dr01",
+      "documentKind": "tr",
+      "scope": {},
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft",
+      "supersededBy": [],
+      "sourceSha256": "bd1d8b62210f417cc0ea2c660704e82ec38c17d0c8a14b1150eff830ea01fb1b",
+      "semanticHash": "e78c12a38f16776d1bede3d47f421e01164fca30ee8fcbbbeb5be36e08d67429",
+      "catalogVersion": "tr-bens-servicos/1.0.0-draft.c3.dr01",
+      "catalogSha256": "6b1e6e0524747d1c969172930a8391cab63c0852c202c0119c680306172fe916",
+      "mappingSha256": "254f79e80579827725e91b948bd5f3287473d5d97a0cf447796c013fd34c78f0",
+      "rules": {
+        "count": 1,
+        "sha256": "64c4af993f0b782a481c472ede3dc0639d2c3107e5693a24622744c0525a36d8"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": false,
+      "distributed": true,
+      "registration": "CATALOGO_DA_PLATAFORMA",
+      "technicalStatus": "DISTRIBUIDO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "PORT-06",
+        "ACERVO"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "PLANEJAMENTO",
+      "modelKey": "PB_PROJETO_BASICO_ENGENHARIA",
+      "sourceLogicalVersion": "1.0.0-draft.dr01",
+      "documentKind": "projeto_basico",
+      "scope": {},
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft",
+      "supersededBy": [],
+      "sourceSha256": "db6413af57028eb399eaed6f37fcaf65908b5718a3514197c3a973dfe1b8e1ee",
+      "semanticHash": "d13577ddf2f496bf70c4f308bb67ba99e1f69e3636076138d4e74743027d1a73",
+      "catalogVersion": "projeto-basico/1.0.0-draft.c3.dr01",
+      "catalogSha256": "dbc31ddd9b4fbeb8920b90980048b70b52b07529c01b03ecb498a3c14a707fe1",
+      "mappingSha256": "48e12302aef0b090123557126391d0a5d595172af6943b5882bf61d2f4a56546",
+      "rules": {
+        "count": 1,
+        "sha256": "481dc6559bd7a6d1d58251addcb2ca65ea498f2181447caaea68004ce02c90a5"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "PRONTO_PARA_REVISAO",
+      "note": null,
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "ENG-01",
+        "ACERVO",
+        "OWN-02",
+        "OWN-DIST"
+      ],
+      "gaps": []
+    },
+    {
+      "family": "CONTRATACAO_DIRETA",
+      "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
+      "sourceLogicalVersion": "1.0.0-draft.dr01",
+      "documentKind": "contr_direta",
+      "scope": {},
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft",
+      "supersededBy": [
+        "1.0.0-draft.dr01.cdp1"
+      ],
+      "sourceSha256": "873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2",
+      "semanticHash": "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62",
+      "catalogVersion": "contratacao-direta/1.0.0-draft.c3.dr01",
+      "catalogSha256": "c2eb833b6beb743e59ff5778ca72c7573ce489b4b97190c68e07576221d6e51e",
+      "mappingSha256": "409c98c866c4b7f449a940566a6f36da426bf93df9688213fcc67f4d7b7a9294",
+      "rules": {
+        "count": 0,
+        "sha256": "f4aa72514a10a8e533b66a2b0fe2c7064b3f32bda5d206ed7c11354cfc5c262e"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO",
+      "technicalStatus": "RETIDO",
+      "note": "fora de promoção; aguarda JUR-05/D12 e D12-TESE",
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "D12-TESE",
+        "PORT-05",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-PB-NA-DIRETA"
+      ]
+    },
+    {
+      "family": "CONTRATACAO_DIRETA",
+      "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
+      "sourceLogicalVersion": "1.0.0-draft.dr01.cdp1",
+      "documentKind": "contr_direta",
+      "scope": {},
+      "origin": "DERIVADA_POR_PATCHES",
+      "derivedFrom": "1.0.0-draft.dr01",
+      "supersededBy": [],
+      "sourceSha256": "873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2",
+      "semanticHash": "9a140bfb571ef932ca3064d9041cc59fc3cab8d0bf0f9d2035818822fbc4b4ce",
+      "catalogVersion": "contratacao-direta/1.0.0-draft.c3.dr01.cdp1",
+      "catalogSha256": "bb209dfd19d336eb09f38be4495cd74f5f1682076562c3f6430d263cf85bc912",
+      "mappingSha256": "38e9b21b0a7058e3f9cdef39e934446bc8107e17cfdbde92c866f68a1d756fb5",
+      "rules": {
+        "count": 0,
+        "sha256": "ac64078aa5d7e2658371a1e7df6aa3b9bbf459ed6727d2cdbcb7142095973271"
+      },
+      "blockDocRefs": [],
+      "legalReview": "PENDENTE_REVISAO_JURIDICA",
+      "candidate": true,
+      "distributed": false,
+      "registration": "ALLOWLIST_RASCUNHO_DESTINO_EXATO",
+      "technicalStatus": "RETIDO",
+      "note": "fora de promoção; registro restrito ao destino exato do pino, preservado em rascunho",
+      "decisions": [
+        "JUR-REV",
+        "JUR-05",
+        "D12-TESE",
+        "PORT-05",
+        "OWN-DIST"
+      ],
+      "gaps": [
+        "GAP-PB-NA-DIRETA"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "id": "JUR-05",
+      "owners": [
+        "JURIDICO"
+      ],
+      "question": "Aceitar, ajustar ou rejeitar cada redação proposta: candidatas DR01 (D02 a D07 e D12) e notas D01/D03, uma vez por cláusula compartilhada.",
+      "alternatives": [
+        "aceitar a redação proposta",
+        "ajustar a redação",
+        "rejeitar e manter a redação da base"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md",
+          "needle": "JUR-05/D01–D07,D12"
+        }
+      ]
+    },
+    {
+      "id": "JUR-REV",
+      "owners": [
+        "JURIDICO"
+      ],
+      "question": "Revisão jurídica do texto integral do modelo, pela ficha própria. Decidir cláusulas específicas não encerra esta revisão.",
+      "alternatives": [
+        "sem ressalvas",
+        "com ajustes indicados por cláusula",
+        "recusar o modelo"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_MODELS_LEGAL_REVIEW_PACKAGE_2026-12.md",
+          "needle": "## 6. Ficha por modelo"
+        }
+      ]
+    },
+    {
+      "id": "JUR-01",
+      "owners": [
+        "JURIDICO",
+        "ORGAO"
+      ],
+      "question": "Existe fundamento para a exclusividade territorial e o ente a adota?",
+      "alternatives": [
+        "não usar o ramo de exclusividade (só prioridade)",
+        "usar com o fundamento próprio indicado no processo"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md",
+          "needle": "| JUR-01 |"
+        }
+      ]
+    },
+    {
+      "id": "D07-a",
+      "owners": [
+        "JURIDICO",
+        "CURADORIA"
+      ],
+      "question": "Como tratar \"lote\" no limite de benefícios ME/EPP e em que forma (texto único ou condicional)?",
+      "alternatives": [
+        "manter o texto único por item",
+        "incluir tratamento expresso de lote",
+        "ramo condicional item × lote"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md",
+          "needle": "| D07-a |"
+        }
+      ]
+    },
+    {
+      "id": "JUR-06",
+      "owners": [
+        "JURIDICO"
+      ],
+      "question": "A redação fixa dos itens 1.4/20.2 é adequada e os editais precisam de ramo para adjudicação global?",
+      "alternatives": [
+        "manter sem ramo global",
+        "criar ramo global em nova revisão candidata",
+        "ajustar a redação de 1.4/20.2"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/MODEL_ENABLEMENT_FAST_01_AVAILABILITY_ROADMAP.md",
+          "needle": "JUR-06 (adequação da redação fixa de 1.4/20.2"
+        }
+      ]
+    },
+    {
+      "id": "D12-TESE",
+      "owners": [
+        "JURIDICO"
+      ],
+      "question": "A tese da ADI 6890, no inteiro teor, confirma a redação do ramo emergencial da contratação direta?",
+      "alternatives": [
+        "confirma",
+        "confirma com ajuste",
+        "não confirma"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md",
+          "needle": "| D12-tese |"
+        }
+      ]
+    },
+    {
+      "id": "ENG-01",
+      "owners": [
+        "ENGENHARIA",
+        "JURIDICO"
+      ],
+      "question": "Em que condições se admite o projeto executivo posterior (D05) e a exceção do art. 18, § 3º?",
+      "alternatives": [
+        "vedar o ramo de projeto executivo posterior",
+        "admitir faseado, com aprovação prévia de cada etapa",
+        "admitir só na hipótese do art. 18, § 3º demonstrada"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md",
+          "needle": "| ENG-01 |"
+        }
+      ]
+    },
+    {
+      "id": "DOC-D08-D10",
+      "owners": [
+        "JURIDICO"
+      ],
+      "question": "Aceitar as redações c3 dos contratos: divulgação no PNCP (D08), liquidação × pagamento (D09) e coerência com o edital (D10).",
+      "alternatives": [
+        "aceitar",
+        "ajustar",
+        "recusar e pedir nova redação (a anterior, c2, foi tratada como erro no pacote de revisão)"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "### DOC-D08"
+        },
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "### DOC-D09"
+        },
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "### DOC-D10"
+        }
+      ]
+    },
+    {
+      "id": "DOC-D09-PRAZO",
+      "owners": [
+        "ORGAO",
+        "JURIDICO"
+      ],
+      "question": "Há prazo de liquidação próprio do órgão a constar do contrato?",
+      "alternatives": [
+        "remeter aos documentos da contratação ou regulamento (redação atual)",
+        "criar variável própria com o prazo institucional"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "Prazo de liquidação próprio (DOC-D09)"
+        }
+      ]
+    },
+    {
+      "id": "DOC-D11",
+      "owners": [
+        "JURIDICO"
+      ],
+      "question": "Aceitar no aditivo a divulgação no PNCP (D08) e a separação entre valor inicial atualizado (base do art. 125) e valor vigente (D11).",
+      "alternatives": [
+        "aceitar",
+        "ajustar"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "### DOC-D11"
+        }
+      ]
+    },
+    {
+      "id": "ACT-D07",
+      "owners": [
+        "JURIDICO",
+        "ORGAO"
+      ],
+      "question": "O número do parecer precisa constar do próprio termo aditivo?",
+      "alternatives": [
+        "não: vínculo por versão exata no registro de formalização (redação atual)",
+        "sim: exige desenho próprio para não invalidar a versão examinada"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "### ACT-D07"
+        }
+      ]
+    },
+    {
+      "id": "ACT-EXTINCAO-PUB",
+      "owners": [
+        "JURIDICO"
+      ],
+      "question": "Qual o regime de publicidade do termo de extinção (o modelo ainda cita \"extrato deste termo\")?",
+      "alternatives": [
+        "manter a divulgação por extrato",
+        "alinhar à redação D08 (divulgação do instrumento no PNCP)"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "Publicidade do termo de extinção"
+        }
+      ]
+    },
+    {
+      "id": "ACT-DISPENSA",
+      "owners": [
+        "JURIDICO",
+        "ORGAO"
+      ],
+      "question": "Em que hipóteses a análise jurídica prévia é dispensável no órgão (art. 53, § 5º)?",
+      "alternatives": [
+        "há ato da autoridade jurídica máxima definindo as hipóteses",
+        "não há ato: o parecer é exigido em todo termo"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md",
+          "needle": "Hipóteses de dispensa da análise jurídica (art. 53, § 5º)"
+        }
+      ]
+    },
+    {
+      "id": "ACT-INDICE",
+      "owners": [
+        "OWNER_PLATAFORMA",
+        "JURIDICO"
+      ],
+      "question": "Qual a fonte oficial da série do índice e quem responde pelo cálculo do reajuste por apostila? Índice e data-base já são campos governados.",
+      "alternatives": [
+        "integrar série oficial com cálculo rastreável",
+        "aceitar percentual informado por pessoa, com memória de cálculo anexa",
+        "manter o reajuste por apostila bloqueado"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_MODELS_LEGAL_REVIEW_PACKAGE_2026-12.md",
+          "needle": "não há série oficial integrada"
+        },
+        {
+          "file": "server/domain/institutionalTemplates/models/termo-apostilamento/catalog.v2.json",
+          "needle": "PENDÊNCIA BLOQUEANTE para produção"
+        }
+      ]
+    },
+    {
+      "id": "ARP-SRP",
+      "owners": [
+        "JURIDICO",
+        "ORGAO"
+      ],
+      "question": "No registro de preços do órgão a formalização exige Ata ou a prática de contrato sem ata é admissível? Se a Ata for exigível: pode vir de contratação direta, admite adesão (e em que prazo) e qual o marco para assinatura?",
+      "alternatives": [
+        "Ata exigível: revisar o pacote antes de qualquer promoção",
+        "contrato sem ata admissível: a Ata segue fora do catálogo"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_MODELS_LEGAL_REVIEW_PACKAGE_2026-12.md",
+          "needle": "SRP_WITHOUT_ATA_LOCAL_PRACTICE"
+        }
+      ]
+    },
+    {
+      "id": "ACERVO",
+      "owners": [
+        "CURADORIA",
+        "OWNER_PLATAFORMA"
+      ],
+      "question": "Levar as notas internas corrigidas à fonte congelada, em nova versão do Modelo-Mestre?",
+      "alternatives": [
+        "gerar nova versão da fonte",
+        "manter a fonte e conservar o delta só por conjunto de patches"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md",
+          "needle": "| ACERVO |"
+        }
+      ]
+    },
+    {
+      "id": "OWN-01",
+      "owners": [
+        "OWNER_PLATAFORMA"
+      ],
+      "question": "O delta da BLL 1.0.2 (dados de publicação diferidos) é aceito? A DR01 da BLL depende dele.",
+      "alternatives": [
+        "aceitar 1.0.2 e seguir para a DR01",
+        "manter só a 1.0.1",
+        "derivar as correções diretamente da 1.0.1 em nova candidata"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md",
+          "needle": "Promover a DR01 da BLL implica aceitar o delta da 1.0.2"
+        }
+      ]
+    },
+    {
+      "id": "OWN-02",
+      "owners": [
+        "OWNER_PLATAFORMA",
+        "ORGAO"
+      ],
+      "question": "Registrar a candidata num órgão sintético autorizado e, depois, publicar e vincular internamente?",
+      "alternatives": [
+        "autorizar o registro como rascunho",
+        "aguardar a revisão jurídica"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/MODEL_ENABLEMENT_FAST_01_AVAILABILITY_ROADMAP.md",
+          "needle": "OWN-02 (registro/publicação/binding das candidatas)"
+        }
+      ]
+    },
+    {
+      "id": "OWN-DIST",
+      "owners": [
+        "OWNER_PLATAFORMA"
+      ],
+      "question": "Incluir o modelo na distribuição da plataforma (novo pino exato, em entrega própria)?",
+      "alternatives": [
+        "incluir por lote, por família",
+        "incluir individualmente",
+        "não incluir agora"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/MODEL_ONBOARDING_FAST_01_DISTRIBUTION_MATRIX.md",
+          "needle": "## 4. Ato futuro para incluir um pacote"
+        }
+      ]
+    },
+    {
+      "id": "PORT-01",
+      "owners": [
+        "CURADORIA",
+        "JURIDICO"
+      ],
+      "question": "No presencial, o protocolo antecipado dos envelopes pode terminar no mesmo dia da sessão?",
+      "alternatives": [
+        "exigir dia anterior (regra atual da Concorrência Presencial) também no Pregão Presencial",
+        "admitir o mesmo dia, como sugere o catálogo da própria Concorrência (\"Anterior ou igual à abertura\"), e ajustar a regra dela",
+        "comparar data e hora (depende do motor de regras)"
+      ],
+      "references": [
+        {
+          "file": "server/domain/institutionalTemplates/models/edital-pregao-presencial/catalog.v2.json",
+          "needle": "Anterior à data/horário da sessão"
+        },
+        {
+          "file": "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/rules.json",
+          "needle": "R_PROTOCOLO_ANTECIPADO_ANTES_DA_SESSAO"
+        }
+      ]
+    },
+    {
+      "id": "PORT-02",
+      "owners": [
+        "CURADORIA",
+        "JURIDICO",
+        "OWNER_PLATAFORMA"
+      ],
+      "question": "Como impedir que um edital de Pregão sirva a obra, serviço especial de engenharia ou serviço técnico especializado de natureza predominantemente intelectual (art. 29, parágrafo único)?",
+      "alternatives": [
+        "nova revisão candidata dos três editais com a natureza do objeto no catálogo e regra governada",
+        "checagem comum no motor pela natureza governada do processo",
+        "manter como orientação e decisão humana da modalidade"
+      ],
+      "references": [
+        {
+          "file": "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/rules.json",
+          "needle": "R_NATUREZA_OBJETO_COMUM_VEDADA"
+        }
+      ]
+    },
+    {
+      "id": "PORT-03",
+      "owners": [
+        "JURIDICO",
+        "CURADORIA"
+      ],
+      "question": "O Pregão Presencial deve perguntar e vedar transferência voluntária da União, como faz a Concorrência Presencial?",
+      "alternatives": [
+        "levar a mesma decisão e regra a uma nova revisão candidata",
+        "manter a diferença, com justificativa registrada"
+      ],
+      "references": [
+        {
+          "file": "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/rules.json",
+          "needle": "R_PRESENCIAL_VEDADO_RECURSOS_UNIAO"
+        }
+      ]
+    },
+    {
+      "id": "PORT-04",
+      "owners": [
+        "CURADORIA",
+        "JURIDICO",
+        "ENGENHARIA"
+      ],
+      "question": "Como a Concorrência de obra deve citar o Projeto Básico no Anexo I (o item 1.1.1 o prevê, mas a referência exata do anexo só aceita Termo de Referência)?",
+      "alternatives": [
+        "nova revisão candidata com Anexo I condicional, após o motor aceitar referência condicional",
+        "modelo próprio de concorrência para obras",
+        "restringir por regra os modelos atuais a bens e serviços especiais"
+      ],
+      "references": [
+        {
+          "file": "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/rules.json",
+          "needle": "R_DOC_DEFINICAO_OBRA_EXIGE_PB"
+        }
+      ]
+    },
+    {
+      "id": "PORT-05",
+      "owners": [
+        "CURADORIA",
+        "JURIDICO",
+        "ENGENHARIA"
+      ],
+      "question": "A instrução da contratação direta deve citar o Projeto Básico quando o objeto for obra ou serviço de engenharia?",
+      "alternatives": [
+        "variante de catálogo com a citação do Projeto Básico",
+        "manter o Termo de Referência só para obra ou serviço comum de engenharia na hipótese do art. 18, § 3º, demonstrada no estudo técnico"
+      ],
+      "references": [
+        {
+          "file": "docs/audits/DOC_MODELS_RECONCILIATION_2026-12.md",
+          "needle": "o catálogo da Direta ainda cita o TR"
+        }
+      ]
+    },
+    {
+      "id": "PORT-06",
+      "owners": [
+        "CURADORIA",
+        "ENGENHARIA",
+        "JURIDICO"
+      ],
+      "question": "O Termo de Referência de bens e serviços pode servir a serviço especial de engenharia? Hoje só recusa obra, enquanto as Concorrências exigem Projeto Básico para os dois.",
+      "alternatives": [
+        "estender a recusa a serviço especial de engenharia (altera regra de modelo distribuído)",
+        "manter, com justificativa registrada"
+      ],
+      "references": [
+        {
+          "file": "server/domain/institutionalTemplates/models/tr-bens-servicos/rules.json",
+          "needle": "R_TR_BENS_SERVICOS_NAO_APLICA_A_OBRA"
+        },
+        {
+          "file": "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/rules.json",
+          "needle": "R_DOC_DEFINICAO_OBRA_EXIGE_PB"
+        }
+      ]
+    }
+  ],
+  "technicalGaps": {
+    "GAP-DOCREF-CONDICIONAL": "Para obra, o item 1.1.1 diz que o Anexo I é o projeto básico, mas o anexo tem título e referência exata só de Termo de Referência: o Projeto Básico oficial não pode ser citado. O Anexo I condicional depende de o motor comum deixar de exigir pino de `docRef` em ramo não selecionado e de nova revisão candidata.",
+    "GAP-NATUREZA-PREGAO": "O catálogo do edital não declara `processo.naturezaObjeto`; nenhuma regra governada pode recusar obra.",
+    "GAP-PB-NA-DIRETA": "O catálogo da instrução da contratação direta cita só o Termo de Referência.",
+    "GAP-SERIE-INDICE": "Não há série oficial do índice nem cálculo da variação: o percentual do reajuste por apostila não pode ser digitado como se fosse calculado. A ficha F.17 mantém a produção bloqueada."
+  }
+}

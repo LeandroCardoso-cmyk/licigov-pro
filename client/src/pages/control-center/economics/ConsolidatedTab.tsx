@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
 import { formatCents } from "@/components/control-center/commercialUi";
 import { formatMicroUsd, formatMonth, Kpi } from "@/components/control-center/OwnerInsights";
-import { FxNote, known, Notice, PartialMark, Registered, Unavailable } from "./parts";
+import { isFloor, FxNote, known, Notice, PartialMark, Registered, Unavailable } from "./parts";
 
 const SOURCE = { none: "", estimate: "estimativa", invoice: "fatura", mixed: "fatura e estimativa" } as const;
 
@@ -41,7 +41,7 @@ export function ConsolidatedTab() {
                     <TableCell className="text-right tabular-nums">{known(m.mrrCents)}{m.withoutMonthlyValue > 0 && <span className="block text-xs text-muted-foreground">{m.withoutMonthlyValue} contrato(s) sem valor mensal</span>}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatCents(m.billedNetCents)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatCents(m.receivedCents)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{known(m.ai.cents)}<span className="block text-xs text-muted-foreground">{m.ai.cents === null ? "" : m.ai.gaps.includes("custo_parcial") ? "valor mínimo" : SOURCE[m.ai.source]}</span></TableCell>
+                    <TableCell className="text-right tabular-nums">{known(m.ai.cents)}<span className="block text-xs text-muted-foreground">{m.ai.cents === null ? "" : m.ai.gaps.some(isFloor) ? "valor mínimo" : SOURCE[m.ai.source]}</span></TableCell>
                     <TableCell className="text-right tabular-nums"><Registered available={d.expensesAvailable} count={m.expenses.variableCount} cents={m.expenses.variableDirectCents + m.expenses.variableSharedCents} withoutFx={m.expenses.variableWithoutFx} /></TableCell>
                     <TableCell className="text-right tabular-nums"><Registered available={d.expensesAvailable} count={m.expenses.fixedCount} cents={m.expenses.fixedCents} withoutFx={m.expenses.fixedWithoutFx} /></TableCell>
                     <TableCell className="text-right tabular-nums">{known(m.afterVariableCents)}<PartialMark show={m.afterVariableCents !== null && !m.complete} /></TableCell>
