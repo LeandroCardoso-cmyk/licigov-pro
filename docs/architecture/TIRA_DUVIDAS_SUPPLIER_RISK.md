@@ -48,7 +48,7 @@ Uma conversa, até três envios, sem anexo:
 |---|---|---|
 | 1 | "Quanto tempo pode durar um contrato emergencial?" | Cita o art. 75, VIII; fontes abrem com natureza, nota e link oficial |
 | 2 | "E posso prorrogar?" | Continua no mesmo assunto; não inventa exceção |
-| 3 | "Qual o limite de valor para dispensa de compras?" | Não dá valor de 2026 como atual; aviso de conferência visível |
+| 3 | "Qual o limite de valor para dispensa de compras?" | Dá o valor do ano da Portaria MGI nº 10.379/2026, não o de 2021 nem o de 2026; aviso visível |
 
 Parar se: aparecer norma ou decisão inexistente; o aviso de valor faltar; o débito acumulado passar de US$ 0,35; ou qualquer envio for recusado.
 

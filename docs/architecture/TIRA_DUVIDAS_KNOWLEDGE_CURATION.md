@@ -1,6 +1,6 @@
 # Tira-Dúvidas — curadoria do conhecimento
 
-> Curadoria `2027-01-01.v2`. Mapeia o que o Tira-Dúvidas lê, de onde vem, o que foi conferido e o que falta. Conferir fonte aqui é
+> Curadoria `2027-01-01.v3`. Mapeia o que o Tira-Dúvidas lê, de onde vem, o que foi conferido e o que falta. Conferir fonte aqui é
 > trabalho de engenharia, não validação jurídica: o gabarito ainda depende do Owner e, quando preciso, de profissional jurídico.
 
 ## Como funciona
@@ -23,7 +23,7 @@ Não há segundo acervo, banco, índice semântico nem motor. Os temas só apont
 
 | Fonte | Natureza | Situação conferida | Uso no Tira-Dúvidas |
 |---|---|---|---|
-| Lei nº 14.133/2021 | Norma nacional | Consolidação sem as Leis nº 15.266/2025 (arts. 79, 87, 174 e 175) e nº 15.471/2026 (ao menos art. 75, XVI) | Base; avisa nos quatro artigos da primeira lei e no art. 75, XVI |
+| Lei nº 14.133/2021 | Norma nacional | Consolidação sem as Leis nº 15.266/2025 (arts. 79, 87, 174 e 175) e nº 15.471/2026 (art. 75, XVI) | Base; avisa nos quatro artigos da primeira lei e no art. 75, XVI |
 | LC nº 123/2006 | Norma nacional | Traz a LC nº 238/2026, com efeitos desde 1º/01/2027 | Só em pergunta sobre ME/EPP; redação escolhida pela data |
 | Decreto nº 11.462/2023 | Norma federal | Administração federal | Só em registro de preços |
 | IN SEGES/ME nº 65/2021 | Norma federal | Administração federal; referência para município | Só em pesquisa de preços |
@@ -34,22 +34,23 @@ Não há segundo acervo, banco, índice semântico nem motor. Os temas só apont
 
 ## Fichas curadas
 
-Resumos marcados como resumo, com órgão, endereço, data, vigência e alcance. Conferência por busca restrita a páginas oficiais; o arquivo do
-Diário Oficial não foi aberto, porque a rede do ambiente não permite. Atos oficiais não têm proteção autoral (Lei nº 9.610/1998, art. 8º, IV).
+Resumos marcados como resumo, com órgão, endereço, data, vigência e alcance. As duas fichas de valores foram conferidas no texto oficial em
+01/01/2027. As demais foram conferidas por busca restrita a páginas oficiais, sem abrir o Diário Oficial, e a tela diz isso. Atos oficiais não têm
+proteção autoral (Lei nº 9.610/1998, art. 8º, IV).
 
 | Ficha | Fonte | Vigência | Alcance |
 |---|---|---|---|
 | Decreto nº 12.807/2025 (valores de 2026) | [Planalto](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12807.htm) | 1º/01 a 31/12/2026 | Todos os entes |
+| Portaria MGI nº 10.379/2026 (valores de 2027) | [Diário Oficial](https://www.in.gov.br/web/dou/-/portaria-mgi-n-10.379-de-30-de-dezembro-de-2026-753657504) | 1º/01 a 31/12/2027 | Todos os entes |
 | STF, ADI nº 6.890 (recontratação na emergência) | [STF, Informativo 1149](https://www.stf.jus.br/arquivo/informativo/documento/informativo1149.htm) | Sem data registrada na ficha | Todos os entes |
 | Súmula TCU nº 263 | [TCU, 5.5.2](https://licitacoesecontratos.tcu.gov.br/5-5-2-habilitacao-tecnica/) | Sem data registrada | Editada sob a Lei nº 8.666/1993 |
 | Súmula TCU nº 272 | [TCU, 5.5.2](https://licitacoesecontratos.tcu.gov.br/5-5-2-habilitacao-tecnica/) | Sem data registrada | Editada sob a Lei nº 8.666/1993 |
 
-### Valores de 2027
+### Valores anuais
 
-O Decreto nº 12.807/2025 delegou as atualizações seguintes à autoridade máxima do Ministério da Gestão. A imprensa noticiou em 31/12/2026 a
-**Portaria MGI nº 10.379/2026** (DOU de 31/12/2026, seção 1, p. 290), com efeitos desde 1º/01/2027. Nenhuma página oficial com o texto foi
-alcançada, então os valores **não entraram** em ficha nem em resposta: desde 1º/01/2027 a ficha de 2026 sai, o selo baixa e o aviso manda conferir
-no DOU ou no PNCP. Conferido o ato, basta acrescentar a ficha e atualizar `LAST_VERIFIED_VALUES_YEAR`.
+O Decreto nº 12.807/2025 delegou as atualizações seguintes à autoridade máxima do Ministério da Gestão. A **Portaria MGI nº 10.379/2026** (DOU de
+31/12/2026, seção 1, p. 290) traz os valores em vigor desde 1º/01/2027. Só entra na resposta a ficha do ano da pergunta. Sem ficha do ano, o selo
+baixa e o aviso manda conferir no PNCP. Todo fim de ano: conferir o ato no DOU, acrescentar a ficha em `ANNUAL_VALUES_FICHAS` e o aviso do ano.
 
 ## Banco de avaliação
 
@@ -79,8 +80,9 @@ Para repetir: `EVAL_REPORT=1 npx vitest run tira-duvidas-knowledge-evaluation`.
 
 ## Lacunas para decisão do Owner
 
-1. Conferir a Portaria MGI nº 10.379/2026 no DOU e liberar a ficha de 2027.
-2. Atualizar o texto da Lei nº 14.133/2021 no acervo compartilhado (Leis nº 15.266/2025 e nº 15.471/2026). Exige conferência no Planalto.
+1. Confirmar quem confere, todo fim de ano, o ato com os valores do ano seguinte.
+2. Atualizar o texto da Lei nº 14.133/2021 no acervo compartilhado (Leis nº 15.266/2025 e nº 15.471/2026).
+   Conferido no Planalto em 01/01/2027: só mudaram os arts. 75, XVI, 79, 87, 174 e 175, que já têm aviso.
 3. Manual do TCU: substituir a extração ilegível. A licença de reprodução do conteúdo não está confirmada; até lá, só link.
 4. Manual do TCE-PR: autorização de uso e permanência no acervo, já que é de 2021 e de lei revogada.
 5. Endereço e data do Prejulgado nº 27 do TCE-PR.

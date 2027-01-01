@@ -14,8 +14,8 @@ import { allBlocks } from "../domain/knowledge/knowledgeDocument";
 import type { IngestedDocument } from "../domain/officialCorpus/officialCorpusIngestion";
 import type { SourceProvenance } from "../domain/assistantConversation";
 import {
-  CONSULTATION_KNOWLEDGE_VERSION, CORPUS_SOURCE_STATUS, DECRETO_SRP, IN_65, KNOWLEDGE_FICHAS, LAST_VERIFIED_VALUES_YEAR, LC_123, LEI_14133,
-  MANUAL_TCE, MANUAL_TCU, OUTDATED_PARTS, SPECIAL_LAWS, PREJULGADO_27, annualValuesNotice, type KnowledgeFicha, type KnowledgeRef,
+  CONSULTATION_KNOWLEDGE_VERSION, CORPUS_SOURCE_STATUS, DECRETO_SRP, IN_65, KNOWLEDGE_FICHAS, LC_123, LEI_14133,
+  MANUAL_TCE, MANUAL_TCU, ANNUAL_VALUES_FICHAS, OUTDATED_PARTS, SPECIAL_LAWS, PREJULGADO_27, annualValuesNotice, type KnowledgeFicha, type KnowledgeRef,
 } from "../domain/consultationKnowledge/catalog";
 import { articleExcerpts, excerptIdentifier } from "../domain/consultationKnowledge/excerpt";
 import { citationsInQuestion, coversQuestion, foldText, isOutsideDomain, isRevokedNorm, matchTopics } from "../domain/consultationKnowledge/questionAnalysis";
@@ -157,8 +157,8 @@ export function resolveConsultationKnowledge(shared: OfficialCorpusBuildResult, 
   const pinned = entries.length > 0;
   // Trecho fixado com valor em reais da lei nunca vai sozinho: a ficha do ano entra junto, e o aviso sai abaixo.
   const showsLegalValue = (e: Entry): boolean => (e.doc.normId === LEI_14133 && /R\$\s?\d/.test(e.passage.text)) || (year >= 2027 && e.doc.normId === LC_123 && e.art === "48");
-  const ofYear = KNOWLEDGE_FICHAS.find((f) => f.id === "decreto-12807-2025")!;
-  if (entries.some(showsLegalValue) && isFichaCurrent(ofYear, asOf) && !entries.some((e) => e.doc.normId === ofYear.normId)) entries.push(fichaEntry(ofYear, 0.5));
+  const ofYear = KNOWLEDGE_FICHAS.find((f) => ANNUAL_VALUES_FICHAS.includes(f.id) && isFichaCurrent(f, asOf));
+  if (ofYear && entries.some(showsLegalValue) && !entries.some((e) => e.doc.normId === ofYear.normId)) entries.push(fichaEntry(ofYear, 0.5));
 
   // 3. O que a busca por palavras trouxe, sem as fontes alheias à pergunta.
   const outside = dropOutsideDomain && !pinned && isOutsideDomain(question, params.query);
@@ -202,7 +202,7 @@ export function resolveConsultationKnowledge(shared: OfficialCorpusBuildResult, 
   if (outdated.length > 0) notices.push({ code: "redacao_desatualizada", lowersSeal: true, text: `A redação de ${outdated.map((k) => `art. ${k.replace(".", ", ")}`).join(" e ")} da Lei nº 14.133/2021 mudou com a ${[...new Set(outdated.map((k) => OUTDATED_PARTS[k]))].join(" e a ")}, que ainda não está no texto do acervo. Confira a redação atual no Planalto.` });
   if (incomplete) notices.push({ code: "trecho_incompleto", lowersSeal: true, text: "Nem tudo o que a pergunta alcança coube nos trechos lidos. Abra a fonte oficial para ver os dispositivos por inteiro, ou pergunte um por vez." });
   if (year >= 2027 && entries.some((e) => e.doc.normId === LC_123 && (e.art === "48" || e.art === "49"))) notices.push({ code: "lc238_vigente", lowersSeal: false, text: "Desde 1º/01/2027 o teto da licitação exclusiva para ME/EPP é o valor do art. 75, I, da Lei nº 14.133/2021 (Lei Complementar nº 238/2026), e não mais R$ 80.000,00. A mesma lei admite licitação só para MEI até a metade do valor do art. 75, II. Para processo iniciado antes, confirme a regra de transição." });
-  if (entries.some(showsLegalValue)) notices.push({ code: "valores_anuais", lowersSeal: year > LAST_VERIFIED_VALUES_YEAR, text: annualValuesNotice(year) });
+  if (entries.some(showsLegalValue)) notices.push({ code: "valores_anuais", lowersSeal: !ofYear, text: annualValuesNotice(year) });
   if (outside) notices.push({ code: "fora_da_materia", lowersSeal: true, text: "A pergunta parece estar fora de licitações e contratos públicos, que é a matéria do Tira-Dúvidas. Se houver relação, diga qual é a contratação." });
 
   // 5. Mesmo contrato de contexto, refeito: o hash cobre versão da curadoria, trechos e avisos.
@@ -277,7 +277,7 @@ function provenanceOf(d: ContextDocument): SourceProvenance {
   const nature = f?.normId.startsWith("adi-") ? "Decisão do STF" : d.jurisdiction === "municipal" ? "Norma municipal"
     : f?.normId.startsWith("sumula") || d.bindingLevel === "prejulgado_tce" ? "Entendimento de tribunal de contas"
       : NORM_IDS.test(d.normId) ? "Norma" : "Orientação técnica";
-  if (f) return { nature, url: f.url, note: `${f.scope} Conferido em página oficial em ${f.consultedAt.split("-").reverse().join("/")}, sem confronto com o Diário Oficial.` };
+  if (f) return { nature, url: f.url, note: `${f.scope} ${f.verification === "texto_oficial" ? "Conferido no texto oficial" : "Conferido em página oficial, sem confronto com o Diário Oficial,"} em ${f.consultedAt.split("-").reverse().join("/")}.` };
   const s = CORPUS_SOURCE_STATUS[d.normId];
   return { nature, url: s?.url ?? "", note: s?.note ?? (d.jurisdiction === "municipal" ? "Vale só para este município." : "") };
 }

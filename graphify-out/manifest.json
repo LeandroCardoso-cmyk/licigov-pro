@@ -19490,8 +19490,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/TIRA_DUVIDAS_KNOWLEDGE_CURATION.md": {
-    "mtime": 1798763498.589428,
-    "ast_hash": "55199c0d7f32ea422d63a2c672432363",
+    "mtime": 1798778640.5805945,
+    "ast_hash": "7052eaa6740b38f9aae16a09e6291784",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-e-audit-fixes.test.ts": {
@@ -20330,8 +20330,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/consultationEvaluationBank.ts": {
-    "mtime": 1798762919.3658628,
-    "ast_hash": "0f1edb0c01abca7cfb422404bc91ab4d",
+    "mtime": 1798778640.580309,
+    "ast_hash": "fca7bce6f0b7a2167dca8ff7d1ae5925",
     "semantic_hash": ""
   },
   "server/__tests__/unit/tira-duvidas-knowledge-evaluation.test.ts": {
@@ -20340,13 +20340,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/tira-duvidas-knowledge.test.ts": {
-    "mtime": 1798773548.558093,
-    "ast_hash": "bc5f92b8e44264a8a0aca44db5390b4d",
+    "mtime": 1798778640.5804477,
+    "ast_hash": "077bcdfb06d297b6c4cd064dcb126b32",
     "semantic_hash": ""
   },
   "server/domain/consultationKnowledge/catalog.ts": {
-    "mtime": 1798763498.5884073,
-    "ast_hash": "127491359d933ecd78edf6894f965200",
+    "mtime": 1798778640.5801244,
+    "ast_hash": "14a5e6c70f26860b9d65103eb72bc74f",
     "semantic_hash": ""
   },
   "server/domain/consultationKnowledge/excerpt.ts": {
@@ -20360,13 +20360,13 @@
     "semantic_hash": ""
   },
   "server/services/consultationKnowledgeService.ts": {
-    "mtime": 1798763386.9733026,
-    "ast_hash": "8a88b86cf4c1789d7da134f2780d828e",
+    "mtime": 1798778597.7984889,
+    "ast_hash": "8a64066e9af31d771cc00221587e733a",
     "semantic_hash": ""
   },
   "docs/architecture/TIRA_DUVIDAS_SUPPLIER_RISK.md": {
-    "mtime": 1798763545.1304688,
-    "ast_hash": "ddcf1b0f56e8d6ba237c7c1c76eb6a14",
+    "mtime": 1798778640.5807056,
+    "ast_hash": "697e5949b88dda52155452c340aa8a95",
     "semantic_hash": ""
   }
 }

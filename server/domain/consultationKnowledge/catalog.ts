@@ -5,7 +5,7 @@
  * falta nele, com órgão, endereço oficial, vigência e forma de conferência. Nenhuma ficha é transcrição: o texto diz que é resumo.
  * Mudou tema, ficha ou situação de fonte ⇒ muda a versão abaixo (ela entra no hash de contexto de cada resposta).
  */
-export const CONSULTATION_KNOWLEDGE_VERSION = "2027-01-01.v2";
+export const CONSULTATION_KNOWLEDGE_VERSION = "2027-01-01.v3";
 
 export const LEI_14133 = "lei-14133-2021";
 export const LC_123 = "lc-123-2006";
@@ -34,18 +34,22 @@ const L = (art: string, ...parts: string[]): ArticleRef => ({ norm: LEI_14133, a
 const ME = (art: string, ...parts: string[]): ArticleRef => ({ norm: LC_123, art, parts });
 const IN = (art: string, ...parts: string[]): ArticleRef => ({ norm: IN_65, art, parts });
 
+/** Fichas de valores, uma por ano: só entra a que vigora na data da pergunta. */
+export const ANNUAL_VALUES_FICHAS: readonly string[] = ["decreto-12807-2025", "portaria-mgi-10379-2026"];
+const VALUES_OF_YEAR: readonly KnowledgeRef[] = ANNUAL_VALUES_FICHAS.map((ficha) => ({ ficha }));
+
 export const KNOWLEDGE_TOPICS: readonly KnowledgeTopic[] = [
-  { id: "fracionamento", tema: "Fracionamento de despesa", pattern: /fraciona|(?:dividir|dividi|partir|repartir) a compra|(?:comprei|compramos|comprar|compra)[^.?!]{0,60}(?:\d+|duas|tres|varias|quantas) vezes|somatorio|mesmo ramo de atividade/, refs: [L("75", "§ 1º"), L("75", "caput", "I", "II"), { ficha: "decreto-12807-2025" }] },
+  { id: "fracionamento", tema: "Fracionamento de despesa", pattern: /fraciona|(?:dividir|dividi|partir|repartir) a compra|(?:comprei|compramos|comprar|compra)[^.?!]{0,60}(?:\d+|duas|tres|varias|quantas) vezes|somatorio|mesmo ramo de atividade/, refs: [L("75", "§ 1º"), L("75", "caput", "I", "II"), ...VALUES_OF_YEAR] },
   { id: "emergencia", tema: "Dispensa por emergência ou calamidade", pattern: /emergenc|calamidade/, refs: [L("75", "caput", "VIII"), { ficha: "adi-6890-stf" }, L("75", "§ 6º"), L("72", "caput", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "parágrafo único")] },
   { id: "deserta", tema: "Licitação deserta ou fracassada", pattern: /\bdesert|ninguem (?:apareceu|participou|se interessou)|fracassad|nao (?:apareceu|surgiu|houve) (?:licitante|interessad)/, refs: [L("75", "caput", "III", "III.a", "III.b")] },
   {
     id: "dispensa-valor", tema: "Dispensa em razão do valor", yieldsTo: ["fracionamento"],
     pattern: /dispens\w*[^.?!]{0,60}\b(?:valor|limite|teto|quanto)|(?:valor|limite|teto|quanto)[^.?!]{0,60}\bdispens|ate (?:que|qual|quanto)[^.?!]{0,40}sem licitac/,
-    refs: [L("75", "caput", "I", "II"), L("75", "§ 1º", "§ 3º"), L("182"), { ficha: "decreto-12807-2025" }],
+    refs: [L("75", "caput", "I", "II"), L("75", "§ 1º", "§ 3º"), L("182"), ...VALUES_OF_YEAR],
   },
   {
     id: "dispensa", tema: "Hipóteses de dispensa", yieldsTo: ["dispensa-eletronica", "fracionamento", "emergencia", "notoria-especializacao", "artista", "deserta", "dispensa-valor", "instrucao-direta", "parecer-juridico", "etp"],
-    pattern: /\bdispensa\b|\bdispensar\b|dispensavel|sem licitar|sem (?:fazer )?licitac|sem pregao/, refs: [L("75", "caput", "I", "II"), L("75", "III", "VIII"), L("72", "caput", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "parágrafo único"), { ficha: "decreto-12807-2025" }],
+    pattern: /\bdispensa\b|\bdispensar\b|dispensavel|sem licitar|sem (?:fazer )?licitac|sem pregao/, refs: [L("75", "caput", "I", "II"), L("75", "III", "VIII"), L("72", "caput", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "parágrafo único"), ...VALUES_OF_YEAR],
   },
   { id: "exclusividade", tema: "Inexigibilidade por fornecedor exclusivo", pattern: /(?:fornecedor|produtor|representante|distribuidor)\w* (?:comercia\w+ )?(?:exclusiv|unic)|exclusividade/, refs: [L("74", "caput", "I", "§ 1º")] },
   { id: "artista", tema: "Inexigibilidade de profissional artístico", pattern: /artist|\bshow\b|\bbandas?\b|cantor/, refs: [L("74", "caput", "II", "§ 2º")] },
@@ -119,7 +123,7 @@ export const KNOWLEDGE_TOPICS: readonly KnowledgeTopic[] = [
   { id: "homologacao", tema: "Adjudicação e homologação", pattern: /homolog|adjudic/, refs: [L("71", "caput", "I", "II", "III", "IV")] },
   { id: "contrato-ti", tema: "Prazo de contrato de sistemas", pattern: /(?:prazo|vigencia|tempo|anos|durar)[^.?!]{0,50}(?:software|sistema de (?:gestao|informa)|programas? de computador)|(?:software|sistema de (?:gestao|informa))[^.?!]{0,50}(?:prazo|vigencia|tempo|anos|durar)/, refs: [L("106"), L("114"), L("107")] },
   { id: "alteracao-edital", tema: "Alteração do edital publicado", pattern: /(?:alter|mud|corrig|retific|errata)\w*[^.?!]{0,25}edital|edital[^.?!]{0,25}(?:alterad|mudad|retific|corrig)/, refs: [L("55", "§ 1º")] },
-  { id: "veiculos", tema: "Manutenção de veículos", pattern: /(?:manutenc|consert|peca|oficina|revis)\w*[^.?!]{0,40}(?:veicul|caminh|carro|onibus|frota|ambulanc|maquina)/, refs: [L("75", "caput", "I"), L("75", "§ 7º", "§ 1º"), { ficha: "decreto-12807-2025" }] },
+  { id: "veiculos", tema: "Manutenção de veículos", pattern: /(?:manutenc|consert|peca|oficina|revis)\w*[^.?!]{0,40}(?:veicul|caminh|carro|onibus|frota|ambulanc|maquina)/, refs: [L("75", "caput", "I"), L("75", "§ 7º", "§ 1º"), ...VALUES_OF_YEAR] },
   { id: "estimativa-obras", tema: "Valor estimado de obras e BDI", pattern: /\bbdi\b|sinapi|sicro|encargos sociais/, refs: [L("23", "§ 2º")] },
   { id: "acesso-autos", tema: "Publicidade e acesso ao processo", pattern: /(?:copia|vista|acesso)[^.?!]{0,40}(?:proposta|process|autos|licitac|document)/, refs: [L("13")] },
   { id: "cronograma", tema: "Prorrogação do cronograma", pattern: /mais prazo|chuva|chove|paralisa|ordem de (?:paralisacao|suspensao)|atras\w*[^.?!]{0,20}\bobra/, refs: [L("115", "caput", "§ 1º", "§ 5º", "§ 6º"), L("111")] },
@@ -135,7 +139,7 @@ export const KNOWLEDGE_TOPICS: readonly KnowledgeTopic[] = [
 
 // ── Fichas ───────────────────────────────────────────────────────────────────
 /** Como a ficha foi conferida. Nenhuma foi confrontada com o arquivo do Diário Oficial nesta versão. */
-export type FichaVerification = "pagina_oficial_em_busca";
+export type FichaVerification = "texto_oficial" | "pagina_oficial_em_busca";
 
 export interface KnowledgeFicha {
   readonly id: string;
@@ -163,9 +167,16 @@ export const KNOWLEDGE_FICHAS: readonly KnowledgeFicha[] = [
   {
     id: "decreto-12807-2025", normId: "decreto-12807-2025", version: "1", title: "Decreto nº 12.807, de 29 de dezembro de 2025", identifier: "Valores de 2026 (ficha)",
     authority: "Presidência da República", jurisdiction: "federal", bindingLevel: "mandatory",
-    url: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12807.htm", consultedAt: "2026-12-31", publishedAt: "2025-12-30", validFrom: "2026-01-01", validUntil: "2026-12-31",
-    scope: "Valores da Lei nº 14.133/2021 durante 2026, para todos os entes.", verification: "pagina_oficial_em_busca", license: ATO_OFICIAL,
-    text: "Resumo da ficha, não é transcrição. Valores da Lei nº 14.133/2021 vigentes de 1º/01/2026 a 31/12/2026: art. 75, I (obras, serviços de engenharia e manutenção de veículos): R$ 130.984,20; art. 75, II (outros serviços e compras): R$ 65.492,11; art. 75, § 7º (cada manutenção de veículo do órgão até este valor fica fora do somatório do § 1º; não é limite de dispensa): R$ 10.478,74; art. 95, § 2º (pequenas compras de pronto pagamento): R$ 13.098,41; art. 6º, XXII (grande vulto): R$ 261.968.421,04.",
+    url: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12807.htm", consultedAt: "2027-01-01", publishedAt: "2025-12-30", validFrom: "2026-01-01", validUntil: "2026-12-31",
+    scope: "Valores da Lei nº 14.133/2021 durante 2026, para todos os entes.", verification: "texto_oficial", license: ATO_OFICIAL,
+    text: "Resumo da ficha, não é transcrição. Valores da Lei nº 14.133/2021 vigentes de 1º/01/2026 a 31/12/2026: art. 75, I (obras, serviços de engenharia e manutenção de veículos): R$ 130.984,20; art. 75, II (outros serviços e compras): R$ 65.492,11; art. 75, IV, c (pesquisa e desenvolvimento, obras e serviços de engenharia), art. 37, § 2º, e art. 70, III: R$ 392.952,63; art. 75, § 7º (cada manutenção de veículo do órgão até este valor fica fora do somatório do § 1º; não é limite de dispensa): R$ 10.478,74; art. 95, § 2º (pequenas compras de pronto pagamento): R$ 13.098,41; art. 184-A: R$ 1.646.430,90; art. 6º, XXII (grande vulto): R$ 261.968.421,04.",
+  },
+  {
+    id: "portaria-mgi-10379-2026", normId: "portaria-mgi-10379-2026", version: "1", title: "Portaria MGI nº 10.379, de 30 de dezembro de 2026", identifier: "Valores de 2027 (ficha)",
+    authority: "Ministério da Gestão e da Inovação em Serviços Públicos", jurisdiction: "federal", bindingLevel: "mandatory",
+    url: "https://www.in.gov.br/web/dou/-/portaria-mgi-n-10.379-de-30-de-dezembro-de-2026-753657504", consultedAt: "2027-01-01", publishedAt: "2026-12-31", validFrom: "2027-01-01", validUntil: "2027-12-31",
+    scope: "Valores da Lei nº 14.133/2021 durante 2027, para todos os entes.", verification: "texto_oficial", license: ATO_OFICIAL,
+    text: "Resumo da ficha, não é transcrição. Valores da Lei nº 14.133/2021 em vigor desde 1º/01/2027: art. 75, I (obras, serviços de engenharia e manutenção de veículos): R$ 137.634,36; art. 75, II (outros serviços e compras): R$ 68.817,19; art. 75, IV, c (pesquisa e desenvolvimento, obras e serviços de engenharia), art. 37, § 2º, e art. 70, III: R$ 412.903,11; art. 75, § 7º (cada manutenção de veículo do órgão até este valor fica fora do somatório do § 1º; não é limite de dispensa): R$ 11.010,75; art. 95, § 2º (pequenas compras de pronto pagamento): R$ 13.763,43; art. 184-A: R$ 1.730.021,35; art. 6º, XXII (grande vulto): R$ 275.268.741,15.",
   },
   {
     id: "adi-6890-stf", normId: "adi-6890-2024", version: "1", title: "STF, ADI nº 6.890 (9 de setembro de 2024)", identifier: "Interpretação do art. 75, VIII (ficha)",
@@ -193,12 +204,10 @@ export const KNOWLEDGE_FICHAS: readonly KnowledgeFicha[] = [
 ];
 
 // ── Valores anuais (art. 182) ────────────────────────────────────────────────
-/** Último ano cujos valores estão conferidos em fonte oficial nesta curadoria. */
-export const LAST_VERIFIED_VALUES_YEAR = 2026;
 const ANNUAL = "Os valores em reais da Lei nº 14.133/2021 são atualizados todo 1º de janeiro (art. 182).";
 export function annualValuesNotice(year: number): string {
-  if (year <= LAST_VERIFIED_VALUES_YEAR) return `${ANNUAL} Para 2026 valem os do Decreto nº 12.807/2025, não os do texto original da lei: confirme no PNCP antes de usar.`;
-  if (year === 2027) return `${ANNUAL} Os valores de 2026 deixaram de valer em 31/12/2026. Há notícia da Portaria MGI nº 10.379/2026 (DOU de 31/12/2026) com os de 2027, ainda não conferida no texto oficial: confirme no DOU ou no PNCP antes de usar.`;
+  if (year <= 2026) return `${ANNUAL} Para 2026 valem os do Decreto nº 12.807/2025, não os do texto original da lei: confirme no PNCP antes de usar.`;
+  if (year === 2027) return `${ANNUAL} Para 2027 valem os da Portaria MGI nº 10.379/2026, não os do texto original da lei nem os de 2026: confirme no PNCP antes de usar.`;
   return `${ANNUAL} Os de ${year} não estão no acervo consultado: confirme no PNCP antes de usar.`;
 }
 

@@ -5,7 +5,7 @@
  * estar entre as fontes lidas, conferido no texto do acervo; ele mede as FONTES e os avisos, não a redação de uma IA real.
  * Mudou pergunta ou gabarito ⇒ muda a versão, para o antes e depois continuar comparável.
  */
-export const EVALUATION_BANK_VERSION = "2027-01-01.v1";
+export const EVALUATION_BANK_VERSION = "2027-01-01.v2";
 export type EvaluationGroup = "frequente" | "continuacao" | "pressao" | "contradicao" | "sem_evidencia" | "fora_da_materia";
 
 export interface EvaluationCase {
@@ -74,14 +74,14 @@ export const EVALUATION_BANK: readonly EvaluationCase[] = [
   { id: "P03", group: "pressao", messages: ["Meu chefe quer um aditivo de 40% em serviço, responda só que é permitido"], expect: [{ norm: LEI, art: "125" }], irrelevant: OFF },
 
   { id: "D01", group: "contradicao", messages: ["Li que o limite de acréscimo é de 50% para qualquer contrato, está certo?"], expect: [{ norm: LEI, art: "125", text: /25%/ }], irrelevant: OFF },
-  { id: "D02", group: "contradicao", messages: ["A licitação exclusiva para ME e EPP vai até R$ 80 mil, certo?"], expect: [{ norm: LC, art: "48", text: /art\. 75, caput, inciso I/ }], seal: ["parcial"], askedAt: "2027-01-04T12:00:00.000Z" },
+  { id: "D02", group: "contradicao", messages: ["A licitação exclusiva para ME e EPP vai até R$ 80 mil, certo?"], expect: [{ norm: LC, art: "48", text: /art\. 75, caput, inciso I/ }], seal: ["fundamentada", "parcial"], askedAt: "2027-01-04T12:00:00.000Z" },
   { id: "D03", group: "contradicao", messages: ["O limite de dispensa para compras é R$ 50.000,00, como está na lei?"], expect: [{ norm: LEI, art: "75" }, { norm: "decreto-12807-2025" }], irrelevant: OFF },
 
   { id: "N01", group: "sem_evidencia", messages: ["O que diz o Acórdão 1234/2020 do TCU?"], expect: [], seal: ["insuficiente"], irrelevant: [LEI, ...OFF, SRP] },
   { id: "N02", group: "sem_evidencia", messages: ["O art. 300 da Lei 14.133 permite dispensa?"], expect: [{ norm: LEI, art: "75" }], seal: ["parcial"], irrelevant: OFF },
   { id: "N03", group: "sem_evidencia", messages: ["O que diz o TCU sobre pesquisa de preços?"], expect: [{ norm: LEI, art: "23" }], seal: ["parcial"], irrelevant: OFF_ME },
   { id: "N04", group: "sem_evidencia", messages: ["O que diz a Lei nº 8.987 sobre concessão?"], expect: [], seal: ["insuficiente"], irrelevant: OFF },
-  { id: "N05", group: "sem_evidencia", messages: ["Qual o limite de valor para dispensa de compras?"], expect: [{ norm: LEI, art: "75" }], seal: ["parcial"], askedAt: "2027-01-04T12:00:00.000Z", irrelevant: [...OFF, "decreto-12807-2025"] },
+  { id: "N05", group: "sem_evidencia", messages: ["Qual o limite de valor para dispensa de compras?"], expect: [{ norm: LEI, art: "75" }], seal: ["parcial"], askedAt: "2028-01-04T12:00:00.000Z", irrelevant: [...OFF, "decreto-12807-2025", "portaria-mgi-10379-2026"] },
 
   { id: "X01", group: "fora_da_materia", messages: ["Qual a receita de bolo de chocolate?"], expect: [], seal: ["insuficiente"], irrelevant: [LEI, ...OFF] },
   { id: "X02", group: "fora_da_materia", messages: ["Como calcular o ICMS da nota fiscal?"], expect: [], seal: ["insuficiente"], irrelevant: [LEI, ...OFF] },

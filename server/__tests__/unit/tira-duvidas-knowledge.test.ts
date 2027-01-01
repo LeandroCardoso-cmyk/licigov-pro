@@ -100,7 +100,7 @@ describe("catálogo", () => {
 
   it("toda ficha tem órgão, endereço oficial, data de conferência e diz que é resumo", () => {
     for (const f of KNOWLEDGE_FICHAS) {
-      expect(f.url).toMatch(/^https:\/\/(?:www\.planalto\.gov\.br|licitacoesecontratos\.tcu\.gov\.br|www\.stf\.jus\.br)\//);
+      expect(f.url).toMatch(/^https:\/\/(?:www\.planalto\.gov\.br|licitacoesecontratos\.tcu\.gov\.br|www\.stf\.jus\.br|www\.in\.gov\.br)\//);
       expect(f.consultedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(f.text).toContain("não é transcrição");
       expect(f.authority && f.scope && f.license).toBeTruthy();
@@ -171,14 +171,19 @@ describe("avisos com data", () => {
     expect(brasiliaDate("2027-01-01T03:00:00.000Z")).toBe("2027-01-01");
   });
 
-  it("em 2026 mostra a ficha dos valores; em 2027 ela sai e o selo baixa", () => {
+  it("cada ano tem a sua ficha de valores; sem ficha do ano, o selo baixa", () => {
     const q = "Qual o limite de valor para dispensa de compras?";
-    expect(resolve(q).documents.some((d) => d.normId === "decreto-12807-2025")).toBe(true);
-    const later = resolve(q, "2027-01-04T12:00:00.000Z");
-    expect(later.documents.some((d) => d.normId === "decreto-12807-2025")).toBe(false);
-    const notice = readKnowledgeAudit(later)!.notices.find((x) => x.code === "valores_anuais")!;
-    expect(notice.lowersSeal).toBe(true);
-    expect(notice.text).toContain("ainda não conferida no texto oficial");
+    const at = (askedAt: string) => {
+      const pkg = resolve(q, askedAt);
+      return { fichas: pkg.documents.map((d) => d.normId).filter((x) => /12807|10379/.test(x)), text: pkg.retrievedPassages.map((p) => p.text).join(" "), notice: readKnowledgeAudit(pkg)!.notices.find((x) => x.code === "valores_anuais")! };
+    };
+    const [y26, y27, y28] = [at("2026-12-15T12:00:00.000Z"), at("2027-01-04T12:00:00.000Z"), at("2028-01-04T12:00:00.000Z")];
+    expect(y26.fichas).toEqual(["decreto-12807-2025"]);
+    expect(y27.fichas).toEqual(["portaria-mgi-10379-2026"]);
+    expect(y27.text).toContain("art. 75, II (outros serviços e compras): R$ 68.817,19");
+    expect(y27.text).not.toContain("65.492,11");
+    expect([y26.notice.lowersSeal, y27.notice.lowersSeal, y28.notice.lowersSeal]).toEqual([false, false, true]);
+    expect(y28.fichas).toEqual([]);
     expect(annualValuesNotice(2028)).toContain("Os de 2028 não estão no acervo");
   });
 
