@@ -175,13 +175,15 @@ describe("portfólio", () => {
 
 describe("quadro × cláusulas", () => {
   const v = (regimes: string[], over: Record<string, unknown> = {}) => ({ ...NONE, "processo.quadroItensContratacao": regimes.map((regimeParticipacao) => ({ regimeParticipacao })), ...over });
-  it("divergência entre o regime do quadro e a cláusula de ME/EPP ou cota vira pendência; catálogo sem MEI não muda", () => {
+  it("divergência entre o regime do quadro e a cláusula de ME/EPP ou cota vira pendência, com ou sem a cláusula de MEI no modelo", () => {
     expect(participationClauseIssues(v([MEEPP]))[0]).toMatchObject({ code: PARTICIPATION_CLAUSE_MISMATCH, path: "decisao.exclusivoMeEpp" });
     expect(participationClauseIssues(v([OPEN], { "decisao.cotaReservada": true }))[0]).toMatchObject({ path: "decisao.cotaReservada" });
     expect(participationClauseIssues(v([MEI]))[0]).toMatchObject({ path: MEI_EXCLUSIVITY_VARIABLE });
     expect(participationClauseIssues(v([OPEN], { [MEI_EXCLUSIVITY_VARIABLE]: true }))[0]).toMatchObject({ path: MEI_EXCLUSIVITY_VARIABLE });
     expect(participationClauseIssues(v([MEEPP, MEI, RESERVED_QUOTA_REGIME], { "decisao.exclusivoMeEpp": true, "decisao.cotaReservada": true, [MEI_EXCLUSIVITY_VARIABLE]: true }))).toEqual([]);
     const legacy = { ...v([MEEPP]) } as Record<string, unknown>; delete legacy[MEI_EXCLUSIVITY_VARIABLE];
-    expect(participationClauseIssues(legacy)).toEqual([]);
+    expect(participationClauseIssues(legacy)).toMatchObject([{ path: "decisao.exclusivoMeEpp" }]);
+    expect(participationClauseIssues(v([MEEPP, OPEN], { "decisao.exclusivoMeEpp": true, "decisao.beneficioAfastado": true }))).toMatchObject([{ path: "decisao.beneficioAfastado" }]);
+    expect(participationClauseIssues(v([OPEN], { "decisao.beneficioAfastado": true }))).toEqual([]);
   });
 });

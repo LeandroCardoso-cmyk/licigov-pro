@@ -182,7 +182,7 @@ export async function seedGoverned(w: World, scenario: Scenario = E2E_SCENARIO, 
     });
   }
   // PR #288: o regime de participação é configuração dos ITENS (origem); o Perfil da plataforma é do ÓRGÃO.
-  await gov.recordItemsParticipation(ctx, { ...act("participation"), catalogVersion: BLL_CATALOG.version, processId: w.processId, expectedRevision: rev, participation: { default: "Ampla participação, com os benefícios da LC nº 123/2006" } });
+  await gov.recordItemsParticipation(ctx, { ...act("participation"), catalogVersion: BLL_CATALOG.version, processId: w.processId, expectedRevision: rev, participation: { default: "Ampla participação, com os benefícios da LC nº 123/2006" }, rationale: "Fundamento sintético do art. 49 (fixture de teste)." });
   await gov.recordOrganizationProfile(ctx, { ...act("platform"), catalogVersion: BLL_CATALOG.version, expectedRevision: 0, platforms: SYNTHETIC_PLATFORMS });
   // por órgão: POLICY e IDENTITY (extensão)
   let orev = 1;
@@ -215,7 +215,7 @@ export async function seedCandidateGoverned(
     // Regime de participação dos ITENS (origem): coluna obrigatória do quadro canônico de itens. As opções válidas vêm do catálogo que
     // declara `julgamento.regimeParticipacao` (o do Edital vigente); o fato é do processo, não do documento que o cita.
     if (catalog.vars.some((v) => v.source === "ITEMS" && v.path === "quadroItensContratacao")) {
-      await gov.recordItemsParticipation(ctx, { ...act("participation"), catalogVersion: BLL_CATALOG.version, processId: w.processId, expectedRevision: rev++, participation: { default: "Ampla participação, com os benefícios da LC nº 123/2006" } });
+      await gov.recordItemsParticipation(ctx, { ...act("participation"), catalogVersion: BLL_CATALOG.version, processId: w.processId, expectedRevision: rev++, participation: { default: "Ampla participação, com os benefícios da LC nº 123/2006" }, rationale: "Fundamento sintético do art. 49 (fixture de teste)." });
     }
   }
   for (const source of PROCESS_SCOPE_SOURCES) {

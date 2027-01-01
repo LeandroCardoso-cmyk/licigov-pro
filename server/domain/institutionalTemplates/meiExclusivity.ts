@@ -3,8 +3,7 @@
  * decisão ÚNICA de participação por Itens/lotes. Puro: sem banco, relógio ou rede.
  *
  * O que este módulo NÃO faz: não calcula limite nem vigência (isso é de `lc123Exclusivity`, pela referência normativa governada); não
- * escolhe o regime; não reinterpreta `decisao.exclusivoMeEpp` nem o valor "Exclusiva para ME/EPP/MEI", que seguem sendo a exclusividade
- * de ME/EPP do art. 48, I; não presume o enquadramento de fornecedor.
+ * escolhe o regime; não reinterpreta o valor "Exclusiva para ME/EPP/MEI", que segue sendo a exclusividade de ME/EPP do art. 48, I; não presume o enquadramento de fornecedor.
  *
  * O que ele responde: a opção por MEI registrada pela pessoa pode ser considerada válida HOJE, em cada unidade real de disputa (item, ou
  * lote quando a disputa é por lote)? A base conferida no registro fica gravada junto da decisão; mudou valor, unidade, forma de disputa ou
@@ -19,6 +18,10 @@ export const ME_EPP_EXCLUSIVE_REGIME = "Exclusiva para ME/EPP/MEI";
 export const RESERVED_QUOTA_REGIME = "Ampla participação, com cota reservada para ME/EPP/MEI";
 /** Booleano DERIVADO da participação (nunca escrito por pessoa): controla a cláusula do art. 48, IV, no Edital. */
 export const MEI_EXCLUSIVITY_VARIABLE = "decisao.exclusivoMei";
+/** Também DERIVADOS da participação (PARTICIPATION-GOVERNANCE-CLOSURE-01): antes eram uma segunda marcação nas decisões do certame. */
+export const ME_EPP_EXCLUSIVITY_VARIABLE = "decisao.exclusivoMeEpp";
+export const RESERVED_QUOTA_VARIABLE = "decisao.cotaReservada";
+export const ME_EPP_SCOPE_VARIABLE = "participacao.abrangenciaExclusividadeMeEpp";
 /** Fundamento mínimo, no mesmo campo de justificativa do registro da decisão. */
 export const MIN_RATIONALE = 20;
 
@@ -42,6 +45,9 @@ export interface ParticipationFacts {
   readonly legalDate: string | null;
   readonly parameter: { readonly limitCents: number; readonly source: string } | null;
   readonly parameterIssue: string | null;
+  /** PARTICIPATION-GOVERNANCE-CLOSURE-01 — limite da exclusividade de ME/EPP (art. 48, I) na data decidida; `null` = não verificado. */
+  readonly meEppParameter: { readonly limitCents: number; readonly source: string } | null;
+  readonly meEppIssue: string | null;
   readonly itemAssessments: readonly UnitAssessment[];
   readonly lotAssessments: readonly UnitAssessment[];
 }
@@ -55,7 +61,7 @@ export type MeiStatus =
   | { readonly state: "OK"; readonly basis: MeiBasis }
   | { readonly state: "BLOCKED"; readonly issues: readonly MeiIssue[] };
 
-const brl = (c: number): string => `R$ ${(c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const brl = (c: number): string => `R$ ${(c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** A pessoa escolheu MEI em alguma regra do registro (mesmo que nenhum item atual caia nela). */
 export function mentionsMei(p: ParticipationConfig | null | undefined): boolean {
@@ -144,27 +150,25 @@ export function isMeiBasis(v: unknown): v is MeiBasis {
     && o.units.every((u) => typeof u === "object" && u !== null && Object.keys(u).sort().join() === "ref,valueCents" && typeof (u as MeiBasisUnit).ref === "string" && (u as MeiBasisUnit).ref !== "" && cents((u as MeiBasisUnit).valueCents));
 }
 
-// ─── Coerência da cláusula com o quadro (só nos catálogos que têm a variável de MEI; os anteriores não mudam de comportamento) ───────────
+// ─── Coerência da cláusula com o quadro ───────────────────────────────────────────────────────────────────────────────────────────
 
 export const PARTICIPATION_CLAUSE_MISMATCH = "PARTICIPATION_CLAUSE_MISMATCH";
 /**
- * O quadro de itens traz o regime decidido em Itens; as cláusulas de ME/EPP e de cota dependem de decisões próprias do certame. Divergência
- * ⇒ pendência vinculante, com a origem para corrigir. Nada é escolhido aqui.
+ * Quadro e cláusulas de participação derivam da MESMA decisão em Itens (PARTICIPATION-GOVERNANCE-CLOSURE-01), em todos os modelos de Edital.
+ * Esta é a trava final, caso um dos dois mude sozinho, e a conferência com o afastamento geral dos benefícios (art. 49), que segue sendo
+ * decisão própria do certame. Nada é escolhido aqui.
  */
 export function participationClauseIssues(values: Readonly<Record<string, unknown>>): { code: string; path: string; message: string }[] {
-  if (typeof values[MEI_EXCLUSIVITY_VARIABLE] !== "boolean") return [];
   const rows = values["processo.quadroItensContratacao"];
   if (!Array.isArray(rows)) return [];
   const regimes = new Set(rows.map((r) => (typeof r === "object" && r !== null ? (r as Record<string, unknown>).regimeParticipacao : undefined)));
-  const check = (regime: string, variable: string, name: string) => {
-    const inTable = regimes.has(regime), inClause = values[variable] === true;
-    if (inTable === inClause) return [];
-    return [{ code: PARTICIPATION_CLAUSE_MISMATCH, path: variable, message: inTable
-      ? `O quadro de itens tem ${name}, mas a cláusula correspondente não foi marcada nas decisões do certame.`
-      : `As decisões do certame marcam ${name}, mas nenhum item tem esse regime em Itens da contratação.` }];
-  };
-  // MEI: quadro e cláusula derivam da mesma decisão; a conferência é a trava final caso um dos dois mude sozinho.
-  const mei = regimes.has(MEI_EXCLUSIVE_REGIME) === (values[MEI_EXCLUSIVITY_VARIABLE] === true) ? [] : [{ code: PARTICIPATION_CLAUSE_MISMATCH, path: MEI_EXCLUSIVITY_VARIABLE,
-    message: "O quadro de itens e a cláusula de exclusividade de MEI não coincidem. Confira o regime em Itens da contratação e gere a minuta de novo." }];
-  return [...mei, ...check(ME_EPP_EXCLUSIVE_REGIME, "decisao.exclusivoMeEpp", "exclusividade de ME/EPP"), ...check(RESERVED_QUOTA_REGIME, "decisao.cotaReservada", "cota reservada")];
+  const out: { code: string; path: string; message: string }[] = [];
+  for (const [regime, variable, name] of [[MEI_EXCLUSIVE_REGIME, MEI_EXCLUSIVITY_VARIABLE, "exclusividade de MEI"], [ME_EPP_EXCLUSIVE_REGIME, ME_EPP_EXCLUSIVITY_VARIABLE, "exclusividade de ME/EPP"], [RESERVED_QUOTA_REGIME, RESERVED_QUOTA_VARIABLE, "cota reservada"]] as const) {
+    if (typeof values[variable] !== "boolean" || regimes.has(regime) === values[variable]) continue;
+    out.push({ code: PARTICIPATION_CLAUSE_MISMATCH, path: variable, message: `O quadro de itens e a cláusula de ${name} não coincidem. Confira o regime em Itens da contratação e gere a minuta de novo.` });
+  }
+  if (values["decisao.beneficioAfastado"] === true && (regimes.has(ME_EPP_EXCLUSIVE_REGIME) || regimes.has(RESERVED_QUOTA_REGIME))) {
+    out.push({ code: PARTICIPATION_CLAUSE_MISMATCH, path: "decisao.beneficioAfastado", message: "As decisões do certame afastam a exclusividade e a cota de ME/EPP (art. 49), mas há item ou lote com esse regime em Itens da contratação. Corrija uma das duas." });
+  }
+  return out;
 }

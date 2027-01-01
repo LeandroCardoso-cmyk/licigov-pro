@@ -39,7 +39,7 @@ describe("Authority Matrix — 100% explícita, sem fallback manual", () => {
     expect(counts.POST_AWARD).toBe(20);
     // PR #288: nenhuma variável permanece como "decisão do Edital" sem classe semântica (a classe genérica foi extinta)
     expect(AUTHORITY_CLASSES).not.toContain("TRUE_PROCESS_DECISION" as never);
-    expect(counts).toMatchObject({ PLATFORM_PROFILE: 2, CERTAME_CONFIG: 15, CERTAME_SCHEDULE: 6, LIFECYCLE_SYSTEM: 1, UPSTREAM_PRICE_RESEARCH: 2, UPSTREAM_ITEMS: 3 });
+    expect(counts).toMatchObject({ PLATFORM_PROFILE: 2, CERTAME_CONFIG: 13, CERTAME_SCHEDULE: 6, LIFECYCLE_SYSTEM: 1, UPSTREAM_PRICE_RESEARCH: 2, UPSTREAM_ITEMS: 6 });
   });
 
   it("POST_AWARD ⇔ pos.*; CONDITIONAL ⇔ requiredWhen (exceto a estimativa, UPSTREAM_PRICE_RESEARCH, e dotação/fonte, UPSTREAM_PROCESS)", () => {
@@ -49,6 +49,8 @@ describe("Authority Matrix — 100% explícita, sem fallback manual", () => {
       if (v.name === "julgamento.valorEstimado") expect(e.cls).toBe("UPSTREAM_PRICE_RESEARCH");
       // LICIGOV-FAST PR-2: dotação/fonte mantêm o `requiredWhen` do catálogo (não SRP), mas a autoridade é o processo (declarada uma vez).
       else if (v.name === "julgamento.dotacaoOrcamentaria" || v.name === "julgamento.fonteRecursos") expect(e).toMatchObject({ cls: "UPSTREAM_PROCESS", entry: "PROCESS_BUDGET" });
+      // PARTICIPATION-GOVERNANCE-CLOSURE-01: o alcance da exclusividade acompanha o regime decidido em Itens; não é mais digitado no certame.
+      else if (v.name === "participacao.abrangenciaExclusividadeMeEpp") expect(e).toMatchObject({ cls: "UPSTREAM_ITEMS", entry: "ITEMS" });
       else expect(e.cls === "CONDITIONAL", v.name).toBe(!!v.requiredWhen);
     }
   });

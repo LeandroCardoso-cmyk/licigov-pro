@@ -43,6 +43,9 @@ vi.mock("../../db/procurement", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getProcess: vi.fn(async (processId: string, organizationId: number) => (processId === "P1" && organizationId === 1 ? { id: "P1", organizationId: 1 } : null)),
 }));
+// O vínculo real do modelo é provado em MySQL (participation-governance-closure-01); aqui só a autoridade do ato.
+vi.mock("../../services/institutionalTemplates/editalCatalogLoader", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), assertBoundEditalCatalog: vi.fn(async () => undefined) }));
+vi.mock("../../services/editalScopeService", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), editalBoundaryParams: vi.fn(async () => ({ modality: null, form: null, platform: null })) }));
 vi.mock("../../services/institutionalTemplates/decisionRecorder", async () => {
   const { validateDecisionRequest } = await import("../../domain/institutionalDecision");
   const { TemplateWorkflowError } = await import("../../services/institutionalTemplates/errors");

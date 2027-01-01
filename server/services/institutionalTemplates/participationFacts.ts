@@ -49,12 +49,14 @@ export function participationFactsFrom(
     ? confirmed.state === "CONFIRMED" ? { state: "OK", unit: confirmed.value } : { state: "UNDEFINED", reason: confirmed.reason }
     : structure.state === "OK" ? { state: "OK", unit: structure.value }
       : { state: "UNDEFINED", reason: structure.state === "AMBIGUOUS" ? structure.reason : "o processo ainda não tem Itens da contratação" };
-  const mei = lc123.parameters.mei;
+  const mei = lc123.parameters.mei, meEpp = lc123.parameters.meEpp;
   const unit = (ref: string, label: string, a: { valueCents: number | null; meEpp: UnitAssessment["meEpp"]; mei: UnitAssessment["mei"]; reasons: readonly string[] }): UnitAssessment => ({ ref, label, ...a });
   return {
     items, dispute, legalDate: decided ? lc123.legalDate : null,
     parameter: decided && mei?.status === "VERIFICADO" ? { limitCents: mei.valueCents, source: mei.source } : null,
     parameterIssue: mei?.status === "NAO_VERIFICADO" ? mei.reason : null,
+    meEppParameter: decided && meEpp && meEpp.status !== "NAO_VERIFICADO" ? { limitCents: meEpp.valueCents, source: meEpp.source } : null,
+    meEppIssue: meEpp?.status === "NAO_VERIFICADO" ? meEpp.reason : null,
     itemAssessments: lc123.items.map((i) => unit(i.key, `Item ${i.ordinal}`, { valueCents: i.itemValueCents, meEpp: i.meEpp, mei: i.mei, reasons: i.reasons })),
     lotAssessments: lc123.lots.map((l) => unit(l.code, `Lote ${l.code}`, { valueCents: l.valueCents, meEpp: l.meEpp, mei: l.mei, reasons: l.reasons })),
   };

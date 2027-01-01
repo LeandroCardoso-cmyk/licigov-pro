@@ -196,7 +196,7 @@ export function deriveRegimeParticipacao(p: ParticipationConfig | null | undefin
  * vez (escritor único `recordBudgetAllocation`, no mesmo registro governado do processo e no MESMO caminho em que a CertameConfig as
  * gravava — valores anteriores continuam válidos, sem migração) e apenas consumida pelo TR e pelo Edital.
  */
-export type DerivationKind = "PLATFORM" | "FORMA_JULGAMENTO" | "REGIME_PARTICIPACAO" | "EXCLUSIVIDADE_MEI" | "BUDGET_DATE" | "BUDGET_ALLOCATION" | "EMISSION_DATE" | "SCHEDULE";
+export type DerivationKind = "PLATFORM" | "FORMA_JULGAMENTO" | "REGIME_PARTICIPACAO" | "EXCLUSIVIDADE_MEI" | "EXCLUSIVIDADE_ME_EPP" | "ABRANGENCIA_ME_EPP" | "COTA_RESERVADA" | "BUDGET_DATE" | "BUDGET_ALLOCATION" | "EMISSION_DATE" | "SCHEDULE";
 
 /** Variáveis cujo valor NUNCA é digitado no Edital (autoridade é derivada). `SCHEDULE` só quando a regra da plataforma o declara. */
 export const DERIVED_VARIABLES: Readonly<Record<string, DerivationKind>> = Object.freeze({
@@ -205,6 +205,9 @@ export const DERIVED_VARIABLES: Readonly<Record<string, DerivationKind>> = Objec
   "decisao.formaJulgamento": "FORMA_JULGAMENTO",
   "julgamento.regimeParticipacao": "REGIME_PARTICIPACAO",
   "decisao.exclusivoMei": "EXCLUSIVIDADE_MEI",
+  "decisao.exclusivoMeEpp": "EXCLUSIVIDADE_ME_EPP",
+  "participacao.abrangenciaExclusividadeMeEpp": "ABRANGENCIA_ME_EPP",
+  "decisao.cotaReservada": "COTA_RESERVADA",
   "julgamento.dataOrcamentoEstimado": "BUDGET_DATE",
   "julgamento.dotacaoOrcamentaria": "BUDGET_ALLOCATION",
   "julgamento.fonteRecursos": "BUDGET_ALLOCATION",
@@ -270,8 +273,9 @@ export const CERTAME_AUDIT: readonly CertameAuditRow[] = Object.freeze([
   row("decisao.propostaSemIdentificacao", "CERTAME_CONFIG", "Configuração do certame", RU, "Opção do certame com padrão institucional explícito permitido."),
   row("decisao.anexosAdicionais", "CERTAME_CONFIG", "Configuração do certame", PS, "Decisão do processo; sem padrão."),
   row("decisao.tratamentoRegional", "CERTAME_CONFIG", "Configuração do certame", PS, "Decisão jurídica do processo; sem padrão."),
-  row("decisao.exclusivoMeEpp", "CERTAME_CONFIG", "Configuração do certame", PS, "Enquadramento jurídico (LC 123) por processo: não é derivado de valor (regra legal não presumida)."),
-  row("decisao.cotaReservada", "CERTAME_CONFIG", "Configuração do certame", PS, "Enquadramento jurídico (LC 123) por processo; sem padrão."),
+  row("decisao.exclusivoMeEpp", "UPSTREAM_ITEMS", "Itens da contratação", DV, "Consequência do regime decidido por item/lote em Itens; a pessoa decide uma vez e a cláusula acompanha (nunca derivada de valor)."),
+  row("participacao.abrangenciaExclusividadeMeEpp", "UPSTREAM_ITEMS", "Itens da contratação", DV, "Alcance da exclusividade: os itens ou lotes que têm esse regime em Itens; era redigitado no certame."),
+  row("decisao.cotaReservada", "UPSTREAM_ITEMS", "Itens da contratação", DV, "Consequência do regime decidido por item/lote em Itens; o percentual da cota continua informado no certame."),
   row("decisao.beneficioAfastado", "CERTAME_CONFIG", "Configuração do certame", PS, "Afastamento motivado (art. 49 LC 123): decisão casuística; sem padrão."),
   row("decisao.regulamentoMunicipalVerificado", "CERTAME_CONFIG", "Configuração do certame", PS, "Atestado humano de conferência do regulamento municipal por processo; sem padrão."),
 ]);

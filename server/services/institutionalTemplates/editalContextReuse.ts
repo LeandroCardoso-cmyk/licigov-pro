@@ -24,6 +24,10 @@ import {
   type ItemStructure, type PlatformProfiles,
 } from "../../domain/institutionalTemplates/certameAuthority";
 import { assessMeiParticipation, mentionsMei, type MeiStatus } from "../../domain/institutionalTemplates/meiExclusivity";
+import {
+  legacyMarksOf, meEppScopeText, readParticipationCheck, regimesInUse, reviewParticipation, type ParticipationReview,
+} from "../../domain/institutionalTemplates/participationGovernance";
+import { ME_EPP_EXCLUSIVE_REGIME, RESERVED_QUOTA_REGIME } from "../../domain/institutionalTemplates/meiExclusivity";
 import type { GovernedRecord } from "./governedFieldsStore";
 import { itemStructureOf, loadParticipationFacts } from "./participationFacts";
 import { TR_PARAMS_DIGEST_RE, resolveTrParams, trParamsDigest, type ResolvedTrParam } from "../../domain/trStructuredParams";
@@ -60,6 +64,8 @@ export interface ContextReuse {
   readonly problems: ReadonlyMap<string, ReuseProblem>;
   /** MEI-DOC-JOURNEY-01 — situação da opção por exclusividade de MEI registrada em Itens, conferida com os fatos atuais. */
   readonly mei: MeiStatus;
+  /** PARTICIPATION-GOVERNANCE-CLOSURE-01 — os demais regimes registrados em Itens, conferidos com os fatos atuais. */
+  readonly participation: ParticipationReview;
   /** Todos os parâmetros do TR do catálogo (inclusive UNSET) — base da seção do TR e da avaliação de condições. */
   readonly trParams: ReadonlyMap<string, ResolvedTrParam>;
   readonly trDigest: string;
@@ -83,6 +89,8 @@ export interface ReuseInputs {
   readonly items?: readonly ItemStructure[] | null;
   /** Conferência da opção por MEI (calculada por `loadContextReuse`). Registro com MEI sem conferência ⇒ bloqueado, nunca presumido. */
   readonly mei?: MeiStatus;
+  /** Conferência dos demais regimes (calculada por `loadContextReuse`, só nos modelos que derivam o regime). */
+  readonly participation?: ParticipationReview;
   /** Quantidade/unidade por item, projetada dos Itens da contratação (só o DFD declara a variável). */
   readonly demandQuantity?: DemandQuantity | null;
   /** Só na composição do PRÓPRIO TR: o objeto do processo (a emissão do TR registra este mesmo objeto). */
@@ -116,6 +124,8 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
   const mei: MeiStatus = input.mei ?? (mentionsMei(input.processRecord?.payload.participation)
     ? { state: "BLOCKED", issues: [{ code: "MEI_BASIS_MISSING", ref: null, message: "O regime exclusivo de MEI ainda não foi conferido com os Itens da contratação." }] }
     : { state: "NOT_USED" });
+  const participation: ParticipationReview = input.participation ?? { blocking: [], warnings: [] };
+  const decidedParticipation = input.processRecord?.payload.participation;
   const derive = (v: VariableCatalog2["vars"][number], kind: NonNullable<(typeof DERIVED_VARIABLES)[string]>): void => {
     const problem = (kindR: ReuseKind, code: ReuseProblemCode, reason: string, fix: EntryPoint) => problems.set(v.name, { name: v.name, kind: kindR, code, reason, fix });
     switch (kind) {
@@ -140,7 +150,8 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
       }
       case "REGIME_PARTICIPACAO": {
         if (!itemsList) { problem("ITEMS", "ITEMS_MISSING", "estrutura dos Itens da contratação indisponível", "ITEMS"); return; }
-        if (mei.state === "BLOCKED") { problem("ITEMS", "ITEMS_INVALID", `Regime de participação: ${mei.issues.map((i) => i.message).join(" ")}`, "ITEMS"); return; }
+        const review = [...(mei.state === "BLOCKED" ? mei.issues : []), ...participation.blocking];
+        if (review.length) { problem("ITEMS", "ITEMS_INVALID", `Regime de participação: ${review.map((i) => i.message).join(" ")}`, "ITEMS"); return; }
         const r = deriveRegimeParticipacao(input.processRecord?.payload.participation, itemsList, v.enumValues ?? []);
         if (r.state === "OK") values.set(v.name, { kind: "ITEMS", value: r.value, origin: { label: r.combined ? "Itens da contratação (regimes diferentes por item/lote)" : "Itens da contratação (regime de participação)", ref: { items: itemsList.length, revision: input.processRecord?.revision ?? 0 } } });
         else problem("ITEMS", r.state === "MISSING" ? "ITEMS_MISSING" : "ITEMS_INVALID", r.reason, "ITEMS");
@@ -150,6 +161,16 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
         // Só `true` com a opção CONFERIDA; bloqueada ⇒ `false` e a pendência (única) fica no regime de participação, que impede a emissão.
         values.set(v.name, { kind: "ITEMS", value: mei.state === "OK", origin: { label: "Itens da contratação (regime de participação)", ref: { items: itemsList?.length ?? 0, revision: input.processRecord?.revision ?? 0 } } });
         return;
+      case "EXCLUSIVIDADE_ME_EPP":
+      case "COTA_RESERVADA":
+      case "ABRANGENCIA_ME_EPP": {
+        // Mesmo estado do quadro de itens: a cláusula acompanha o regime decidido. Pendência de conferência fica (única) no regime acima.
+        if (!itemsList) return;
+        const value = kind === "ABRANGENCIA_ME_EPP" ? meEppScopeText(decidedParticipation, itemsList)
+          : regimesInUse(decidedParticipation, itemsList).has(kind === "COTA_RESERVADA" ? RESERVED_QUOTA_REGIME : ME_EPP_EXCLUSIVE_REGIME);
+        if (value !== null) values.set(v.name, { kind: "ITEMS", value, origin: { label: "Itens da contratação (regime de participação)", ref: { items: itemsList.length, revision: input.processRecord?.revision ?? 0 } } });
+        return;
+      }
       case "BUDGET_DATE": {
         // AUTORIDADE EXPLÍCITA: a data-base registrada UMA vez na Pesquisa de Preços/orçamento (ledger governado, BUDGET). Timestamps
         // técnicos (`price_research.created_at`) NUNCA entram aqui — no máximo são sugestão de UX que a pessoa confirma.
@@ -278,7 +299,7 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
     }
   }
 
-  return { values, problems, reopenedDefaults, mei, trParams, trDigest: trParamsDigest(trParams), orgProfile: orgRecord ? { revision: orgRecord.revision, hash: orgRecord.hash } : null };
+  return { values, problems, reopenedDefaults, mei, participation, trParams, trDigest: trParamsDigest(trParams), orgProfile: orgRecord ? { revision: orgRecord.revision, hash: orgRecord.hash } : null };
 }
 
 /** Padrões institucionais ELEGÍVEIS para PROPOR no preenchimento dos parâmetros do TR (nunca aplicados sem confirmação humana). */
@@ -307,10 +328,13 @@ export async function loadContextReuse(p: {
     resolveProcurementContext({ organizationId: p.organizationId, processId: p.processId }).catch(() => null),
   ]);
   const participation = p.processRecord?.payload.participation;
-  // Consulta normativa só quando a pessoa escolheu MEI: os demais processos não mudam.
-  const meiFacts = mentionsMei(participation) ? await loadParticipationFacts({ organizationId: p.organizationId, processId: p.processId, sections: p.processRecord?.raw.sections, context: ctx, facts }) : null;
+  // Consulta normativa só com regime já decidido e documento que o deriva (Edital) ou opção por MEI.
+  const derivesRegime = p.catalog.vars.some((v) => DERIVED_VARIABLES[v.name] === "REGIME_PARTICIPACAO");
+  const itemsSection = p.processRecord?.raw.sections?.ITEMS as Readonly<Record<string, unknown>> | undefined;
+  const partFacts = mentionsMei(participation) || (participation && derivesRegime) ? await loadParticipationFacts({ organizationId: p.organizationId, processId: p.processId, sections: p.processRecord?.raw.sections, context: ctx, facts }) : null;
   return buildContextReuse({
-    ...(meiFacts ? { mei: assessMeiParticipation(participation, meiFacts, participation?.meiBasis ?? null) } : {}),
+    ...(partFacts ? { mei: assessMeiParticipation(participation, partFacts, participation?.meiBasis ?? null) } : {}),
+    ...(partFacts && derivesRegime ? { participation: reviewParticipation(participation, partFacts, readParticipationCheck(itemsSection), legacyMarksOf(itemsSection)) } : {}),
     catalog: p.catalog, orgRecord: p.orgRecord, trAssertions: facts, asOf: p.asOf, processRecord: p.processRecord ?? null,
     items: ctx ? itemStructureOf(ctx) : null, demandQuantity: ctx ? demandQuantityFromItems(ctx) : null,
     trObject: p.documentKind === "tr" && ctx?.process.object.value ? String(ctx.process.object.value) : null,

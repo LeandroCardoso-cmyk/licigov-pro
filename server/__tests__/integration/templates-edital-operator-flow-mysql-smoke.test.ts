@@ -128,7 +128,7 @@ async function savePlatform(p: Bare) {
 }
 async function saveParticipation(p: Bare) {
   const st = await prep(p);
-  return tpl(p.org).governed.recordItemsParticipation({ ...act("part"), catalogVersion: st.catalogVersion, processId: p.w.processId, expectedRevision: st.revisions.process, participation: { default: "Ampla participação, com os benefícios da LC nº 123/2006" } });
+  return tpl(p.org).governed.recordItemsParticipation({ ...act("part"), catalogVersion: st.catalogVersion, processId: p.w.processId, expectedRevision: st.revisions.process, participation: { default: "Ampla participação, com os benefícios da LC nº 123/2006" }, note: "Fundamento sintético do art. 49 (fixture de teste)." });
 }
 async function saveDisclosure(p: Bare, disclosure: "publico" | "sigiloso" = "publico") {
   const st = await prep(p);

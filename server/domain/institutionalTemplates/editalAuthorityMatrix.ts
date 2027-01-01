@@ -106,6 +106,9 @@ put("julgamento.regimeParticipacao",
 // MEI-DOC-JOURNEY-01: consequência da MESMA decisão de participação (nunca uma segunda escolha).
 put("decisao.exclusivoMei",
   E("UPSTREAM_ITEMS", "ITEMS", "Derivado do regime de participação por item/lote: há item ou lote com exclusividade de MEI confirmada (LC 123/2006, art. 48, IV)"));
+// PARTICIPATION-GOVERNANCE-CLOSURE-01: as cláusulas de ME/EPP e de cota acompanham o regime decidido em Itens (antes, segunda marcação no certame).
+put("decisao.exclusivoMeEpp decisao.cotaReservada participacao.abrangenciaExclusividadeMeEpp",
+  E("UPSTREAM_ITEMS", "ITEMS", "Derivado do regime de participação decidido por item/lote em Itens da contratação: a cláusula acompanha o quadro"));
 // MODEL-ENABLEMENT-FAST-01 (OWN-03): forma de adjudicação = decisão HUMANA única do processo (Itens da contratação), coerente com os lotes;
 // a estrutura dos Itens só sugere. O Edital não cria segunda decisão.
 put("decisao.formaJulgamento",
@@ -133,7 +136,7 @@ SCH("processo.dataFimRecebimentoPropostas processo.horarioFimRecebimentoProposta
 const CFG = (names: string, basis: string, eligible = false) => put(names, E("CERTAME_CONFIG", "CERTAME_CONFIG", basis, eligible));
 CFG(`julgamento.modoDisputa decisao.intervaloMinimoLances decisao.propostaSemIdentificacao julgamento.prazoValidadeProposta julgamento.parametroExequibilidade`,
   "Configuração do certame com padrão institucional permitido (parâmetro recorrente, alterável por processo)", true);
-CFG(`controle.utilizaSrp decisao.anexosAdicionais decisao.beneficioAfastado decisao.cotaReservada decisao.exclusivoMeEpp decisao.inversaoFases
+CFG(`controle.utilizaSrp decisao.anexosAdicionais decisao.beneficioAfastado decisao.inversaoFases
   decisao.regulamentoMunicipalVerificado decisao.tratamentoRegional julgamento.criterioJulgamento processo.numeroPregao`,
   "Configuração do certame: decisão jurídica/casuística ou identificador do pregão, registrada UMA vez na CertameConfig; sem padrão institucional");
 
@@ -150,7 +153,7 @@ COND(`contratacao.prazoComunicacaoIncidenteDados contratacao.prazoPrestacaoGaran
   "ORG_PROFILE", "Condicional de política do órgão: informado no Perfil de Licitações quando ativo");
 COND(`decisao.modalidadeTratamentoRegional instituicao.decretoMunicipalRegulamentador julgamento.baseDoLance julgamento.casasDecimaisDesconto
   julgamento.casasDecimaisPreco julgamento.duracaoEtapaLances julgamento.intervaloMinimoLances
-  julgamento.momentoDivulgacaoOrcamento julgamento.regraProrrogacaoAutomatica julgamento.regrasEtapaAbertaFechada participacao.abrangenciaExclusividadeMeEpp
+  julgamento.momentoDivulgacaoOrcamento julgamento.regraProrrogacaoAutomatica julgamento.regrasEtapaAbertaFechada
   participacao.abrangenciaExclusividadeRegional participacao.baseLegalTratamentoRegional participacao.criterioDelimitacaoRegiao
   julgamento.baseIncidenciaDesconto srp.regraQuantidadeMinimaCotacaoSrp participacao.percentualCotaReservada participacao.percentualPrioridadeRegional processo.listaAnexosAdicionais
   srp.condicoesAlteracaoPrecosRegistrados srp.limiteAdesaoAta srp.orgaoGerenciadorSrp srp.orgaosParticipantesSrp srp.prazoVigenciaAta`,

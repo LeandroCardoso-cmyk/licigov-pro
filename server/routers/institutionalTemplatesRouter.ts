@@ -31,7 +31,7 @@ import { TEMPLATE_ACTION_MIN_ROLE, type TemplateAction } from "../services/insti
 import { TemplateWorkflowError, type TemplateWorkflowErrorCode } from "../services/institutionalTemplates/errors";
 import { IMPORT_LIMITS, runImportPipeline } from "../services/institutionalTemplates/importPipeline";
 import {
-  FF_INSTITUTIONAL_TEMPLATES_V1, getTemplateCompositionPorts, getTemplateWorkflowPorts, templateWorkflowPortsConfigured,
+  FF_INSTITUTIONAL_TEMPLATES_V1, getTemplateCompositionPorts, templateCompositionPortsConfigured, getTemplateWorkflowPorts, templateWorkflowPortsConfigured,
 } from "../services/institutionalTemplates/portsRegistry";
 import { describeResolution, InstitutionalTemplatesWorkflow } from "../services/institutionalTemplates/workflowService";
 import type { WorkflowContext } from "../services/institutionalTemplates/ports";
@@ -42,6 +42,7 @@ import { TemplatePreviewDossierService } from "../services/institutionalTemplate
 import { TemplateRevisionReadingService } from "../services/institutionalTemplates/revisionReadingService";
 import { resolveAuthority } from "../services/institutionalTemplates/electronicAuthority";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
+import { assertBoundEditalCatalog } from "../services/institutionalTemplates/editalCatalogLoader";
 import { MAX_BATCH_ITEMS, TemplateAdoptionService } from "../services/institutionalTemplates/adoptionService";
 import { TemplateUpdateService } from "../services/institutionalTemplates/templateUpdateService";
 import { listProcessUsageSignals } from "../db/adoptionSignals";
@@ -727,7 +728,9 @@ export const institutionalTemplatesRouter = router({
     /** Regime de participação dos Itens (item > lote > padrão): a configuração canônica da qual o Edital DERIVA o regime. */
     recordItemsParticipation: templatesProcedure("govern").input(participationInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
+        const { kind } = await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
+        // O modelo é o do vínculo real do processo, nunca só o que o cliente informa.
+        if (kind === "licitacao") await assertBoundEditalCatalog({ ports: templateCompositionPortsConfigured() ? getTemplateCompositionPorts() : null, now: () => new Date().toISOString() }, ctx.wctx.organizationId, await editalBoundaryParams(ctx.wctx.organizationId, rest.processId, {}), rest.catalogVersion);
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordItemsParticipation(ctx.wctx, { ...rest, rationale: decision ? decision.reason : note ?? null, decision: authorityOf(ctx, "Registro do regime de participação dos itens", decision, note) });
       })),
     recordOrganizationFields: templatesProcedure("govern").input(orgFieldsInput)

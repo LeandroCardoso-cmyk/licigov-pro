@@ -46,7 +46,7 @@ describe("Auditoria dos campos do piloto real (CURRENT → CORRECT)", () => {
       const derivedFromOther = v.name in DERIVED_VARIABLES;
       if (classes.includes(cls) || derivedFromOther) expect(names, v.name).toContain(v.name);
     }
-    expect(names).toHaveLength(29);   // LICIGOV-FAST PR-2: + dotação e fonte de recursos (informação orçamentária do processo)
+    expect(names).toHaveLength(30);   // LICIGOV-FAST PR-2: + dotação e fonte; PARTICIPATION-GOVERNANCE-CLOSURE-01: + alcance da exclusividade de ME/EPP
   });
 
   it("Perfil da plataforma, orçamento, itens e ciclo de vida NÃO são digitados no Edital; padrão institucional nunca para essas autoridades", () => {
