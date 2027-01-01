@@ -30,7 +30,7 @@ const AMENDS_OTHER_LAW = /^(?:177|178|179|180|337(?:-[A-Z])?)$/;
 const CITATION_WORDS = new Set(["art", "artigo", "artigos", "lei", "133", "14133", "inciso", "paragrafo", "caput", "complementar", "decreto", "sobre", "voce", "nessa", "nesse"]);
 
 export type KnowledgeNoticeCode =
-  | "valores_anuais" | "valores_de_outro_ano" | "norma_fora_do_acervo" | "lei_revogada" | "artigo_inexistente" | "redacao_desatualizada" | "trecho_incompleto" | "manual_tce_antigo" | "sem_acervo_tcu" | "lc238_vigente" | "lei_especial" | "orgao_presumido" | "fora_da_materia";
+  | "valores_anuais" | "valores_de_outro_ano" | "norma_fora_do_acervo" | "lei_revogada" | "artigo_inexistente" | "redacao_desatualizada" | "trecho_incompleto" | "manual_tce_antigo" | "sem_acervo_tcu" | "lc238_vigente" | "prejulgado_valor_antigo" | "lei_especial" | "orgao_presumido" | "fora_da_materia";
 export interface KnowledgeNotice { readonly code: KnowledgeNoticeCode; readonly text: string; /** Impede o selo de maior confiança. */ readonly lowersSeal: boolean }
 /** Fica em `metadata.consultationKnowledge`: entra no hash do contexto e no registro da resposta. */
 export interface ConsultationKnowledgeAudit {
@@ -207,6 +207,7 @@ export function resolveConsultationKnowledge(shared: OfficialCorpusBuildResult, 
   if (outdated.length > 0) notices.push({ code: "redacao_desatualizada", lowersSeal: true, text: `A redação de ${outdated.map((k) => `art. ${k.replace(".", ", ")}`).join(" e ")} da Lei nº 14.133/2021 mudou com a ${[...new Set(outdated.map((k) => OUTDATED_PARTS[k]))].join(" e a ")}, que ainda não está no texto do acervo. Confira a redação atual no Planalto.` });
   if (incomplete) notices.push({ code: "trecho_incompleto", lowersSeal: true, text: "Nem tudo o que a pergunta alcança coube nos trechos lidos. Abra a fonte oficial para ver os dispositivos por inteiro, ou pergunte um por vez." });
   if (year >= 2027 && entries.some((e) => e.doc.normId === LC_123 && (e.art === "48" || e.art === "49"))) notices.push({ code: "lc238_vigente", lowersSeal: false, text: "Desde 1º/01/2027 o teto da licitação exclusiva para ME/EPP é o valor do art. 75, I, da Lei nº 14.133/2021 (Lei Complementar nº 238/2026), e não mais R$ 80.000,00. A mesma lei admite licitação só para MEI até a metade do valor do art. 75, II. Para processo iniciado antes, confirme a regra de transição." });
+  if (year >= 2027 && entries.some((e) => e.doc.normId === PREJULGADO_27 && /80\.000/.test(e.passage.text))) notices.push({ code: "prejulgado_valor_antigo", lowersSeal: false, text: "O Prejulgado nº 27 do TCE-PR e as decisões que ele cita falam em R$ 80.000,00 porque são anteriores à Lei Complementar nº 238/2026. Esse valor não é o teto de 2027; o restante do entendimento precisa ser lido com essa ressalva." });
   if (entries.some(showsLegalValue)) notices.push({ code: "valores_anuais", lowersSeal: !ofYear, text: annualValuesNotice(year) });
   if (pastValues.length > 0 || otherYears.length > 0) {
     const missing = otherYears.filter((y) => !pastValues.some((e) => KNOWLEDGE_FICHAS.some((f) => f.normId === e.doc.normId && f.validFrom?.startsWith(String(y)))));

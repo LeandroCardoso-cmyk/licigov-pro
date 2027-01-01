@@ -28,7 +28,7 @@ const resolve = (question: string, askedAt = "2026-12-15T12:00:00.000Z", over: P
 const codes = (q: string, askedAt?: string) => readKnowledgeAudit(resolve(q, askedAt))!.notices.map((x) => x.code);
 const article = (norm: string, art: string): string => {
   const d = getOfficialCorpus().ingested.find((x) => x.official.normId === norm)!;
-  return allBlocks(d.knowledgeDocument).find((b) => b.title === `Art. ${art}º`)!.fragments.map((f) => f.text).join("\n");
+  return allBlocks(d.knowledgeDocument).find((b) => b.title === `Art. ${art.replace(/^\d+/, "$&º")}`)!.fragments.map((f) => f.text).join("\n");
 };
 
 beforeEach(() => {
@@ -47,7 +47,7 @@ describe("catálogo", () => {
     for (const t of KNOWLEDGE_TOPICS) for (const r of t.refs) {
       if ("ficha" in r) { if (!KNOWLEDGE_FICHAS.some((f) => f.id === r.ficha)) problems.push(`${t.id}: ficha ${r.ficha}`); continue; }
       const d = getOfficialCorpus().ingested.find((x) => x.official.normId === r.norm);
-      const b = d && allBlocks(d.knowledgeDocument).find((x) => x.title === `Art. ${r.art}º`);
+      const b = d && allBlocks(d.knowledgeDocument).find((x) => x.title === `Art. ${r.art.replace(/^\d+/, "$&º")}`);
       if (!b) { problems.push(`${t.id}: ${r.norm} art. ${r.art}`); continue; }
       const paths = new Set(splitArticle(b.fragments.map((f) => f.text).join("\n"), "2027-01-04").map((u) => u.path));
       for (const p of r.parts ?? []) if (!paths.has(p)) problems.push(`${t.id}: ${r.norm} art. ${r.art} ${p}`);
@@ -210,12 +210,12 @@ describe("avisos com data", () => {
     expect(annualValuesNotice(2026)).toContain("12.807");
   });
 
-  it("avisa norma ausente, artigo inexistente, lei revogada, redação desatualizada e falta do TCU", () => {
+  it("avisa norma ausente, artigo inexistente, lei revogada e falta do TCU", () => {
     expect(codes("O que diz o Acórdão 1234/2020 do TCU?")).toEqual(["norma_fora_do_acervo", "sem_acervo_tcu"]);
     expect(codes("O art. 300 da Lei 14.133 trata de quê?")).toContain("artigo_inexistente");
     expect(codes("A Lei 8.666 ainda vale para contratos antigos?")).toEqual(["lei_revogada"]);
-    expect(codes("Como funciona o credenciamento?")).toContain("redacao_desatualizada");
-    expect(codes("A licitação pode ser exclusiva para ME e EPP?", "2027-01-04T12:00:00.000Z")).toEqual(["lc238_vigente", "valores_anuais"]);
+    expect(codes("Como funciona o credenciamento?")).not.toContain("redacao_desatualizada"); // acervo atualizado (Lei nº 15.266/2025)
+    expect(codes("A licitação pode ser exclusiva para ME e EPP?", "2027-01-04T12:00:00.000Z")).toEqual(["lc238_vigente", "prejulgado_valor_antigo", "valores_anuais"]);
     expect(codes("A licitação pode ser exclusiva para ME e EPP?")).not.toContain("lc238_vigente");
   });
 
@@ -244,7 +244,7 @@ describe("avisos com data", () => {
       expect(resolve(q).documents.some((d) => d.normId === "decreto-12807-2025")).toBe(true);
       expect(codes(q, "2027-01-04T12:00:00.000Z")).toContain("valores_anuais");
     }
-    expect(codes("O art. 75, XVI, da Lei 14.133 permite o quê?")).toContain("redacao_desatualizada");
+    expect(codes("O art. 75, XVI, da Lei 14.133 permite o quê?")).not.toContain("redacao_desatualizada");
   });
 });
 
@@ -326,5 +326,41 @@ describe("conversa", () => {
     const a = await answerConsultation({ organizationId: ORG, userId: 1, question: "Qual o prazo para impugnar o edital?", correlationId: "avulsa-1" });
     expect(a.passages.map((p) => p.identifier)).toEqual(["Art. 164º"]);
     expect(a.evidenceSufficiency).toBe("fundamentada");
+  });
+});
+
+// ── LEGAL-READINESS-2027-01 ──
+describe("normas de 2027", () => {
+  const Y26 = "2026-12-31T12:00:00.000Z", Y27 = "2027-01-01T12:00:00.000Z", Y28 = "2028-01-04T12:00:00.000Z";
+  const read = (q: string, askedAt: string): string => resolve(q, askedAt).retrievedPassages.map((p) => p.text).join("\n");
+
+  it("exclusividade de MEI é tratada à parte: só existe em 2027, como faculdade, com o valor do ano", () => {
+    const q = "Posso fazer licitação só para MEI?";
+    expect(read(q, Y27)).toMatch(/IV - poderá realizar processo licitatório destinado exclusivamente à participação de microempreendedores/);
+    expect(read(q, Y27)).toContain("R$ 68.817,19");
+    expect(read(q, Y26)).not.toMatch(/microempreendedores individuais nos itens/);
+  });
+  it("teto de ME/EPP: R$ 80.000,00 em 2026 e a remissão ao art. 75, I, em 2027, sem misturar os dois", () => {
+    const q = "Até que valor a licitação é exclusiva para ME e EPP?";
+    expect(read(q, Y26)).toContain("R$ 80.000,00");
+    const now = resolve(q, Y27).retrievedPassages;
+    expect(now.filter((p) => p.normId !== "prejulgado-27-tce-pr").map((p) => p.text).join("\n")).not.toContain("80.000");
+    // O prejulgado continua sendo fonte, com a ressalva de que o valor é o da redação anterior.
+    if (now.some((p) => p.normId === "prejulgado-27-tce-pr" && p.text.includes("80.000"))) expect(codes(q, Y27)).toContain("prejulgado_valor_antigo");
+    expect(codes(q, Y26)).not.toContain("prejulgado_valor_antigo");
+    expect(read(q, Y27)).toMatch(/art\. 75, caput, inciso I/);
+  });
+  it("2028 não recebe a ficha de 2027", () => expect(read("Qual o limite de dispensa para compras?", Y28)).not.toMatch(/68\.817,19|65\.492,11/));
+  it("MEI ao lado de ME/EPP não tira a base da cota; só MEI traz o inciso IV", () => {
+    for (const q of ["Existe cota reservada para MEI, ME e EPP em bens divisíveis?", "A licitação exclusiva para ME, EPP e MEI é obrigatória até que valor?"]) expect(read(q, Y27)).toContain("25%");
+    expect(read("Posso fazer licitação exclusiva para MEI?", Y27)).toContain("IV -");
+    expect(read("Quero comprar equipamentos de informática para a secretaria de saúde, como faço o ETP?", Y27)).not.toContain("44-A");
+  });
+
+  it("redação nova dos arts. 79, 75, XVI, e 44-A chega à resposta; manuais antigos não", () => {
+    expect(read("Como funciona o credenciamento?", Y27)).toMatch(/Sistema de Compras Expressas/);
+    expect(read("O art. 75, XVI, da Lei 14.133 permite o quê?", Y27)).toMatch(/fornecidos por produtores públicos/);
+    expect(read("Vou comprar equipamento de diagnóstico para o hospital do SUS, o que a lei exige?", Y27)).toMatch(/capacidade instalada/);
+    for (const q of ["Qual o entendimento do TCE-PR sobre dispensa de licitação?", "O que o TCU diz sobre pesquisa de preços?"]) expect(resolve(q, Y27).documents.map((d) => d.normId).filter((n) => /^manual-/.test(n))).toEqual([]);
   });
 });

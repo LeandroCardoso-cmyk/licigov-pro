@@ -1,3 +1,5 @@
+import { manifestValueOn } from "../legalReference/manifestV2";
+
 /**
  * TIRA-DUVIDAS-KNOWLEDGE-CLOSURE-02 — curadoria versionada do Tira-Dúvidas (dados, sem I/O).
  *
@@ -5,7 +7,7 @@
  * falta nele, com órgão, endereço oficial, vigência e forma de conferência. Nenhuma ficha é transcrição: o texto diz que é resumo.
  * Mudou tema, ficha ou situação de fonte ⇒ muda a versão abaixo (ela entra no hash de contexto de cada resposta).
  */
-export const CONSULTATION_KNOWLEDGE_VERSION = "2027-01-01.v4";
+export const CONSULTATION_KNOWLEDGE_VERSION = "2027-01-01.v5";
 
 export const LEI_14133 = "lei-14133-2021";
 export const LC_123 = "lc-123-2006";
@@ -56,7 +58,7 @@ export const KNOWLEDGE_TOPICS: readonly KnowledgeTopic[] = [
   { id: "notoria-especializacao", tema: "Serviço técnico e notória especialização", pattern: /notoria especializ|servicos? tecnicos? especializ|contratar (?:um |uma )?(?:advogad|escritorio|consultor)/, refs: [L("74", "caput", "III"), L("74", "§ 3º", "§ 4º")] },
   { id: "inexigibilidade", tema: "Inexigibilidade", yieldsTo: ["exclusividade", "artista", "notoria-especializacao", "locacao-imovel"], pattern: /inexigi/, refs: [L("74", "caput", "I", "II"), L("74", "III", "IV", "V"), L("72", "caput", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "parágrafo único")] },
   { id: "instrucao-direta", tema: "Documentos da contratação direta", pattern: /(?:document|instru(?:ir|cao)|process|etapa|passo)[^.?!]{0,50}(?:dispensa|inexig|contratacao direta)|contratacao direta|contratar diretamente/, refs: [L("72", "caput", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "parágrafo único"), L("74", "caput", "I", "II", "III"), L("75", "caput", "III", "VIII")] },
-  { id: "credenciamento", tema: "Credenciamento", pattern: /credenciament|credenciar/, refs: [L("79"), L("74", "caput", "IV"), L("6", "XLIII")] },
+  { id: "credenciamento", tema: "Credenciamento", pattern: /credenciament|credenciar/, refs: [L("79", "caput", "I", "II", "III", "IV"), L("79", "§ 1º"), L("74", "caput", "IV"), L("6", "XLIII")] },
   { id: "modalidades", tema: "Modalidades de licitação", pattern: /modalidade|(?:quando|qual|quais|usar|uso|cabe|diferenca|escolh|o que e|precis|obrigatori|deve\w*|fazer|adotar)[^.?!]{0,40}(?:pregao|concorrencia\b|\bconcurso\b)|(?:pregao|concorrencia) (?:para|ou)\b/, refs: [L("28"), L("29"), L("6", "XLI", "XXXVIII")], yieldsTo: ["prazo-propostas", "impugnacao", "recurso", "modo-disputa", "agente-contratacao", "forma-eletronica", "homologacao"] },
   { id: "leilao", tema: "Leilão", pattern: /leilao|leiloeir/, refs: [L("31"), L("6", "XL")] },
   { id: "dialogo-competitivo", tema: "Diálogo competitivo", pattern: /dialogo competitivo/, refs: [L("32", "caput", "I", "II", "III", "§ 1º.VIII"), L("6", "XLII")] },
@@ -91,7 +93,9 @@ export const KNOWLEDGE_TOPICS: readonly KnowledgeTopic[] = [
   { id: "srp", tema: "Sistema de Registro de Preços", yieldsTo: ["srp-vigencia", "srp-adesao"], pattern: /registro de prec|\bsrp\b|ata de registro/, refs: [L("82", "caput", "§ 5º"), L("83"), L("84"), L("6", "XLV")] },
   { id: "me-epp-regularidade", tema: "Regularidade fiscal tardia de ME/EPP", pattern: /(?:\bepp\b|microempres|pequeno porte)[^.?!]{0,80}(?:regularid|certid|restric|fiscal)|(?:regularid|certid)[^.?!]{0,80}(?:\bepp\b|microempres|pequeno porte)/, refs: [ME("42"), ME("43", "caput", "§ 1º", "§ 2º")] },
   { id: "me-epp-empate", tema: "Empate ficto de ME/EPP", pattern: /empate ficto|(?:empate|desempate)[^.?!]{0,60}(?:\bepp\b|microempres|pequeno porte)|(?:\bepp\b|microempres|pequeno porte)[^.?!]{0,60}(?:empat|desempat)/, refs: [ME("44"), ME("45", "caput", "I", "II", "III")] },
-  { id: "me-epp", tema: "Tratamento favorecido a ME/EPP", yieldsTo: ["me-epp-regularidade", "me-epp-empate"], pattern: /\bepp\b|\bme ?\/ ?epp|microempres|pequeno porte|lc ?123|complementar n?\S* ?123|\bmei\b|microempreendedor/, refs: [ME("47"), ME("48", "caput", "I", "III"), ME("49", "caput", "II", "III", "IV"), L("4", "caput", "§ 1º")] },
+  { id: "me-epp", tema: "Tratamento favorecido a ME/EPP", yieldsTo: ["me-epp-regularidade", "me-epp-empate", "mei-exclusiva"], pattern: /\bepp\b|\bme ?\/ ?epp|microempres|pequeno porte|lc ?123|complementar n?\S* ?123|\bmei\b|microempreendedor/, refs: [ME("47"), ME("48", "caput", "I", "III"), ME("49", "caput", "II", "III", "IV"), L("4", "caput", "§ 1º")] },
+  { id: "mei-exclusiva", tema: "Licitação exclusiva para MEI", pattern: /^(?![^]*(?:\bepp\b|microempresa|pequeno porte|\bme\b))[^]*(?:(?:exclusiv|reserv|restrit|so para|somente)\w*[^.?!]{0,40}(?:\bmei\b|microempreendedor)|(?:\bmei\b|microempreendedor)[^.?!]{0,40}(?:exclusiv|reserv))/, refs: [ME("48", "caput", "I", "IV"), ME("49", "caput", "II", "III", "IV"), ...VALUES_OF_YEAR] },
+  { id: "equipamento-saude", tema: "Equipamento de diagnóstico ou terapia no SUS", pattern: /equipament\w*[^.?!]{0,60}(?:diagnostic|terap|\bmedic|\bsus\b)/, refs: [L("44-A")] },
   { id: "desempate", tema: "Critérios de desempate", yieldsTo: ["me-epp-empate"], pattern: /empat/, refs: [L("60")] },
   { id: "habilitacao-tecnica", tema: "Habilitação técnica", yieldsTo: ["saneamento"], pattern: /(?:habilitac|qualificac|capacidade)\w*[- ]{1,3}(?:tecnic|operacional)|atestad|acervo tecnico|\bcat\b/, refs: [L("67", "caput", "I", "II"), L("67", "§ 1º", "§ 2º"), { ficha: "sumula-tcu-263" }] },
   { id: "habilitacao-economica", tema: "Habilitação econômico-financeira", pattern: /balanco|economic\w*[- ]{1,3}financeir|indices? contab|capital (?:social|minimo)|patrimonio liquido|falencia/, refs: [L("69", "caput", "I", "II"), L("69", "§ 1º", "§ 4º", "§ 6º")] },
@@ -163,20 +167,32 @@ export interface KnowledgeFicha {
 
 const ATO_OFICIAL = "Ato oficial: sem proteção autoral (Lei nº 9.610/1998, art. 8º, IV).";
 
+/**
+ * Valores lidos da referência comum (`manifestV2`), nunca digitados aqui. É conferência de CONTEÚDO da ficha, com ato e endereço oficial; não
+ * equivale a ativar o conjunto: limite aplicado a processo continua vindo só do conjunto ativo.
+ */
+const valueOn = (locator: string, date: string): string => {
+  const v = manifestValueOn(`lei-14.133-2021/${locator}`, date);
+  if (!v) throw new Error(`Ficha de valores sem referência para ${locator} em ${date}.`);
+  const [int, dec] = (v.valueCents / 100).toFixed(2).split(".");
+  return `R$ ${int!.replace(/\B(?=(\d{3})+$)/g, ".")},${dec}`;
+};
+const annualValues = (on: string): string => `art. 75, I (obras, serviços de engenharia e manutenção de veículos): ${valueOn("art-75/inc-I", on)}; art. 75, II (outros serviços e compras): ${valueOn("art-75/inc-II", on)}; art. 75, IV, c (pesquisa e desenvolvimento, obras e serviços de engenharia), art. 37, § 2º, e art. 70, III: ${valueOn("art-75/inc-IV/al-c", on)}; art. 75, § 7º (cada manutenção de veículo do órgão até este valor fica fora do somatório do § 1º; não é limite de dispensa): ${valueOn("art-75/par-7", on)}; art. 95, § 2º (pequenas compras de pronto pagamento): ${valueOn("art-95/par-2", on)}; art. 184-A: ${valueOn("art-184-A", on)}; art. 6º, XXII (grande vulto): ${valueOn("art-6/inc-XXII", on)}.`;
+
 export const KNOWLEDGE_FICHAS: readonly KnowledgeFicha[] = [
   {
     id: "decreto-12807-2025", normId: "decreto-12807-2025", version: "1", title: "Decreto nº 12.807, de 29 de dezembro de 2025", identifier: "Valores de 2026 (ficha)",
     authority: "Presidência da República", jurisdiction: "federal", bindingLevel: "mandatory",
     url: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12807.htm", consultedAt: "2027-01-01", publishedAt: "2025-12-30", validFrom: "2026-01-01", validUntil: "2026-12-31",
     scope: "Valores da Lei nº 14.133/2021 durante 2026, para todos os entes.", verification: "texto_oficial", license: ATO_OFICIAL,
-    text: "Resumo da ficha, não é transcrição. Valores da Lei nº 14.133/2021 vigentes de 1º/01/2026 a 31/12/2026: art. 75, I (obras, serviços de engenharia e manutenção de veículos): R$ 130.984,20; art. 75, II (outros serviços e compras): R$ 65.492,11; art. 75, IV, c (pesquisa e desenvolvimento, obras e serviços de engenharia), art. 37, § 2º, e art. 70, III: R$ 392.952,63; art. 75, § 7º (cada manutenção de veículo do órgão até este valor fica fora do somatório do § 1º; não é limite de dispensa): R$ 10.478,74; art. 95, § 2º (pequenas compras de pronto pagamento): R$ 13.098,41; art. 184-A: R$ 1.646.430,90; art. 6º, XXII (grande vulto): R$ 261.968.421,04.",
+    text: `Resumo da ficha, não é transcrição. Valores da Lei nº 14.133/2021 vigentes de 1º/01/2026 a 31/12/2026: ${annualValues("2026-01-01")}`,
   },
   {
     id: "portaria-mgi-10379-2026", normId: "portaria-mgi-10379-2026", version: "1", title: "Portaria MGI nº 10.379, de 30 de dezembro de 2026", identifier: "Valores de 2027 (ficha)",
     authority: "Ministério da Gestão e da Inovação em Serviços Públicos", jurisdiction: "federal", bindingLevel: "mandatory",
     url: "https://www.in.gov.br/web/dou/-/portaria-mgi-n-10.379-de-30-de-dezembro-de-2026-753657504", consultedAt: "2027-01-01", publishedAt: "2026-12-31", validFrom: "2027-01-01", validUntil: "2027-12-31",
     scope: "Valores da Lei nº 14.133/2021 durante 2027, para todos os entes.", verification: "texto_oficial", license: ATO_OFICIAL,
-    text: "Resumo da ficha, não é transcrição. Valores da Lei nº 14.133/2021 em vigor desde 1º/01/2027: art. 75, I (obras, serviços de engenharia e manutenção de veículos): R$ 137.634,36; art. 75, II (outros serviços e compras): R$ 68.817,19; art. 75, IV, c (pesquisa e desenvolvimento, obras e serviços de engenharia), art. 37, § 2º, e art. 70, III: R$ 412.903,11; art. 75, § 7º (cada manutenção de veículo do órgão até este valor fica fora do somatório do § 1º; não é limite de dispensa): R$ 11.010,75; art. 95, § 2º (pequenas compras de pronto pagamento): R$ 13.763,43; art. 184-A: R$ 1.730.021,35; art. 6º, XXII (grande vulto): R$ 275.268.741,15.",
+    text: `Resumo da ficha, não é transcrição. Valores da Lei nº 14.133/2021 em vigor desde 1º/01/2027: ${annualValues("2027-01-01")}`,
   },
   {
     id: "adi-6890-stf", normId: "adi-6890-2024", version: "1", title: "STF, ADI nº 6.890 (9 de setembro de 2024)", identifier: "Interpretação do art. 75, VIII (ficha)",
@@ -217,7 +233,7 @@ export interface CorpusSourceStatus {
   readonly note: string;
 }
 export const CORPUS_SOURCE_STATUS: Readonly<Record<string, CorpusSourceStatus>> = {
-  [LEI_14133]: { url: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm", note: "Texto consolidado do acervo, sem as mudanças da Lei nº 15.266/2025 e da Lei nº 15.471/2026." },
+  [LEI_14133]: { url: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm", note: "Texto consolidado do acervo, com as Leis nº 15.210/2025, nº 15.266/2025 e nº 15.471/2026." },
   [LC_123]: { url: "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp123.htm", note: "Texto consolidado do acervo, com a redação da Lei Complementar nº 238/2026." },
   [DECRETO_SRP]: { url: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/decreto/d11462.htm", note: "Regula o registro de preços na administração federal." },
   [IN_65]: { url: "https://www.in.gov.br/en/web/dou/-/instrucao-normativa-seges-/me-n-65-de-7-de-julho-de-2021-330673635", note: "Obriga a administração federal; no município, serve de referência se não houver regra própria." },
@@ -236,6 +252,4 @@ export const SPECIAL_LAWS: readonly { readonly pattern: RegExp; readonly subject
 ];
 
 /** Dispositivos que mudaram depois do texto guardado no acervo: artigo inteiro ("79") ou inciso ("75.XVI"). */
-export const OUTDATED_PARTS: Readonly<Record<string, string>> = {
-  "75.XVI": "Lei nº 15.471/2026", "79": "Lei nº 15.266/2025", "87": "Lei nº 15.266/2025", "174": "Lei nº 15.266/2025", "175": "Lei nº 15.266/2025",
-};
+export const OUTDATED_PARTS: Readonly<Record<string, string>> = {};
