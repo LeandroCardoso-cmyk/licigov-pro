@@ -126,11 +126,12 @@ export async function getDocumentCurrency(ports: TemplatePorts | null, p: Scope 
   };
   if (!draft || !draft.content.trim()) return empty;
   const contentHash = draftContentHash(draft.content);
-  const own: DocumentCurrency = { ...empty, revision: await revisionOf(p.organizationId, draft.id, draft.content), contentHash, updatedAt: draft.updatedAt ? new Date(draft.updatedAt).toISOString() : null };
-  const emitted = await getLatestEmittedByOrigin(p.organizationId, DOMAIN, p.processId, p.kind);
-  if (emitted && draftContentHash(emitted.content) === contentHash) return { ...own, state: "ISSUED" };
-  const base: DocumentCurrency = { ...own, notes: await readingNotes(p, p.kind, draft.content) };
+  let base: DocumentCurrency = { ...empty, contentHash, updatedAt: draft.updatedAt ? new Date(draft.updatedAt).toISOString() : null };
   try {
+    base = { ...base, revision: await revisionOf(p.organizationId, draft.id, draft.content) };
+    const emitted = await getLatestEmittedByOrigin(p.organizationId, DOMAIN, p.processId, p.kind);
+    if (emitted && draftContentHash(emitted.content) === contentHash) return { ...base, state: "ISSUED" };
+    base = { ...base, notes: await readingNotes(p, p.kind, draft.content) };
     if (!fromTemplate(p.kind, draft)) return await generatedCurrency(p, p.kind, draft, object, base);
     return ports ? await templateCurrency(ports, p, p.kind, draft, object, base) : { ...base, composedByTemplate: true, state: "NOT_VERIFIABLE", reason: "Os modelos institucionais não estão disponíveis neste ambiente." };
   } catch (err) {
