@@ -2,6 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import { friendlyContractError, isRawValidationLeak } from "./contractErrorPolicy";
 import { parseReaisInputToDecimal } from "../../lib/money";
+import { STATUS_LABELS as DIRECT_STATUS_LABELS } from "../direct-procurement/labels";
 
 /**
  * NewContractWizard — REAL (tRPC).
@@ -21,6 +22,8 @@ import { parseReaisInputToDecimal } from "../../lib/money";
 
 export interface NewContractWizardProps {
   onCreated?: (contractId: string) => void;
+  /** Contratação Direta já escolhida na tela de origem. */
+  initialDirectWorkspaceId?: string;
 }
 
 type Origin = "processo_licitatorio" | "contratacao_direta" | "avulso" | "externo" | "legado";
@@ -39,11 +42,11 @@ function parseConflictExistingId(message: string): string | null {
   return m ? m[1] : null;
 }
 
-export default function NewContractWizard({ onCreated }: NewContractWizardProps) {
+export default function NewContractWizard({ onCreated, initialDirectWorkspaceId = "" }: NewContractWizardProps) {
   const utils = trpc.useUtils();
-  const [origin, setOrigin] = React.useState<Origin>("avulso");
+  const [origin, setOrigin] = React.useState<Origin>(initialDirectWorkspaceId ? "contratacao_direta" : "avulso");
   const [contractNumber, setContractNumber] = React.useState("");
-  const [originId, setOriginId] = React.useState("");
+  const [originId, setOriginId] = React.useState(initialDirectWorkspaceId);
   const [rawText, setRawText] = React.useState("");
   // Campos do contrato avulso (novo do zero).
   const [contractor, setContractor] = React.useState("");
@@ -71,6 +74,12 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
     { enabled: origin === "processo_licitatorio", refetchOnWindowFocus: false },
   );
   const processes = processesQuery.data?.processes ?? [];
+  // Mesma seleção para a Contratação Direta: a listagem do próprio órgão no lugar do id interno.
+  const directsQuery = trpc.directProcurement.listProcesses.useQuery(
+    { limit: 100 },
+    { enabled: origin === "contratacao_direta", refetchOnWindowFocus: false },
+  );
+  const directs = directsQuery.data?.workspaces ?? [];
 
   // Registros operacionais que podem originar um contrato vigente (processo/contratação legados, contrato externo já monitorado).
   const legacyRecords = trpc.operationRecord.listRecords.useQuery({ limit: 100 }, { enabled: origin === "legado", refetchOnWindowFocus: false });
@@ -196,8 +205,19 @@ export default function NewContractWizard({ onCreated }: NewContractWizardProps)
 
       {origin === "contratacao_direta" && (
         <label className="block text-xs font-medium text-foreground">
-          ID da Contratação Direta
-          <input value={originId} onChange={(e) => { setOriginId(e.target.value); resetInheritance(); }} placeholder="id de origem" className={inputCls} />
+          Contratação Direta
+          <select value={originId} onChange={(e) => { setOriginId(e.target.value); resetInheritance(); }} className={inputCls} disabled={directsQuery.isLoading} data-testid="contract-direct-origin">
+            <option value="">{directsQuery.isLoading ? "Carregando contratações…" : "Selecione a contratação…"}</option>
+            {/* Veio da tela da própria contratação, mas está fora das 100 mais recentes: continua selecionada. */}
+            {originId && !directs.some((d) => d.id === originId) && <option value={originId}>{directsQuery.isLoading ? "Contratação selecionada" : "Contratação aberta na tela anterior"}</option>}
+            {directs.map((d) => (
+              <option key={d.id} value={d.id}>{d.processNumber} — {d.object || "(sem objeto)"} · {DIRECT_STATUS_LABELS[d.status] ?? d.status}</option>
+            ))}
+          </select>
+          {directsQuery.isError && <span className="mt-1 block text-2xs text-red-700 dark:text-red-300">{directsQuery.error.message}</span>}
+          {directsQuery.isSuccess && directs.length === 0 && (
+            <span className="mt-1 block text-2xs text-muted-foreground">Nenhuma contratação direta neste órgão. Para um contrato já em vigor, use “Vigente (processo anterior)”.</span>
+          )}
         </label>
       )}
 

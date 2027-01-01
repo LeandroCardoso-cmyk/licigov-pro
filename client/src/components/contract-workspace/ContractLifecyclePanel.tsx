@@ -47,6 +47,10 @@ function SignatureFields({ v, set }: { v: { authorityName: string; authorityRole
   );
 }
 
+/** Valor em reais, demais dados como registrados; vazio aparece como travessão. */
+const factText = (field: string, value: string): string =>
+  !value ? "—" : field === "valor" ? Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : value;
+
 export default function ContractLifecyclePanel({ contractId, defaultOpen = true }: { contractId: string; defaultOpen?: boolean }) {
   const utils = trpc.useUtils();
   const { hasRole, hasInstitutionalRole } = useOrgRole();
@@ -60,6 +64,10 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
 
   const [sig, setSig] = React.useState({ authorityName: "", authorityRole: "", signedOn: "", reference: "", fileSha256: "", signatories: [{ name: "", role: "" }, { name: "", role: "" }] as SignatoryRow[] });
   const [endDate, setEndDate] = React.useState("");
+  // A confirmação vale só para a divergência exibida: se a minuta ou os dados mudarem, precisa ser marcada de novo.
+  const divergenceKey = state.data ? JSON.stringify([state.data.term?.version, state.data.termDivergence]) : "";
+  const [confirmedDivergence, setConfirmedDivergence] = React.useState<string | null>(null);
+  const divergenceOk = confirmedDivergence === divergenceKey;
   const [internalOpinion, setInternalOpinion] = React.useState({ requestId: "", reservations: "" });
   const [legal, setLegal] = React.useState({ outcome: "parecer_externo_referenciado", reference: "", authorName: "", authorRole: "", actDate: "", conclusion: "favoravel", notes: "" });
   const [ext, setExt] = React.useState({ documentReference: "", source: "", kind: "parecer", reference: "", authorName: "", authorRole: "", actDate: "", basis: "" });
@@ -142,8 +150,16 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
                 <Field label="Ressalvas atendidas (se o parecer tiver ressalvas)"><input className={INPUT} value={internalOpinion.reservations} onChange={(e) => setInternalOpinion({ ...internalOpinion, reservations: e.target.value })} /></Field>
               </div>
               {gaps.length > 0 && <p className="text-2xs text-amber-700 dark:text-amber-300">Falta: {gaps.join("; ")}.</p>}
-              <button type="button" className={BTN} disabled={activate.isPending || gaps.length > 0} onClick={() => activate.mutate({
-                contractId, mode: "interno", expectedUpdatedAt: s.updatedAt, authorityName: sig.authorityName, authorityRole: sig.authorityRole, signature: signaturePayload({ ...sig }),
+              {s.termDivergence.length > 0 && (
+                <div className="space-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="contract-term-divergence">
+                  <p className="font-medium">Os dados do contrato mudaram depois da minuta v{s.term.version}:</p>
+                  <ul className="list-disc pl-4">{s.termDivergence.map((d) => <li key={d.field}>{d.field}: na minuta “{factText(d.field, d.inTerm)}”, no registro “{factText(d.field, d.inRecord)}”</li>)}</ul>
+                  <p>Gere ou adote nova versão da minuta em Documentos. Se a versão assinada foi mesmo esta, confirme abaixo.</p>
+                  <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={divergenceOk} onChange={(e) => setConfirmedDivergence(e.target.checked ? divergenceKey : null)} />A versão assinada é a v{s.term.version}, com os dados da minuta; a diferença fica registrada no ato.</label>
+                </div>
+              )}
+              <button type="button" className={BTN} disabled={activate.isPending || gaps.length > 0 || (s.termDivergence.length > 0 && !divergenceOk)} onClick={() => activate.mutate({
+                contractId, mode: "interno", ...(s.termDivergence.length > 0 ? { termDivergenceConfirmed: divergenceOk } : {}), expectedUpdatedAt: s.updatedAt, authorityName: sig.authorityName, authorityRole: sig.authorityRole, signature: signaturePayload({ ...sig }),
                 termPin: { documentId: s.term!.documentId, version: s.term!.version, contentHash: s.term!.contentHash },
                 ...(internalOpinion.requestId.trim() || internalOpinion.reservations.trim() ? { legalControl: { ...(internalOpinion.requestId.trim() ? { legalOpinionRequestId: internalOpinion.requestId.trim() } : {}), ...(internalOpinion.reservations.trim() ? { reservationsAddressed: internalOpinion.reservations.trim() } : {}) } } : {}),
                 ...(endDate ? { endDate } : {}),

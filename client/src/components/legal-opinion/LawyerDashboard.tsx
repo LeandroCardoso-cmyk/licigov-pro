@@ -18,7 +18,7 @@ export default function LawyerDashboard({ onOpenWorkspace }: LawyerDashboardProp
 
   const workspaces = data?.workspaces ?? [];
   const assignments = data?.assignments ?? [];
-  const emitted = workspaces.filter((w) => ["SIGNED", "RETURNED", "ARCHIVED"].includes(w.currentStage)).length;
+  const emitted = workspaces.filter((w) => ["SIGNED", "RETURNED"].includes(w.currentStage)).length; // arquivado pode nunca ter sido assinado
   const active = workspaces.filter((w) => !["RETURNED", "ARCHIVED"].includes(w.currentStage)).length;
 
   const kpis = [

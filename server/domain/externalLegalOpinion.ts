@@ -14,6 +14,7 @@
  *    que permanece). Nenhuma tabela, motor jurídico ou kernel paralelo.
  */
 import { documentReferenceSnapshot } from "./documentReference";
+import { validLocalDate } from "./operationRecordSchedule";
 
 export const EXTERNAL_LEGAL_DECISION_TYPE = "legal_opinion_record" as const;
 export const DIRECT_LEGAL_RECORD_SUBJECT = "direct_procurement.legal_opinion" as const;
@@ -92,11 +93,13 @@ export interface ExternalLegalRecordInput {
 export type ExternalLegalValidation = { ok: true } | { ok: false; code: string; message: string };
 
 /** Validação fail-closed — só o que o ato precisa. Pura. */
-export function validateExternalLegalRecordInput(i: ExternalLegalRecordInput): ExternalLegalValidation {
+export function validateExternalLegalRecordInput(i: ExternalLegalRecordInput, today?: string): ExternalLegalValidation {
   const bad = (message: string, code = EXTERNAL_LEGAL_RECORD_INVALID): ExternalLegalValidation => ({ ok: false, code, message });
   if (!(EXTERNAL_LEGAL_OUTCOMES as readonly string[]).includes(i.outcome)) return bad("Tipo de registro inválido.");
   if (!i.authorName?.trim()) return bad(i.outcome === "analise_dispensada" ? "Informe a autoridade que fundamentou a dispensa." : "Informe o autor do parecer (pessoa ou órgão).");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(i.actDate ?? "") || Number.isNaN(Date.parse(`${i.actDate}T00:00:00Z`))) return bad("Informe a data do ato (AAAA-MM-DD).");
+  if (!validLocalDate(i.actDate ?? "")) return bad("Informe a data do ato (AAAA-MM-DD).");
+  // O registro é de ato JÁ praticado: data futura descreveria um parecer ou uma dispensa que ainda não existe.
+  if (today && i.actDate > today) return bad("A data do ato não pode ser futura.");
   if (isGenericExternalReference(i.reference ?? "")) {
     return bad("Informe uma referência que identifique o ato (ex.: nº do parecer, processo ou protocolo). Referências genéricas não comprovam o atendimento do requisito.", EXTERNAL_LEGAL_REFERENCE_GENERIC);
   }

@@ -1,6 +1,8 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
 import { CONCLUSION_LABELS } from "./labels";
+import { hasUnsavedOpinionChanges } from "./opinionScreenRules";
+import { useReportDirty } from "./useReportDirty";
 import { buildSavePatch, hydrationKey, useHydratedForm } from "../../lib/formHydration";
 
 /**
@@ -35,6 +37,8 @@ export interface LegalOpinionEditorProps {
   /** Fatos da solicitação para iniciar o Relatório (sem IA) e o que conferir. Só o Relatório: fundamentação e conclusão são do procurador. */
   reportStarter?: { text: string; pointsToVerify: readonly string[] } | null;
   onSaved?: (workspaceId: string) => void;
+  /** Há edição ainda não salva sobre o parecer existente (a assinatura espera o salvamento). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const OPINION_TYPES: Array<{ value: "LEGAL_OPINION_INITIAL" | "LEGAL_OPINION_FINAL"; label: string }> = [
@@ -46,7 +50,7 @@ const CONCLUSIONS: ConclusionType[] = ["favoravel", "desfavoravel", "com_ressalv
 /** Vazio NEUTRO: nenhum campo decisório tem default (conclusão não escolhida = ""). */
 const EMPTY = { report: "", foundation: "", conclusion: "", conclusionType: "" };
 
-export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false, draft = null, loading = false, reportStarter = null, onSaved }: LegalOpinionEditorProps) {
+export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false, draft = null, loading = false, reportStarter = null, onSaved, onDirtyChange }: LegalOpinionEditorProps) {
   const enabled = workspaceId.trim().length > 0;
   const utils = trpc.useUtils();
 
@@ -68,6 +72,9 @@ export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false,
     onError: (e) => { if (e.data?.code === "CONFLICT") void utils.legalOpinionWorkspace.loadContext.invalidate({ workspaceId }); },
   });
   const updateOpinion = trpc.legalOpinionWorkspace.updateOpinion.useMutation({ onSuccess: onDone });
+
+  const dirty = enabled && form.ready && hasUnsavedOpinionChanges(server, form.values);
+  useReportDirty(dirty, onDirtyChange);
 
   if (!enabled) {
     return <div className="rounded-lg border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">Selecione um trabalho para elaborar o parecer.</div>;
@@ -157,6 +164,13 @@ export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false,
 
       {hasDraft && form.ready && nothingToSave && (
         <p className="text-2xs text-muted-foreground">Nenhuma alteração em relação à versão {draft?.version}. Campos deixados em branco não apagam o conteúdo salvo.</p>
+      )}
+      {dirty && server && (
+        <button type="button" disabled={busy} data-testid="opinion-discard-changes"
+          onClick={() => { form.setField("report", server.report); form.setField("foundation", server.foundation); form.setField("conclusion", server.conclusion); form.setField("conclusionType", server.conclusionType); }}
+          className="w-full rounded-md border border-border px-4 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:pointer-events-none">
+          Descartar alterações e voltar à versão {draft?.version}
+        </button>
       )}
       <button type="submit" disabled={busy || !form.ready || nothingToSave}
         className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">

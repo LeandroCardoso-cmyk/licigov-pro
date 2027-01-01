@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
 import { centsToReaisInput, formatCents } from "@/components/control-center/commercialUi";
 import { formatMonth, Kpi } from "@/components/control-center/OwnerInsights";
-import { known, Notice, rateText } from "./parts";
+import { known, Notice, perMillion, rateText, utcDay } from "./parts";
 
 interface Form { clients: string; ticket: string; aiUsd: string; fx: string; usage: string; tariff: string; support: string; other: string; fixed: string }
 
@@ -71,7 +71,7 @@ export function ScenariosTab() {
           {field("aiUsd", "IA por cliente ao mês (US$)", defaults.data.averageAiMicroUsd === null ? `Sem consumo medido em ${month}` : `Média de ${defaults.data.measuredClients} cliente(s) com consumo em ${month}${defaults.data.aiPartial ? "; valor mínimo, há chamadas sem custo conhecido" : ""}`)}
           {field("fx", "Câmbio (R$ por dólar)", defaults.data.fx ? `${defaults.data.fx.source}` : "Nenhum câmbio registrado")}
           {field("usage", "Variação do uso de IA (%)", "20 para mais 20%, -10 para menos 10%")}
-          {field("tariff", "Variação da tarifa de IA (%)", "Efeito de mudança de preço do provedor")}
+          {field("tariff", "Variação da tarifa de IA (%)", defaults.data.tariffChange ? `A tarifa de ${defaults.data.tariffChange.model} mudou em ${utcDay(defaults.data.tariffChange.effectiveFrom)}, depois do mês da média: entrada de ${perMillion(defaults.data.tariffChange.input.before)} para ${perMillion(defaults.data.tariffChange.input.after)}, saída de ${perMillion(defaults.data.tariffChange.output.before)} para ${perMillion(defaults.data.tariffChange.output.after)} por milhão de tokens. Informe a variação` : "Efeito de mudança de preço do provedor")}
           {field("support", "Suporte por cliente ao mês (R$)", "Não é medido: informe ou digite 0")}
           {field("other", "Outros custos por cliente ao mês (R$)", "E-mail, armazenamento e afins")}
           {field("fixed", "Custos fixos ao mês (R$)", defaults.data.fixedCents === null ? "Sem custos fixos completos registrados" : `Lançamentos mensais de ${month}, sem gastos eventuais`)}

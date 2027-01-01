@@ -92,6 +92,8 @@ vi.mock("../../db/contractWorkspace", async (orig) => ({
 }));
 vi.mock("../../services/workspaceOrchestratorService", () => ({ orchestrateMultiCopilot: cw.orchestrateMultiCopilot }));
 vi.mock("../../services/documentEngineService", () => ({ generateOfficialDocument: cw.generateOfficialDocument }));
+// Nenhum ato registrado: o congelamento do termo formalizado tem smoke MySQL próprio.
+vi.mock("../../db/institutionalDecisions", async (orig) => ({ ...(await orig<typeof import("../../db/institutionalDecisions")>()), getCurrentDecision: vi.fn(async () => null) }));
 vi.mock("../../db/connection", () => ({ getDb: vi.fn(async () => ({ transaction: cw.transaction })) }));
 // SEM084-B (reescrito): o comando de instrumento usa idempotência + busca pelo id derivado da chave + retomada do termo;
 // aqui são neutros (cobertos pelos smokes MySQL r9-sem084b / sem084-…-mysql-smoke).

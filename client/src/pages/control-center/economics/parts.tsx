@@ -40,6 +40,18 @@ export function MonthField({ value, onChange, id = "month", label = "Mês", max 
     </div>
   );
 }
+/** Lacunas que fazem do custo um piso, como no servidor. */
+export const isFloor = (gap: string): boolean => gap === "custo_parcial" || gap === "execucao_sem_medicao" || gap === "falha_sem_medicao";
+export type Uncovered = { missing: number; failed: number };
+/** Custo estimado que sabe do que não foi medido: sem nenhuma chamada é desconhecido; com chamadas, é parcial. */
+export function usageCost(usage: Usage, u: Uncovered): string {
+  const label = costLabel(usage);
+  if (u.missing + u.failed === 0) return label;
+  return usage.calls === 0 ? "Desconhecido" : /\(parcial\)$|^não estimado$/.test(label) ? label : `${label} (parcial)`;
+}
+/** Micro-dólares por mil tokens = milésimos de dólar por milhão de tokens. */
+export const perMillion = (microUsdPerKTok: number): string => `US$ ${(microUsdPerKTok / 1_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
+export const utcDay = (iso: string): string => brDay(iso.slice(0, 10));
 export const isMonth = (v: string): boolean => /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 
 export function Notice({ children }: { children: React.ReactNode }) {

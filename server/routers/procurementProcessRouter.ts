@@ -67,6 +67,8 @@ import { listContextFacts } from "../db/procurementContext";
 import { timelineSummaryForAccess } from "../domain/institutionalAuthority";
 import { editalBoundaryParams, getEditalScopeSelection, recordEditalScope } from "../services/editalScopeService";
 import { getAdjudicationFormState, recordAdjudicationForm } from "../services/adjudicationFormService";
+import { PROCESS_SORTS } from "../domain/processListing";
+import { searchProcessList } from "../services/processListingService";
 import { getRequestingUnitState, recordRequestingUnit, REQUESTING_UNIT_MAX } from "../services/requestingUnitService";
 import { storedProposalSet } from "../services/authoring/dfdProposalAcceptance";
 import { recordContextProposals } from "../services/authoring/contextProposalService";
@@ -360,6 +362,21 @@ export const procurementProcessRouter = router({
       const official = await listLatestOfficialEmissions(orgId, rows.map((p) => p.id));
       const processes = rows.map((p) => ({ ...p, officialVersions: officialVersionsOf(official.get(p.id)), officialEmissions: officialEmissionsOf(official.get(p.id)) }));
       return { processes, total: processes.length };
+    }),
+
+  /** Listagem com busca (número, objeto, unidade requisitante), filtros, ordenação e paginação no servidor. Somente leitura, do órgão. */
+  searchProcesses: tenantProcedure
+    .input(z.object({
+      search: z.string().max(120).optional(), year: z.string().regex(/^\d{4}$/).nullish(), modality: z.string().max(50).nullish(),
+      stage: z.string().max(30).nullish(), status: z.string().max(30).nullish(), sort: z.enum(PROCESS_SORTS).optional(),
+      direction: z.enum(["asc", "desc"]).optional(), page: z.number().int().min(1).max(100_000).optional(), pageSize: z.number().int().min(5).max(100).optional(),
+    }).strict())
+    .query(async ({ input, ctx }) => {
+      const { rows, ...page } = await searchProcessList(ctx.organizationId!, input);
+      return {
+        ...page,
+        processes: rows.map(({ official, ...p }) => ({ ...p, officialVersions: officialVersionsOf(official), officialEmissions: officialEmissionsOf(official) })),
+      };
     }),
 
   updateStage: orgRoleProcedure("operator")

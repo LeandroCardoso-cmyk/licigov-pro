@@ -8,10 +8,13 @@ import { isContractInForce } from "@shared/contractStatus";
  * Visão geral dos contratos com indicadores e lista.
  */
 
+/** Teto da listagem no servidor: ao atingi-lo, a tela avisa que há contratos fora da lista (os indicadores contam só os listados). */
+const LIST_LIMIT = 100;
+
 export interface ContractOverviewProps { onOpen?: (contractId: string) => void }
 
 export default function ContractOverview({ onOpen }: ContractOverviewProps) {
-  const { data, isLoading } = trpc.contractWorkspace.listContracts.useQuery({});
+  const { data, isLoading } = trpc.contractWorkspace.listContracts.useQuery({ limit: LIST_LIMIT });
   const contracts = data?.contracts ?? [];
 
   // Em vigor = vigente, aditado ou apostilado (antes só "vigente": contratos aditados sumiam do indicador).
@@ -36,7 +39,9 @@ export default function ContractOverview({ onOpen }: ContractOverviewProps) {
       </div>
 
       <div className="rounded-lg border border-border bg-card">
-        <div className="border-b border-border px-4 py-3"><h3 className="text-sm font-semibold text-foreground">Contratos</h3></div>
+        <div className="border-b border-border px-4 py-3"><h3 className="text-sm font-semibold text-foreground">Contratos</h3>
+          {contracts.length >= LIST_LIMIT && <p className="text-2xs text-muted-foreground" data-testid="contracts-list-truncated">Exibindo os {LIST_LIMIT} contratos atualizados mais recentemente; os indicadores contam apenas os listados.</p>}
+        </div>
         {isLoading ? (
           <div className="p-4"><div className="h-14 animate-pulse rounded-md bg-muted" /></div>
         ) : contracts.length === 0 ? (

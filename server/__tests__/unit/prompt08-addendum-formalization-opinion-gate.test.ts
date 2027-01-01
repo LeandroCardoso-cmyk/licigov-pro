@@ -20,6 +20,8 @@ vi.mock("../../services/institutionalRequestService", async (orig) => ({
 }));
 vi.mock("../../db/officialDocuments", async (orig) => ({ ...(await orig<typeof import("../../db/officialDocuments")>()), getLatestByLineage: m.getLatestByLineage }));
 vi.mock("../../services/idempotencyService", () => ({ checkIdempotency: m.checkIdempotency, saveIdempotencyResult: vi.fn(), failIdempotencyKey: m.failIdempotencyKey }));
+// Leitura da assinatura registrada do contrato (cronologia): sem ato no ledger nada é comparado; `getDb` segue provando "nada gravado".
+vi.mock("../../db/institutionalDecisions", async (orig) => ({ ...(await orig<typeof import("../../db/institutionalDecisions")>()), getCurrentDecision: vi.fn(async () => null) }));
 vi.mock("../../db/connection", () => ({ getDb: m.getDb }));
 
 import { formalizeAddendum } from "../../services/contractService";

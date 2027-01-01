@@ -1,9 +1,13 @@
 import React from "react";
 import { toast } from "sonner";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
+import { MonitorPlay } from "lucide-react";
 import { calendarReferenceHref } from "@shared/operationalCalendar";
 import { trpc } from "../../lib/trpc";
+import CalendarOverviewCard from "./CalendarOverviewCard";
 import OperationalDashboard from "./OperationalDashboard";
+import OperationalIndicators from "./OperationalIndicators";
+import { enterTvMode } from "./tv/fullscreen";
 import OperationalMonitoringPanel from "./OperationalMonitoringPanel";
 import OperationalCalendar from "./OperationalCalendar";
 import OperationalTimeline from "./OperationalTimeline";
@@ -33,6 +37,12 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: "registros", label: "Registros" },
 ];
 
+/** `/centro-operacoes?aba=calendario` abre direto na aba (retorno do Modo TV). Valor desconhecido ⇒ Visão Geral. */
+function tabFromQuery(search: string): Tab {
+  const wanted = new URLSearchParams(search).get("aba");
+  return TABS.find((t) => t.key === wanted)?.key ?? "centro";
+}
+
 interface DepartmentOperationHomeProps {
   /**
    * Renderiza o cabeçalho interno (título + subtítulo + botão de relatório).
@@ -44,15 +54,21 @@ interface DepartmentOperationHomeProps {
 }
 
 export default function DepartmentOperationHome({ showPageHeader = true }: DepartmentOperationHomeProps) {
-  const [tab, setTab] = React.useState<Tab>("centro");
+  const search = useSearch();
+  const [tab, setTab] = React.useState<Tab>(() => tabFromQuery(search));
+  const [calendarDate, setCalendarDate] = React.useState<string | undefined>();
   const [focusRecordId, setFocusRecordId] = React.useState<string | null>(null);
   const openRecord = (id: string) => { setFocusRecordId(id); setTab("registros"); };
   const [, navigate] = useLocation();
   const openReference = (type: string, id: string) => {
     if (type === "operation_record") { openRecord(id); return; }
     const href = calendarReferenceHref(type, id);
-    if (href) navigate(href);
+    if (href) { navigate(href); return; }
+    // Vencimentos: o módulo de Contratos ainda não tem endereço por contrato; abre a lista.
+    if (type === "contrato" || type === "aditivo" || type === "ata") navigate("/contratos");
   };
+  const openCalendar = (date?: string) => { setCalendarDate(date); setTab("calendario"); };
+  const openTv = () => enterTvMode(() => navigate("/centro-operacoes/tv"));
   // PR B (Escopo 4) — o botão agora ENTREGA o relatório: antes a mutation era
   // disparada e o resultado descartado (botão sem comportamento visível). O
   // Document Engine ainda produz o relatório em MARKDOWN; para não prometer o que
@@ -80,6 +96,11 @@ export default function DepartmentOperationHome({ showPageHeader = true }: Depar
     onError: (e) => toast.error("Erro ao gerar o relatório: " + e.message),
   });
 
+  const tvButton = (
+    <button type="button" onClick={openTv} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted">
+      <MonitorPlay aria-hidden="true" className="h-4 w-4" />Modo TV
+    </button>
+  );
   const reportButton = (
     <button type="button" onClick={() => generateReport.mutate({ kind: "operacional" })} disabled={generateReport.isPending}
       className="rounded-md border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
@@ -88,36 +109,38 @@ export default function DepartmentOperationHome({ showPageHeader = true }: Depar
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {showPageHeader ? (
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold text-foreground">Centro de Operações</h1>
             <p className="text-xs text-muted-foreground">Como está o departamento agora? O que precisa da minha atenção?</p>
           </div>
-          <div className="flex items-center gap-2">{reportButton}</div>
+          <div className="flex items-center gap-2">{tvButton}{reportButton}</div>
         </header>
-      ) : (
-        <div className="flex justify-end">{reportButton}</div>
-      )}
+      ) : null}
 
-      <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-0.5 text-xs font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div role="group" aria-label="Áreas do Centro de Operações" className="flex flex-wrap gap-1 rounded-lg bg-muted p-0.5 text-xs font-medium">
         {TABS.map((t) => (
-          <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`rounded-md px-3 py-1 transition ${tab === t.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{t.label}</button>
+          <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)} className={`rounded-md px-3 py-1 transition ${tab === t.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{t.label}</button>
         ))}
+      </div>
+      {!showPageHeader && <div className="flex flex-wrap items-center gap-2">{tvButton}{reportButton}</div>}
       </div>
 
       {tab === "centro" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <OperationalIndicators compact />
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2"><OperationalDashboard onOpenReference={openReference} /></div>
-            <div><OperationalRecommendations /></div>
+            <div className="space-y-6"><CalendarOverviewCard onOpenCalendar={openCalendar} /><OperationalRecommendations /></div>
           </div>
           <OperationalMonitoringPanel onOpen={(id, origin) => { if (origin !== "processo_licitatorio" && origin !== "contratacao_direta") openRecord(id); }} />
         </div>
       )}
       {tab === "painel" && <OperationalMonitoringPanel onOpen={(id, origin) => { if (origin !== "processo_licitatorio" && origin !== "contratacao_direta") openRecord(id); }} />}
-      {tab === "calendario" && <OperationalCalendar onOpenReference={openReference} />}
+      {tab === "calendario" && <OperationalCalendar key={calendarDate ?? "mes"} initialDate={calendarDate} onOpenReference={openReference} />}
       {tab === "caixa" && <OperationalInbox />}
       {tab === "timeline" && <OperationalTimeline />}
       {tab === "registros" && (

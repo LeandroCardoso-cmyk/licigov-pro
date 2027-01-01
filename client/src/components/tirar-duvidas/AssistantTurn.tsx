@@ -65,7 +65,13 @@ export function AssistantTurn({ turn, onRetry }: { turn: Turn; onRetry?: () => v
               {turn.sources.map((s, i) => (
                 <li key={`${s.citation}-${i}`} className="text-sm text-foreground">
                   <p className="font-medium">{s.citation || s.title}</p>
-                  <p className="text-xs text-muted-foreground">{[s.authority, SPHERE[s.jurisdiction] ?? s.jurisdiction, s.version && `versão ${s.version}`].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-muted-foreground">{[s.nature, s.authority, SPHERE[s.jurisdiction] ?? s.jurisdiction, s.version && (/^ficha/.test(s.version) ? s.version : `versão ${s.version}`)].filter(Boolean).join(" · ")}</p>
+                  {(s.note || s.url) && (
+                    <p className="text-xs text-muted-foreground">
+                      {s.note}{" "}
+                      {/^https:\/\//.test(s.url) && <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">Abrir fonte oficial</a>}
+                    </p>
+                  )}
                   <blockquote className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap border-l-2 border-border pl-3 text-muted-foreground">{s.passage}</blockquote>
                 </li>
               ))}

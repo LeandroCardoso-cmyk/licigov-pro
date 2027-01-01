@@ -8,7 +8,8 @@
 
 import { createHash } from "crypto";
 import { buildOfficialKnowledgeCorpus, type OfficialCorpusBuildResult } from "./officialCorpus/officialCorpusBuilder";
-import { resolveInstitutionalContextPackage } from "./institutionalIntegration/institutionalKnowledgeIntegration";
+import { readKnowledgeAudit, resolveConsultationKnowledge } from "./consultationKnowledgeService";
+import { KNOWLEDGE_FICHAS, annualValuesNotice } from "../domain/consultationKnowledge/catalog";
 import { executeCognitiveTask, type CognitiveExecution } from "./aiExecutionEngine";
 import { CONSULTATION_COST_LIMITS_USD, LEGAL_ANALYSIS_MAX_OUTPUT_TOKENS } from "../config/ai";
 import { usdToMicroUsd } from "../domain/aiCostCeiling";
@@ -143,6 +144,11 @@ function buildSources(tenantId: number, consultationId: string, pkg: ContextPack
   });
 }
 
+function knowledgeSummary(pkg: ContextPackage) {
+  const k = readKnowledgeAudit(pkg);
+  return k && { version: k.version, year: k.year, topics: k.topics, pinned: k.pinned, notices: k.notices.map((n) => n.code) };
+}
+
 function buildSnapshot(pkg: ContextPackage, presentation?: TurnPresentation, costGuard?: ConsultationCostGuard): string {
   return JSON.stringify({
     ...(costGuard ? { costGuard } : {}),
@@ -153,6 +159,8 @@ function buildSnapshot(pkg: ContextPackage, presentation?: TurnPresentation, cos
     passages: pkg.retrievedPassages.map(p => ({ blockId: p.blockId, identifier: p.identifier, score: p.score })),
     // SOURCE-SCOPE-ROUTER-001 — auditoria durável da decisão de escopo (intenção, diploma, incluídas/descartadas, ampliação).
     sourceScope: (pkg.metadata as { sourceScope?: unknown }).sourceScope ?? null,
+    // Versão da curadoria, temas e avisos que formaram esta resposta (a procedência vai na apresentação).
+    knowledge: knowledgeSummary(pkg),
   });
 }
 
@@ -189,23 +197,29 @@ export interface AnswerConsultationParams {
   userContext?: { state?: string | null; municipality?: string | null };
   now?: () => number;
   createdAt?: () => string;
+  /** Momento que decide redação e valores em vigor. Replay usa o da original: mesmo contexto, mesmo depois da virada do ano. */
+  knowledgeAskedAt?: string;
   /** Replay real de uma execução anterior (define replayOfExecutionId + replayId). */
   replayOfExecutionId?: string | null;
 }
 
-/**
- * Vigência — os valores em reais escritos na Lei nº 14.133 são atualizados todo ano por decreto (art. 182), e o decreto do ano não
- * está no acervo. Citar o valor do texto da lei sem este aviso induziria a erro.
- */
-const STATUTORY_VALUES_NOTE = "Os valores em reais do texto da Lei nº 14.133/2021 são atualizados todo ano por decreto (art. 182). O decreto do ano não está no acervo consultado: confirme o valor vigente antes de usar.";
-const quotesStatutoryValue = (a: InstitutionalConsultationAnswer): boolean =>
-  /R\$\s?\d|\d\s*(?:mil|milh(?:ão|ões))\s*(?:de\s+)?reais/i.test(a.answer) && a.passages.some((p) => /R\$\s?\d/.test(p.text) && a.documents.some((d) => d.documentId === p.documentId && /14\.?133/.test(d.title)));
+/** Valores em reais escritos pelo modelo que não vieram de ficha vigente: o texto da lei traz os de 2021 (atualização anual, art. 182). */
+function quotesStaleStatutoryValue(a: InstitutionalConsultationAnswer, year: number): boolean {
+  const current = a.passages.filter((p) => KNOWLEDGE_FICHAS.some((f) => `ficha:${f.id}` === p.documentId && (!f.validFrom || f.validFrom.startsWith(String(year))))).map((p) => p.text).join(" ");
+  const quoted = a.answer.match(/R\$\s?\d[\d.,]*\d|\d[\d.,]*\s*(?:mil|milh(?:ão|ões))\s*(?:de\s+)?reais/gi) ?? [];
+  return quoted.some((v) => !current.includes(v.replace(/R\$\s?/i, "R$ "))) && a.passages.some((p) => /R\$\s?\d/.test(p.text) && a.documents.some((d) => d.documentId === p.documentId && /14\.?133/.test(d.title)));
+}
+
+/** Consulta avulsa: valor de 2021 repetido na resposta também baixa o selo (o aviso já está nas limitações). */
+function reviewValues(a: InstitutionalConsultationAnswer, year: number | null): InstitutionalConsultationAnswer {
+  return year !== null && a.evidenceSufficiency === "fundamentada" && quotesStaleStatutoryValue(a, year) ? { ...a, evidenceSufficiency: "parcial" } : a;
+}
 
 /**
  * Conferência determinística da resposta de um turno: citação que não está em nenhum material fornecido rebaixa o selo e vira
  * limitação visível. O texto do modelo não é reescrito em silêncio.
  */
-function reviewTurnAnswer(a: InstitutionalConsultationAnswer, turn: ConsultationTurnContext, ctx: { isAmbiguous: boolean; engineContent: string }): InstitutionalConsultationAnswer {
+function reviewTurnAnswer(a: InstitutionalConsultationAnswer, turn: ConsultationTurnContext, ctx: { isAmbiguous: boolean; engineContent: string; valuesYear: number | null }): InstitutionalConsultationAnswer {
   const limitations = [...turn.limitations, ...a.limitations];
   if (ctx.isAmbiguous) return { ...a, limitations: [...turn.limitations] };
   let evidenceSufficiency = a.evidenceSufficiency;
@@ -228,7 +242,11 @@ function reviewTurnAnswer(a: InstitutionalConsultationAnswer, turn: Consultation
       notices.push(`A resposta cita ${unsupported.join(", ")}, que não está entre os trechos consultados. Confira no texto oficial antes de usar.`);
     }
     if (declaresInsufficiency(a.answer)) evidenceSufficiency = "insuficiente";
-    if (quotesStatutoryValue(a)) notices.push(STATUTORY_VALUES_NOTE);
+    const valuesNote = ctx.valuesYear === null ? null : annualValuesNotice(ctx.valuesYear);
+    if (valuesNote && ctx.valuesYear !== null && quotesStaleStatutoryValue(a, ctx.valuesYear)) {
+      if (evidenceSufficiency === "fundamentada") evidenceSufficiency = "parcial";
+      if (!limitations.some((l) => l.includes(valuesNote))) notices.push(valuesNote);
+    }
     if (notices.length > 0) limitations.unshift(notices.join(" "));
   }
   return { ...a, limitations, evidenceSufficiency };
@@ -289,7 +307,8 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     // RC-5.0 — resolvido UMA única vez: a recuperação é determinística (mesmo query/contexto →
     // mesmo resultado) e NUNCA deve ser re-executada por um retry de geração (RAG-QUALITY-003) —
     // reexecutá-la duplicaria os eventos de observabilidade de recuperação sem necessidade.
-    const contextPackage = resolveInstitutionalContextPackage(getOfficialCorpus(), {
+    const contextPackage = resolveConsultationKnowledge(getOfficialCorpus(), {
+      question, askedAt: params.knowledgeAskedAt ?? createdAt, dropOutsideDomain: !!turn && !turn.materialGrounds,
       tenantId: params.organizationId, businessDomain: CONSULTATION_DOMAIN_CODE, taskType: TASK_TYPE,
       query: turn?.retrievalQuery ?? question, correlationId: params.correlationId, userContext,
       maxPassagesPerDocument: CONSULTATION_MAX_PASSAGES_PER_DOC, maxPassageChars: CONSULTATION_MAX_PASSAGE_CHARS,
@@ -308,6 +327,9 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     const baseOutputTokens = turn?.depth === "detailed" ? Math.min(Math.round(CONSULTATION_MAX_OUTPUT_TOKENS * MAX_TOKENS_RETRY_BUDGET_MULTIPLIER), MAX_TOKENS_RETRY_BUDGET_CEILING) : CONSULTATION_MAX_OUTPUT_TOKENS;
     const aiCalled = !isAmbiguous && !nothingToGround;
 
+    // A IA lê os mesmos avisos que a pessoa verá: sem isso, trataria como atual o valor escrito na lei em 2021.
+    const sourceNotices = readKnowledgeAudit(contextPackage)?.notices ?? [];
+    const aiQuestion = [(turn?.promptQuestion ?? question).replace(/\[\s*Avisos do sistema/gi, "[texto da pessoa"), ...(sourceNotices.length > 0 ? [`[Avisos do sistema sobre as fontes, a respeitar na resposta]\n${sourceNotices.map((n) => `- ${n.text}`).join("\n")}`] : [])].join("\n\n");
     let generationTruncated = false;
     let engineContent = "";
     let providerIsMock = false;
@@ -319,7 +341,7 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
       // é um replay (replayId/replayOfExecutionId são reservados a replay EXPLÍCITO pelo usuário) e não
       // cria/duplica nenhum registro de histórico — só a chamada ao provider é repetida.
       let execution: CognitiveExecution = await executeCognitiveTask({
-        task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: turn?.promptQuestion ?? question,
+        task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: aiQuestion,
         correlationId: params.correlationId, contextPackage, maxOutputTokens: baseOutputTokens, conversation,
         costBudget: cost.budget,
       });
@@ -327,7 +349,7 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
         const retryBudget = Math.min(Math.round(baseOutputTokens * MAX_TOKENS_RETRY_BUDGET_MULTIPLIER), MAX_TOKENS_RETRY_BUDGET_CEILING);
         try {
           execution = await executeCognitiveTask({
-            task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: turn?.promptQuestion ?? question,
+            task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: aiQuestion,
             correlationId: params.correlationId, contextPackage, maxOutputTokens: retryBudget, conversation,
             costBudget: cost.budget, // MESMO envelope: a 2ª chamada só usa o que sobrou da 1ª
           });
@@ -344,18 +366,20 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
       providerIsMock = execution.context.outcome.provider === "mock";
     }
     const t1 = clock();
+    const knowledge = readKnowledgeAudit(contextPackage);
 
     const built = buildConsultationAnswer({
       tenantId: params.organizationId, userId: params.userId, question, engineContent,
       contextPackage, executionId, replayId, replayOfExecutionId, createdAt, generationTruncated, providerIsMock,
       hasReferenceMaterial: !!turn?.materialGrounds,
     });
-    const reviewed = turn ? reviewTurnAnswer(built, turn, { isAmbiguous, engineContent }) : built;
+    const reviewed = turn ? reviewTurnAnswer(built, turn, { isAmbiguous, engineContent, valuesYear: knowledge?.year ?? null }) : reviewValues(built, knowledge?.year ?? null);
     const answer = retryRefused ? { ...reviewed, limitations: [RETRY_REFUSED_NOTE, ...reviewed.limitations] } : reviewed;
     const presentation: TurnPresentation | undefined = turn && {
       v: 1, kind: isAmbiguous ? "clarification" : "answer", evidenceSufficiency: isAmbiguous ? null : answer.evidenceSufficiency,
       limitations: answer.limitations, observations: answer.observations, depth: turn.depth, retrievalQuery: turn.retrievalQuery,
       priorTurnsUsed: turn.priorTurnsUsed, handoff: null, references: turn.references, aiCalled,
+      ...(knowledge ? { sourceProvenance: knowledge.provenance } : {}),
     };
     const sources = buildSources(params.organizationId, executionId, contextPackage, createdAt);
     const t2 = clock();
@@ -415,6 +439,6 @@ export async function replayConsultation(params: { organizationId: number; userI
   if (!original) throw new Error("Execução original não encontrada para replay.");
   return answerConsultation({
     organizationId: params.organizationId, userId: params.userId, question: original.question,
-    correlationId: params.correlationId, replayOfExecutionId: original.executionId,
+    correlationId: params.correlationId, replayOfExecutionId: original.executionId, knowledgeAskedAt: original.createdAt,
   });
 }
