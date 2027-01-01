@@ -64,7 +64,14 @@ export const AI_MODULE_LABELS: Readonly<Record<BusinessDomainCode, string>> = {
 };
 export const UNATTRIBUTED = "Sem vínculo registrado";
 export const taskLabel = (task: string | null): string => (task ? AI_TASK_LABELS[task] ?? task : "Sem tarefa informada");
-export const moduleLabel = (code: string | null): string => (code ? (AI_MODULE_LABELS as Record<string, string>)[code] ?? code : UNATTRIBUTED);
+/** Código que o Tira-Dúvidas grava nas próprias consultas: não é módulo licenciado, mas é um destino de custo. */
+export const CONSULTATION_MODULE = "institutional_consultation";
+export const moduleLabel = (code: string | null): string =>
+  code === null ? UNATTRIBUTED : code === CONSULTATION_MODULE ? "Tira-Dúvidas" : (AI_MODULE_LABELS as Record<string, string>)[code] ?? code;
+const AI_STAGE_LABELS: Readonly<Record<string, string>> = {
+  dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital", julgamento: "Julgamento", not_applicable: "Não se aplica (Tira-Dúvidas)",
+};
+export const stageLabel = (stage: string | null): string => (stage ? AI_STAGE_LABELS[stage] ?? stage : UNATTRIBUTED);
 
 /** Consumo de IA que existe no sistema e NÃO passa pelo medidor. Texto exibido no painel: cobertura é sempre do universo medido. */
 export const AI_METERING_GAPS: readonly string[] = [
@@ -174,29 +181,38 @@ export const addUsage = (a: AiUsage, b: AiUsage): AiUsage => ({
 /** Há chamada cujo custo não se conhece: o total mostrado é um piso. */
 export const hasUnknownCost = (u: AiUsage): boolean => u.unpricedCalls + u.unmeteredCalls > 0;
 
-export type AiCostGap = "sem_medicao" | "sem_cambio" | "custo_parcial" | "sem_orgao";
+export type AiCostGap = "sem_medicao" | "sem_cambio" | "custo_parcial" | "execucao_sem_medicao" | "sem_orgao";
 export const AI_COST_GAP_LABELS: Record<AiCostGap, string> = {
   sem_medicao: "Não há consumo de IA medido neste mês.",
   sem_cambio: "Falta o câmbio do mês para converter o custo de IA em reais.",
   custo_parcial: "Parte das chamadas não tem custo conhecido: o valor é um piso.",
+  execucao_sem_medicao: "Há execuções de IA sem registro de consumo: o custo delas é desconhecido, não zero.",
   sem_orgao: "O cliente não tem órgão vinculado: não há como atribuir consumo.",
 };
+
+/** Lacunas que tornam o custo mostrado um piso, e não o total. */
+export const isFloorGap = (gap: AiCostGap): boolean => gap === "custo_parcial" || gap === "execucao_sem_medicao";
 
 export interface AiCostOfMonth {
   readonly cents: number | null; readonly microUsd: number; readonly gaps: readonly AiCostGap[];
   readonly source: "none" | "estimate" | "invoice" | "mixed"; readonly invoiceCents: number;
 }
 
-/** Custo de IA da plataforma no mês, por provedor: a fatura lançada substitui a estimativa daquele provedor. */
-export function aiCostOfMonth(usageByProvider: ReadonlyMap<string, AiUsage>, expenses: readonly Expense[], competence: string, fx: FxPremise | null): AiCostOfMonth {
+/**
+ * Custo de IA da plataforma no mês, por provedor: a fatura lançada substitui a estimativa daquele provedor e cobre também as execuções
+ * dele que ficaram sem medição (`unmeteredByProvider`). As dos demais deixam o custo como piso.
+ */
+export function aiCostOfMonth(
+  usageByProvider: ReadonlyMap<string, AiUsage>, expenses: readonly Expense[], competence: string, fx: FxPremise | null, unmeteredByProvider: ReadonlyMap<string, number> = new Map(),
+): AiCostOfMonth {
   const invoices = expenses.filter((e) => e.aiProvider !== null && expenseAppliesTo(e, competence));
   const invoiced = new Set(invoices.map((e) => e.aiProvider as string));
   const estimated = [...usageByProvider].filter(([provider]) => !invoiced.has(provider)).map(([, u]) => u).reduce(addUsage, NO_USAGE);
   const invoiceValues = invoices.map((e) => expenseBrlCents(e, fx));
   const invoiceCents = invoiceValues.reduce<number>((s, v) => s + (v ?? 0), 0);
   const microUsd = [...usageByProvider.values()].reduce((s, u) => s + u.costMicroUsd, 0);
-  const gaps: AiCostGap[] = [];
-  if (invoices.length === 0 && estimated.calls === 0) return { cents: null, microUsd, gaps: ["sem_medicao"], source: "none", invoiceCents: 0 };
+  const gaps: AiCostGap[] = [...unmeteredByProvider].some(([provider, n]) => n > 0 && !invoiced.has(provider)) ? ["execucao_sem_medicao"] : [];
+  if (invoices.length === 0 && estimated.calls === 0) return { cents: null, microUsd, gaps: gaps.length > 0 ? gaps : ["sem_medicao"], source: "none", invoiceCents: 0 };
   if (invoiceValues.includes(null) || (estimated.costMicroUsd > 0 && fx === null)) gaps.push("sem_cambio");
   if (hasUnknownCost(estimated)) gaps.push("custo_parcial");
   const nothingKnown = invoices.length === 0 && estimated.costMicroUsd === 0 && hasUnknownCost(estimated);
@@ -213,6 +229,8 @@ export interface ClientEconomicsInput {
   readonly withoutMonthlyValue: number;
   /** `null` = cliente sem órgão. */
   readonly usage: AiUsage | null;
+  /** Execuções do órgão que produziram saída e não têm linha no medidor. */
+  readonly unmeteredExecutions: number;
   /** O medidor registrou algo na plataforma neste mês? Sem isso, "zero chamadas" não prova consumo zero. */
   readonly meterActive: boolean;
   readonly directExpenses: readonly Expense[];
@@ -234,8 +252,9 @@ export function clientEconomics(i: ClientEconomicsInput): ClientEconomics {
   const gaps: AiCostGap[] = [];
   let aiCents: number | null = null;
   if (i.usage === null) gaps.push("sem_orgao");
-  else if (i.usage.calls === 0) { if (i.meterActive) aiCents = 0; else gaps.push("sem_medicao"); }
+  else if (i.usage.calls === 0) { if (i.unmeteredExecutions > 0) gaps.push("execucao_sem_medicao"); else if (i.meterActive) aiCents = 0; else gaps.push("sem_medicao"); }
   else {
+    if (i.unmeteredExecutions > 0) gaps.push("execucao_sem_medicao");
     if (hasUnknownCost(i.usage)) gaps.push("custo_parcial");
     if (i.fx === null && i.usage.costMicroUsd > 0) gaps.push("sem_cambio");
     else if (i.usage.costMicroUsd > 0 || !hasUnknownCost(i.usage)) aiCents = i.fx ? microUsdToBrlCents(i.usage.costMicroUsd, i.fx.brlPerUsdMicro) : 0;

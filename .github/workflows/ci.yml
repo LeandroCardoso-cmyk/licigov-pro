@@ -165,6 +165,9 @@ jobs:
       # EXP-V21 (D) — despesas, câmbio e consumo de IA atribuído; ausência nunca vira zero.
       - name: Smoke — Economia gerencial do Control Center
         run: pnpm exec vitest run server/__tests__/integration/exp-v21-d-economics-mysql-smoke.test.ts
+      # CONTROL-CENTER-METERING-CLOSURE-02 — vínculo recuperado sem duplicar custo, execução sem medição nunca vira zero, replay e reserva fora do custo.
+      - name: Smoke — Cobertura e atribuição da medição de IA
+        run: pnpm exec vitest run server/__tests__/integration/control-center-metering-closure-mysql-smoke.test.ts
       # EXP-V21 (A) — Central de Julgamento: 0332, isolamento por órgão e licitante, leitura retomável, retificação, conferência humana e minutas.
       - name: Smoke — Central de Julgamento
         run: pnpm exec vitest run server/__tests__/integration/exp-v21-a-judgment-mysql-smoke.test.ts

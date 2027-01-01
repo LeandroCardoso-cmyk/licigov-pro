@@ -10,9 +10,10 @@ import { CommercialRecordError } from "./commercialRecords";
 import { insertControlCenterAudit, isDuplicateKeyError, requireControlCenterDb, type ControlCenterActor, type DbExecutor } from "./controlCenterShared";
 import { commercialRequestHash } from "../domain/commercialRecords";
 import {
-  addMonths, addUsage, aiCostOfMonth, clientEconomics, expenseAppliesTo, expenseBrlCents, expenseTotals, hasUnknownCost, moduleLabel, monthlyFixedCosts, NO_USAGE, recurringRevenue, reconcile, referenceDay, taskLabel,
-  contractInForce, type AiUsage, type ContractForRevenue, type Expense, type ExpenseCategory,
+  addMonths, addUsage, aiCostOfMonth, clientEconomics, expenseAppliesTo, expenseBrlCents, expenseTotals, hasUnknownCost, isFloorGap, moduleLabel, monthlyFixedCosts, NO_USAGE, recurringRevenue, reconcile, referenceDay, stageLabel, taskLabel,
+  CONSULTATION_MODULE, contractInForce, type AiUsage, type ContractForRevenue, type Expense, type ExpenseCategory,
 } from "../domain/controlCenterEconomics";
+import { nextPriceAfter, priceAt } from "../domain/aiCostMethodology";
 import { calendarDateInSaoPaulo } from "../domain/licenseResolution";
 import type { EconomicSnapshot } from "../domain/controlCenterAlerts";
 
@@ -65,47 +66,126 @@ function byProvider(cells: readonly UsageCell[]): Map<string, AiUsage> {
   return m;
 }
 
-/**
- * Vínculo da chamada com módulo, etapa e processo, vindo da proveniência cognitiva que o motor já grava (mesmo órgão, correlação e tarefa).
- * Se a mesma correlação tem mais de um valor, a chamada fica SEM vínculo: nada é rateado nem escolhido por suposição.
- */
-const single = (column: string): SQL => {
-  const c = sql.raw(`p.\`${column}\``);
-  return sql`IF(COUNT(DISTINCT ${c}) = 1 AND COUNT(${c}) = COUNT(*), MAX(${c}), NULL)`;
+/** Uma linha do medidor sempre vem de execução que chegou ao provedor; falha registrada sem provedor é só a recusa do texto, não outra chamada. */
+const REACHED_PROVIDER = sql`NOT (p.execution_status = 'failed' AND p.provider IS NULL)`;
+const near = (column: string, from: string, until: string): SQL => {
+  const c = sql.raw(column);
+  return sql`${c} >= DATE_SUB(${start(from)}, INTERVAL 1 DAY) AND ${c} < DATE_ADD(${start(addMonths(until, 1))}, INTERVAL 1 DAY)`;
 };
-const linkedProvenance = (month: string, organizationId?: number): SQL => sql`(SELECT p.organization_id, p.correlation_id, p.task,
-    ${single("business_domain")} module, ${single("stage")} stage, ${single("process_id")} process_id
-  FROM cognitive_provenance p
-  WHERE p.correlation_id <> '' AND p.is_replay = 0 AND p.created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND p.created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY)${onlyOrganization("p.organization_id", organizationId)}
-  GROUP BY p.organization_id, p.correlation_id, p.task)`;
+/** Valor único e presente em todas as execuções da correlação; senão `NULL`: nada é rateado nem escolhido por suposição. */
+const single = (value: SQL): SQL => sql`IF(COUNT(DISTINCT ${value}) = 1 AND COUNT(${value}) = COUNT(*), MAX(${value}), NULL)`;
 
-/** Execuções que produziram saída no mês (degradada também consome IA) e quantas delas não têm linha no medidor. */
-async function loadMeteringCoverage(month: string, organizationId?: number) {
-  const [r] = await rows(await requireControlCenterDb(), sql`SELECT COUNT(*) executions, COALESCE(SUM(l.n IS NULL), 0) missing FROM
-    (SELECT organization_id, correlation_id, task FROM cognitive_provenance WHERE created_at >= ${start(month)} AND created_at < ${start(addMonths(month, 1))}
-       AND is_replay = 0 AND execution_mode = 'cognitive' AND execution_status IN ('completed', 'completed_degraded') AND correlation_id <> ''${onlyOrganization("organization_id", organizationId)} GROUP BY organization_id, correlation_id, task) p
-    LEFT JOIN (SELECT organization_id, correlation_id, task, COUNT(*) n FROM ai_usage_ledger
-       WHERE created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY)${onlyOrganization("organization_id", organizationId)} GROUP BY organization_id, correlation_id, task) l
-      ON l.organization_id = p.organization_id AND l.correlation_id = p.correlation_id AND l.task = p.task`);
-  return { executions: num(r?.executions), missing: num(r?.missing) };
+/**
+ * Cada chamada do medidor com módulo, etapa e processo, e de onde o vínculo veio:
+ *  - `declared`: a própria chamada (`module_code`, `process_ref`) ou a proveniência dela (mesmo órgão, correlação e tarefa) informa;
+ *  - `recovered`: ninguém informou, mas um registro já gravado na mesma operação mostra — o documento gerado, a consulta do Tira-Dúvidas
+ *    ou o evento único da linha do tempo do processo;
+ *  - `not_applicable`: consulta do Tira-Dúvidas não pertence a processo nem a etapa;
+ *  - `none`: sem vínculo. Leitura apenas: nada é gravado de volta no medidor, que é só de inclusão.
+ * As tabelas documentais usam outra ordenação de texto (`utf8mb4_unicode_ci`); na junção a conversão fica do lado do medidor, para manter os índices.
+ */
+function attributedCalls(month: string, organizationId?: number): SQL {
+  const stage = sql`COALESCE(LOWER(p.stage), IF(p.artifact_kind IN ('dfd', 'etp', 'tr', 'edital'), p.artifact_kind, NULL))`;
+  const process = sql`COALESCE(p.process_id, g.process_id COLLATE utf8mb4_0900_ai_ci)`;
+  return sql`(SELECT l.task, l.organization_id, l.provider, l.model, l.usage_reported, l.cost_micro_usd, l.input_tokens, l.output_tokens, GREATEST(COALESCE(l.attempts, 1), 1) - 1 extra_attempts,
+      COALESCE(l.module_code, v.module, IF(c.correlation_id IS NULL, NULL, ${CONSULTATION_MODULE}), IF(COALESCE(v.module_seen, 0) = 0, t.module, NULL)) module,
+      CASE WHEN COALESCE(l.module_code, v.module) IS NOT NULL THEN 'declared' WHEN c.correlation_id IS NOT NULL OR (COALESCE(v.module_seen, 0) = 0 AND t.module IS NOT NULL) THEN 'recovered' ELSE 'none' END module_origin,
+      v.stage, CASE WHEN v.stage_declared IS NOT NULL THEN 'declared' WHEN v.stage IS NOT NULL THEN 'recovered' WHEN c.correlation_id IS NOT NULL OR l.module_code = ${CONSULTATION_MODULE} THEN 'not_applicable' ELSE 'none' END stage_origin,
+      COALESCE(l.process_ref, v.process_id, IF(c.correlation_id IS NULL AND COALESCE(v.process_seen, 0) = 0, t.process_id, NULL)) process_id,
+      CASE WHEN COALESCE(l.process_ref, v.process_declared) IS NOT NULL THEN 'declared' WHEN v.process_id IS NOT NULL THEN 'recovered'
+        WHEN c.correlation_id IS NOT NULL OR l.module_code = ${CONSULTATION_MODULE} THEN 'not_applicable' WHEN COALESCE(v.process_seen, 0) = 0 AND t.process_id IS NOT NULL THEN 'recovered' ELSE 'none' END process_origin
+    FROM ai_usage_ledger l
+    LEFT JOIN (SELECT p.organization_id, p.correlation_id, p.task, ${single(sql`p.business_domain`)} module, COUNT(p.business_domain) module_seen, ${single(sql`LOWER(p.stage)`)} stage_declared, ${single(stage)} stage,
+        ${single(sql`p.process_id`)} process_declared, ${single(process)} process_id, COUNT(${process}) process_seen
+      FROM cognitive_provenance p LEFT JOIN generated_documents g ON g.organization_id = p.organization_id AND g.id = p.artifact_id COLLATE utf8mb4_unicode_ci
+      WHERE p.correlation_id <> '' AND p.is_replay = 0 AND ${REACHED_PROVIDER} AND ${near("p.created_at", month, month)}${onlyOrganization("p.organization_id", organizationId)}
+      GROUP BY p.organization_id, p.correlation_id, p.task) v ON v.organization_id = l.organization_id AND v.correlation_id = l.correlation_id AND v.task = l.task
+    LEFT JOIN (SELECT DISTINCT i.organization_id, i.correlation_id FROM institutional_consultations i
+      WHERE i.correlation_id <> '' AND ${near("i.created_at", month, month)}${onlyOrganization("i.organization_id", organizationId)}) c
+      ON l.task = 'LEGAL_ANALYSIS' AND c.organization_id = l.organization_id AND c.correlation_id = l.correlation_id COLLATE utf8mb4_unicode_ci
+    LEFT JOIN (SELECT e.organization_id, e.correlation_id, e.process_id COLLATE utf8mb4_0900_ai_ci process_id,
+        (CASE CONCAT(pp.id IS NOT NULL, dw.id IS NOT NULL, cw.id IS NOT NULL) WHEN '100' THEN 'processo_licitatorio' WHEN '010' THEN 'contratacao_direta' WHEN '001' THEN 'contratos' END) COLLATE utf8mb4_0900_ai_ci module
+      FROM (SELECT s.organization_id, s.correlation_id, MAX(s.process_id) process_id FROM process_timeline s
+        WHERE s.correlation_id <> '' AND ${near("s.created_at", month, month)}${onlyOrganization("s.organization_id", organizationId)}
+        GROUP BY s.organization_id, s.correlation_id HAVING COUNT(DISTINCT s.process_id) = 1) e
+      LEFT JOIN procurement_processes pp ON pp.organization_id = e.organization_id AND pp.id = e.process_id
+      LEFT JOIN direct_procurement_workspaces dw ON dw.organization_id = e.organization_id AND dw.id = e.process_id
+      LEFT JOIN contract_workspaces cw ON cw.organization_id = e.organization_id AND cw.id = e.process_id) t
+      ON t.organization_id = l.organization_id AND t.correlation_id = l.correlation_id COLLATE utf8mb4_unicode_ci
+    WHERE l.created_at >= ${start(month)} AND l.created_at < ${start(addMonths(month, 1))}${onlyOrganization("l.organization_id", organizationId)})`;
 }
+
+/** Execuções de um mês × órgão × provedor diante do medidor. `missing` inclui `beforeMeter`; `failedUnmetered` fica à parte. */
+export interface ExecutionCell {
+  readonly month: string; readonly organizationId: number; readonly provider: string;
+  /** Produziram saída (a degradada também consome IA). */
+  readonly executions: number;
+  /** Sem linha correspondente no medidor: custo desconhecido, nunca zero. */
+  readonly missing: number;
+  /** Das sem linha, as anteriores ao primeiro registro do medidor. */
+  readonly beforeMeter: number;
+  /** Falharam depois de chegar ao provedor e não têm linha: ele pode ter cobrado. */
+  readonly failedUnmetered: number;
+}
+
+/** Conta linhas por correlação e tarefa: duas execuções com uma só linha deixam uma sem medição. */
+async function loadExecutions(from: string, until: string, organizationId?: number): Promise<ExecutionCell[]> {
+  return (await rows(await requireControlCenterDb(), sql`SELECT p.month, p.organization_id, p.provider, SUM(p.done) executions, SUM(GREATEST(p.done - COALESCE(l.n, 0), p.done_before)) missing,
+      SUM(p.done_before) before_meter, SUM(GREATEST(p.failed - GREATEST(COALESCE(l.n, 0) - p.done, 0), 0)) failed_unmetered
+    FROM (SELECT x.month, x.organization_id, x.correlation_id, x.task, MAX(x.provider) provider, SUM(x.done) done, SUM(x.done AND x.early) done_before, SUM(1 - x.done) failed FROM
+        (SELECT DATE_FORMAT(p.created_at, '%Y-%m') month, p.organization_id, p.correlation_id, p.task, p.provider, p.execution_status <> 'failed' done,
+            COALESCE(p.created_at < (SELECT MIN(created_at) FROM ai_usage_ledger), 0) early
+          FROM cognitive_provenance p WHERE p.created_at >= ${start(from)} AND p.created_at < ${start(addMonths(until, 1))} AND p.is_replay = 0 AND p.execution_mode = 'cognitive' AND p.correlation_id <> ''
+            AND p.execution_status IN ('completed', 'completed_degraded', 'failed') AND ${REACHED_PROVIDER}${onlyOrganization("p.organization_id", organizationId)}) x
+      GROUP BY x.month, x.organization_id, x.correlation_id, x.task) p
+    LEFT JOIN (SELECT organization_id, correlation_id, task, COUNT(*) n FROM ai_usage_ledger WHERE ${near("created_at", from, until)}${onlyOrganization("organization_id", organizationId)}
+      GROUP BY organization_id, correlation_id, task) l ON l.organization_id = p.organization_id AND l.correlation_id = p.correlation_id AND l.task = p.task
+    GROUP BY p.month, p.organization_id, p.provider`)).map((r) => ({
+    month: String(r.month), organizationId: num(r.organization_id), provider: text(r.provider) ?? "desconhecido",
+    executions: num(r.executions), missing: num(r.missing), beforeMeter: num(r.before_meter), failedUnmetered: num(r.failed_unmetered),
+  }));
+}
+const sumExecutions = (cells: readonly ExecutionCell[]) => {
+  const total = (k: "executions" | "missing" | "beforeMeter" | "failedUnmetered") => cells.reduce((s, c) => s + c[k], 0);
+  return { executions: total("executions"), missing: total("missing"), beforeMeter: total("beforeMeter"), failedUnmetered: total("failedUnmetered") };
+};
+function missingByProvider(cells: readonly ExecutionCell[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const c of cells) if (c.missing > 0) m.set(c.provider, (m.get(c.provider) ?? 0) + c.missing);
+  return m;
+}
+
+/** Modelos usados no mês cuja tarifa mudou nele ou na virada para ele: a variação de custo mistura preço e uso. */
+function tariffChanges(month: string, models: ReadonlyArray<{ provider: string | null; model: string | null }>) {
+  const previous = new Date(`${addMonths(month, -1)}-01T00:00:00Z`);
+  const end = `${addMonths(month, 1)}-01`;
+  return models.flatMap(({ provider, model }) => {
+    const before = priceAt(model, previous, { provider });
+    const after = nextPriceAfter(model, previous, { provider });
+    if (!before || !after?.effectiveFrom || after.effectiveFrom.slice(0, 10) >= end || after.effectiveFrom < `${month}-01`) return [];
+    return [{
+      model: `${provider ?? "—"} · ${model}`, effectiveFrom: after.effectiveFrom,
+      input: { before: before.inputMicroUsdPerKTok, after: after.inputMicroUsdPerKTok }, output: { before: before.outputMicroUsdPerKTok, after: after.outputMicroUsdPerKTok },
+    }];
+  });
+}
+
+type Origin = "declared" | "recovered" | "not_applicable" | "none";
 
 /** Distribuição do mês por tarefa, módulo, etapa, órgão e modelo, com latência, falhas e reaproveitamentos já registrados. */
 export async function getAiBreakdown(month: string, organizationId?: number) {
   const db = await requireControlCenterDb();
   const until = start(addMonths(month, 1));
-  const [detail, latency, outcomes, coverage, cells] = await Promise.all([
-    rows(db, sql`SELECT l.task, v.module, v.stage, v.process_id, l.organization_id, o.nome organization_name, l.provider, l.model, ${USAGE},
-        COALESCE(SUM(l.input_tokens), 0) input_tokens, COALESCE(SUM(l.output_tokens), 0) output_tokens
-      FROM ai_usage_ledger l LEFT JOIN ${linkedProvenance(month, organizationId)} v ON v.organization_id = l.organization_id AND v.correlation_id = l.correlation_id AND v.task = l.task
-      LEFT JOIN organizations o ON o.id = l.organization_id
-      WHERE l.created_at >= ${start(month)} AND l.created_at < ${until}${onlyOrganization("l.organization_id", organizationId)}
-      GROUP BY l.task, v.module, v.stage, v.process_id, l.organization_id, o.nome, l.provider, l.model`),
+  const [detail, latency, outcomes, executions, cells] = await Promise.all([
+    rows(db, sql`SELECT l.task, l.module, l.module_origin, l.stage, l.stage_origin, l.process_id, l.process_origin, l.organization_id, o.nome organization_name, l.provider, l.model, ${USAGE},
+        COALESCE(SUM(l.input_tokens), 0) input_tokens, COALESCE(SUM(l.output_tokens), 0) output_tokens, SUM(l.extra_attempts) extra_attempts
+      FROM ${attributedCalls(month, organizationId)} l LEFT JOIN organizations o ON o.id = l.organization_id
+      GROUP BY l.task, l.module, l.module_origin, l.stage, l.stage_origin, l.process_id, l.process_origin, l.organization_id, o.nome, l.provider, l.model`),
     rows(db, sql`SELECT x.task, COUNT(*) n, AVG(x.latency_ms) average, MAX(x.latency_ms) slowest FROM cognitive_observability x
       WHERE x.created_at >= ${start(month)} AND x.created_at < ${until} AND x.latency_ms > 0 AND x.execution_status IN ('completed', 'completed_degraded')${onlyOrganization("x.tenant_id", organizationId)} GROUP BY x.task`),
     rows(db, sql`SELECT p.task, COALESCE(SUM(p.execution_status = 'failed'), 0) failed, COALESCE(SUM(p.is_replay = 1), 0) reused FROM cognitive_provenance p
       WHERE p.created_at >= ${start(month)} AND p.created_at < ${until}${onlyOrganization("p.organization_id", organizationId)} GROUP BY p.task`),
-    loadMeteringCoverage(month, organizationId),
+    loadExecutions(month, month, organizationId),
     loadUsage(addMonths(month, -5), month, organizationId),
   ]);
 
@@ -125,6 +205,11 @@ export async function getAiBreakdown(month: string, organizationId?: number) {
   const latencyOf = new Map(latency.map((r) => [String(r.task), { samples: num(r.n), averageMs: Math.round(num(r.average)), slowestMs: num(r.slowest) }]));
   const outcomeOf = new Map(outcomes.map((r) => [String(r.task), { failed: num(r.failed), reused: num(r.reused) }]));
   const tasks = group((r) => text(r.task));
+  const origins = (column: string): Record<Origin, number> => {
+    const n: Record<Origin, number> = { declared: 0, recovered: 0, not_applicable: 0, none: 0 };
+    for (const r of detail) n[String(r[column]) as Origin] += num(r.calls);
+    return n;
+  };
   const withoutCalls = [...outcomeOf].filter(([t, o]) => o.failed + o.reused > 0 && !tasks.some((x) => x.key === t)).map(([t]) => ({ key: t as string | null, usage: NO_USAGE, inputTokens: 0, outputTokens: 0 }));
 
   return {
@@ -134,14 +219,17 @@ export async function getAiBreakdown(month: string, organizationId?: number) {
       ...g, label: taskLabel(g.key), latency: latencyOf.get(g.key ?? "") ?? null, failed: outcomeOf.get(g.key ?? "")?.failed ?? 0, reused: outcomeOf.get(g.key ?? "")?.reused ?? 0,
     })),
     byModule: group((r) => text(r.module)).map((g) => ({ ...g, label: moduleLabel(g.key) })),
-    byStage: group((r) => text(r.stage)).map((g) => ({ ...g, label: g.key && /^(dfd|etp|tr)$/i.test(g.key) ? g.key.toUpperCase() : g.key ?? moduleLabel(null) })),
+    byStage: group((r) => (r.stage_origin === "not_applicable" ? "not_applicable" : text(r.stage))).map((g) => ({ ...g, label: stageLabel(g.key) })),
     byOrganization: group((r) => text(r.organization_id)).map((g) => ({ ...g, label: g.key === null ? "Sem órgão (chamada de sistema)" : names.get(g.key) ?? `Órgão ${g.key}` })),
     byModel: group((r) => `${text(r.provider) ?? "—"} · ${text(r.model) ?? "—"}`).map((g) => ({ ...g, label: g.key })),
     linkedProcesses: processes.length === 0 ? null : {
       count: processes.length, averageMicroUsd: Math.round(linkedCost / processes.length), highestMicroUsd: processes[0].usage.costMicroUsd,
       partial: processes.some((g) => hasUnknownCost(g.usage)),
     },
-    metering: coverage,
+    /** Quantas chamadas do mês têm cada vínculo, e de onde ele veio. */
+    attribution: { module: origins("module_origin"), stage: origins("stage_origin"), process: origins("process_origin") },
+    metering: { ...sumExecutions(executions), extraAttempts: detail.reduce((s, r) => s + num(r.extra_attempts), 0) },
+    tariffChanges: tariffChanges(month, [...new Map(detail.map((r) => [`${text(r.provider)}|${text(r.model)}`, { provider: text(r.provider), model: text(r.model) }])).values()]),
   };
 }
 
@@ -333,29 +421,30 @@ export async function setFxPremise(actor: ControlCenterActor, p: Omit<FxRecord, 
 
 const fxView = (fx: FxRecord | null) => (fx ? { competence: fx.competence, brlPerUsdMicro: fx.brlPerUsdMicro, source: fx.source, referenceOn: fx.referenceOn } : null);
 
-export function clientMonth(client: Pick<LedgerClient, "id" | "organizationId">, month: string, today: string, ledger: { contracts: readonly LedgerContract[]; cells: readonly UsageCell[]; book: ExpenseBook }) {
+export function clientMonth(client: Pick<LedgerClient, "id" | "organizationId">, month: string, today: string, ledger: { contracts: readonly LedgerContract[]; cells: readonly UsageCell[]; executions: readonly ExecutionCell[]; book: ExpenseBook }) {
   const inForce = ledger.contracts.filter((c) => c.clientId === client.id && contractInForce(c, referenceDay(month, today)));
   const known = inForce.filter((c) => c.monthlyCents !== null);
   const cells = ledger.cells.filter((c) => c.month === month);
   const usage = client.organizationId === null ? null : sumUsage(cells.filter((c) => c.organizationId === client.organizationId));
   const revenueBaseCents = known.length ? known.reduce((s, c) => s + (c.monthlyCents ?? 0), 0) : null;
   const withoutMonthlyValue = inForce.length - known.length;
+  const unmeteredExecutions = sumExecutions(ledger.executions.filter((e) => e.month === month && e.organizationId === client.organizationId)).missing;
   const economics = clientEconomics({
-    revenueBaseCents, withoutMonthlyValue, usage, meterActive: cells.length > 0,
+    revenueBaseCents, withoutMonthlyValue, usage, unmeteredExecutions, meterActive: cells.length > 0,
     directExpenses: ledger.book.expenses.filter((e) => e.clientId === client.id), competence: month, fx: fxFor(ledger.book, month),
   });
-  return { month, revenueBaseCents, contracts: inForce.length, withoutMonthlyValue, usage, ...economics, complete: economics.complete && ledger.book.available };
+  return { month, revenueBaseCents, contracts: inForce.length, withoutMonthlyValue, usage, unmeteredExecutions, ...economics, complete: economics.complete && ledger.book.available };
 }
 
 /** Situação gerencial por cliente no mês, com o mês anterior para comparação, e o consolidado do mesmo recorte. */
 export async function getClientsEconomics(month: string, now: Date = new Date()) {
   const today = calendarDateInSaoPaulo(now);
   const previous = addMonths(month, -1);
-  const [clients, contracts, cells, book] = await Promise.all([loadClients(), loadContracts(), loadUsage(previous, month), loadExpenseBook()]);
-  const ledger = { contracts, cells, book };
+  const [clients, contracts, cells, executions, book] = await Promise.all([loadClients(), loadContracts(), loadUsage(previous, month), loadExecutions(previous, month), loadExpenseBook()]);
+  const ledger = { contracts, cells, executions, book };
   const all = clients.map((c) => ({ clientId: c.id, clientName: c.name, status: c.status, current: clientMonth(c, month, today, ledger), previous: clientMonth(c, previous, today, ledger) }));
   // Cliente sem contrato em vigor, sem consumo e sem custo direto não tem o que mostrar.
-  const listed = all.filter((c) => c.current.contracts > 0 || (c.current.usage?.calls ?? 0) > 0 || c.current.directCount > 0);
+  const listed = all.filter((c) => c.current.contracts > 0 || (c.current.usage?.calls ?? 0) > 0 || c.current.unmeteredExecutions > 0 || c.current.directCount > 0);
   const comparable = listed.filter((c) => c.current.balanceCents !== null);
   /** Nenhum cliente com conta possível ⇒ desconhecido, não zero. */
   const total = (value: (m: (typeof all)[number]["current"]) => number | null): number | null => (comparable.length === 0 ? null : comparable.reduce((s, c) => s + (value(c.current) ?? 0), 0));
@@ -382,8 +471,8 @@ export async function getClientProfile(clientId: number, now: Date = new Date())
   const client = (await loadClients()).find((c) => c.id === clientId);
   if (!client) return null;
   const org = client.organizationId;
-  const [contracts, cells, book, [inv], [rec], [use]] = await Promise.all([
-    loadContracts(clientId), loadUsage(addMonths(month, -5), month), loadExpenseBook(),
+  const [contracts, cells, executions, book, [inv], [rec], [use]] = await Promise.all([
+    loadContracts(clientId), loadUsage(addMonths(month, -5), month), org === null ? [] : loadExecutions(addMonths(month, -5), month, org), loadExpenseBook(),
     rows(db, sql`SELECT COALESCE(SUM(gross_cents), 0) gross, COALESCE(SUM(net_cents), 0) net FROM commercial_invoices WHERE client_id = ${clientId} AND status = 'issued'`),
     rows(db, sql`SELECT COALESCE(SUM(r.amount_cents), 0) received FROM commercial_receipts r JOIN commercial_invoices i ON i.id = r.invoice_id
       WHERE i.client_id = ${clientId} AND i.status = 'issued' AND r.status = 'confirmed'`),
@@ -395,7 +484,7 @@ export async function getClientProfile(clientId: number, now: Date = new Date())
   const inForce = contracts.filter((c) => contractInForce(c, today));
   return {
     clientId, clientName: client.name, organizationId: org, fx: fxView(fxFor(book, month)), expensesAvailable: book.available,
-    months: Array.from({ length: 6 }, (_, i) => clientMonth(client, addMonths(month, i - 5), today, { contracts, cells, book })),
+    months: Array.from({ length: 6 }, (_, i) => clientMonth(client, addMonths(month, i - 5), today, { contracts, cells, executions, book })),
     revenue: {
       contractedTotalCents: inForce.reduce((s, c) => s + c.totalCents, 0), contractsInForce: inForce.length,
       nextEndsOn: inForce.map((c) => c.endsOn).filter((d): d is string => d !== null).sort()[0] ?? null,
@@ -411,8 +500,8 @@ export async function getConsolidated(now: Date = new Date()) {
   const today = calendarDateInSaoPaulo(now);
   const last = today.slice(0, 7);
   const first = addMonths(last, -11);
-  const [contracts, cells, book, invoices, receipts] = await Promise.all([
-    loadContracts(), loadUsage(first, last), loadExpenseBook(),
+  const [contracts, cells, executions, book, invoices, receipts] = await Promise.all([
+    loadContracts(), loadUsage(first, last), loadExecutions(first, last), loadExpenseBook(),
     rows(db, sql`SELECT competence, COALESCE(SUM(net_cents), 0) net FROM commercial_invoices WHERE status = 'issued' AND competence >= ${first} GROUP BY competence`),
     rows(db, sql`SELECT SUBSTRING(r.received_on, 1, 7) month, COALESCE(SUM(r.amount_cents), 0) received FROM commercial_receipts r WHERE r.status = 'confirmed' AND r.received_on >= ${`${first}-01`} GROUP BY SUBSTRING(r.received_on, 1, 7)`),
   ]);
@@ -421,7 +510,7 @@ export async function getConsolidated(now: Date = new Date()) {
   const months = Array.from({ length: 12 }, (_, i) => addMonths(first, i)).map((month) => {
     const fx = fxFor(book, month);
     const revenue = recurringRevenue(contracts, referenceDay(month, today));
-    const ai = aiCostOfMonth(byProvider(cells.filter((c) => c.month === month)), book.expenses, month, fx);
+    const ai = aiCostOfMonth(byProvider(cells.filter((c) => c.month === month)), book.expenses, month, fx, missingByProvider(executions.filter((e) => e.month === month)));
     const expenses = expenseTotals(book.expenses, month, fx);
     const variable = ai.cents === null ? null : ai.cents + expenses.variableDirectCents + expenses.variableSharedCents;
     const complete = book.available && expenses.withoutFx === 0 && ai.gaps.length === 0 && revenue.withoutMonthlyValue === 0;
@@ -464,7 +553,7 @@ export async function getScenarioDefaults(now: Date = new Date()) {
   return {
     month, fx: fxView(fxFor(book, addMonths(month, 1))), payingClients: paying.length, measuredClients: measured.length,
     /** Médias que são piso: há contrato sem valor mensal ou chamada sem custo conhecido entre os clientes contados. */
-    ticketPartial: paying.some((c) => c.current.withoutMonthlyValue > 0), aiPartial: measured.some((c) => c.current.usage !== null && hasUnknownCost(c.current.usage)),
+    ticketPartial: paying.some((c) => c.current.withoutMonthlyValue > 0), aiPartial: measured.some((c) => c.current.gaps.some(isFloorGap)),
     averageTicketCents: paying.length ? Math.round(paying.reduce((s, c) => s + (c.current.revenueBaseCents ?? 0), 0) / paying.length) : null,
     averageAiMicroUsd: measured.length ? Math.round(measured.reduce((s, c) => s + (c.current.usage?.costMicroUsd ?? 0), 0) / measured.length) : null,
     fixedCents: book.available && fixed.count > 0 && fixed.withoutFx === 0 ? fixed.cents : null,
@@ -477,8 +566,8 @@ export async function getEconomicSnapshot(configuredModel: EconomicSnapshot["con
   const today = calendarDateInSaoPaulo(now);
   const month = today.slice(0, 7);
   const closed = addMonths(month, -1);
-  const [clients, contracts, cells, book, coverage, [tokens], models] = await Promise.all([
-    loadClients(), loadContracts(), loadUsage(addMonths(month, -3), month), loadExpenseBook(), loadMeteringCoverage(month),
+  const [clients, contracts, cells, book, executions, [tokens], models] = await Promise.all([
+    loadClients(), loadContracts(), loadUsage(addMonths(month, -3), month), loadExpenseBook(), loadExecutions(addMonths(month, -3), month),
     // Só as chamadas do motor cognitivo, o mesmo universo das execuções com que são comparadas.
     rows(db, sql`SELECT COUNT(*) n FROM ai_usage_ledger l WHERE l.created_at >= ${start(month)} AND l.created_at < ${start(addMonths(month, 1))} AND l.source = 'cognitive_task' AND l.usage_reported = 0`),
     rows(db, sql`SELECT l.provider, l.model, COUNT(*) calls FROM ai_usage_ledger l WHERE l.created_at >= ${start(month)} AND l.created_at < ${start(addMonths(month, 1))}
@@ -487,8 +576,10 @@ export async function getEconomicSnapshot(configuredModel: EconomicSnapshot["con
   const orgIds = [...new Set(cells.filter((c) => c.month === month && c.organizationId !== null).map((c) => c.organizationId as number))];
   const names = new Map(orgIds.length ? (await rows(db, sql`SELECT id, nome FROM organizations WHERE id IN (${sql.join(orgIds.map((id) => sql`${id}`), sql`, `)})`)).map((r) => [num(r.id), String(r.nome)]) : []);
   const costOf = (org: number, m: string): number => sumUsage(cells.filter((c) => c.organizationId === org && c.month === m)).costMicroUsd;
-  const ledger = { contracts, cells, book };
+  const ledger = { contracts, cells, executions, book };
   const fixed = (m: string) => monthlyFixedCosts(book.expenses, m, fxFor(book, m));
+  // Tarifa que mudou dentro da janela comparada: a alta de custo pode ser de preço, não de uso.
+  const changed = nextPriceAfter(configuredModel.model, new Date(`${addMonths(month, -3)}-01T00:00:00Z`), { provider: configuredModel.provider })?.effectiveFrom?.slice(0, 10) ?? null;
   const [fixedBefore, fixedAfter] = [fixed(closed), fixed(month)];
   const [mrrBefore, mrrNow] = [recurringRevenue(contracts, referenceDay(closed, today)), recurringRevenue(contracts, today)];
   const reconciliations = [month, closed].flatMap((m) => {
@@ -497,13 +588,13 @@ export async function getEconomicSnapshot(configuredModel: EconomicSnapshot["con
       .map((p) => reconcile(p, m, estimates.get(p) ?? NO_USAGE, book.expenses, fxFor(book, m), m === month));
   });
   return {
-    month, configuredModel,
+    month, configuredModel, tariffChangedOn: changed && changed <= today ? changed : null,
     aiByOrganization: orgIds.map((id) => ({
       organizationId: id, organizationName: names.get(id) ?? `Órgão ${id}`, clientId: clients.find((c) => c.organizationId === id)?.id ?? null,
       currentMicroUsd: costOf(id, month), previousMicroUsd: [1, 2, 3].map((n) => costOf(id, addMonths(month, -n))),
     })),
     unpricedModels: models.map((r) => ({ provider: text(r.provider) ?? "—", model: text(r.model) ?? "—", calls: num(r.calls) })),
-    metering: { ...coverage, withoutTokens: num(tokens?.n) },
+    metering: { ...sumExecutions(executions.filter((e) => e.month === month)), withoutTokens: num(tokens?.n) },
     mrr: mrrBefore.mrrCents === null || mrrNow.mrrCents === null || mrrNow.withoutMonthlyValue > mrrBefore.withoutMonthlyValue
       ? null : { previousCents: mrrBefore.mrrCents, currentCents: mrrNow.mrrCents },
     clientBalances: clients.map((c) => {

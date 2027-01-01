@@ -40,6 +40,8 @@ export function MonthField({ value, onChange, id = "month", label = "Mês", max 
     </div>
   );
 }
+/** Lacunas que fazem do custo um piso, como no servidor. */
+export const isFloor = (gap: string): boolean => gap === "custo_parcial" || gap === "execucao_sem_medicao";
 export const isMonth = (v: string): boolean => /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 
 export function Notice({ children }: { children: React.ReactNode }) {

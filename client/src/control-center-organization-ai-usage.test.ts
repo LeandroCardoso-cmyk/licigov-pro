@@ -42,12 +42,19 @@ describe("consumo de IA de um órgão", () => {
 
   it("o cartão de execuções sem medição diz a quem se refere", () => {
     const usage = { calls: 0, costMicroUsd: 0, unpricedCalls: 0, unmeteredCalls: 0 };
+    const none = { declared: 0, recovered: 0, not_applicable: 0, none: 0 };
     const d: AiUsageBreakdown = {
-      month: "2026-12", total: usage, history: [{ month: "2026-11", usage }, { month: "2026-12", usage }], byTask: [], byModule: [], byStage: [], byModel: [], linkedProcesses: null, metering: { executions: 5, missing: 2 }, meteringGaps: [],
+      month: "2026-12", total: usage, history: [{ month: "2026-11", usage }, { month: "2026-12", usage }], byTask: [], byModule: [], byStage: [], byModel: [], linkedProcesses: null, metering: { executions: 5, missing: 2, beforeMeter: 1, failedUnmetered: 3, extraAttempts: 0 }, meteringGaps: [],
+      attribution: { module: none, stage: none, process: none }, tariffChanges: [],
     };
     const html = (singleOrganization: boolean) => renderToStaticMarkup(createElement(AiBreakdownView, { d, singleOrganization }));
     expect(html(true)).toContain("de 5 concluídas no mês, neste órgão");
     expect(html(true)).not.toMatch(/todos os órgãos|Por órgão/);
+    expect(html(true)).toContain("1 de antes do início da medição");
+    expect(html(true)).toContain("3 execução(ões) falharam depois de chegar ao provedor");
+    expect(html(true)).not.toMatch(/tentativa\(s\) a mais|A tarifa de|Vínculo das chamadas/); // o que é zero não ocupa a tela
+    const changed = { ...d, tariffChanges: [{ model: "gemini · x", effectiveFrom: "2027-01-01T00:00:00Z", input: { before: 750, after: 1500 }, output: { before: 3750, after: 7500 } }] };
+    expect(renderToStaticMarkup(createElement(AiBreakdownView, { d: changed, singleOrganization: true }))).toMatch(/mudou em 01\/01\/2027: entrada de US\$ 0,75 para US\$ 1,50 e saída de US\$ 3,75 para US\$ 7,50 por milhão/);
     expect(html(false)).toContain("de 5 concluídas no mês, em todos os órgãos");
   });
 });

@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
 import { formatCents } from "@/components/control-center/commercialUi";
 import { costLabel, Kpi } from "@/components/control-center/OwnerInsights";
-import { currentMonth, FxNote, isMonth, known, MonthField, PartialMark, percentOf, Registered, registeredText, Unavailable } from "./parts";
+import { isFloor, currentMonth, FxNote, isMonth, known, MonthField, PartialMark, percentOf, Registered, registeredText, Unavailable } from "./parts";
 
 export function ClientsEconomicsTab() {
   const [month, setMonth] = useState(currentMonth);
@@ -21,7 +21,7 @@ export function ClientsEconomicsTab() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Kpi label="Base mensal dos contratos" value={known(d.totals.revenueCents)} hint={`${d.totals.included} cliente(s) com conta possível${d.totals.excluded ? `; ${d.totals.excluded} fora da soma` : ""}`} tone={d.totals.excluded > 0 ? "warning" : undefined} />
-            <Kpi label="Custo de IA" value={known(d.totals.aiCents)} hint={[d.totals.revenueCents !== null && d.totals.aiCents !== null && d.totals.revenueCents > 0 ? `${percentOf(Math.round((d.totals.aiCents * 10_000) / d.totals.revenueCents))} da base` : null, d.clients.some((c) => c.current.balanceCents !== null && c.current.gaps.includes("custo_parcial")) ? "valor mínimo, há chamadas sem custo conhecido" : null].filter(Boolean).join("; ")} />
+            <Kpi label="Custo de IA" value={known(d.totals.aiCents)} hint={[d.totals.revenueCents !== null && d.totals.aiCents !== null && d.totals.revenueCents > 0 ? `${percentOf(Math.round((d.totals.aiCents * 10_000) / d.totals.revenueCents))} da base` : null, d.clients.some((c) => c.current.balanceCents !== null && c.current.gaps.some(isFloor)) ? "valor mínimo, há uso de IA sem custo conhecido" : null].filter(Boolean).join("; ")} />
             <Kpi label="Custos diretos registrados" value={d.expensesAvailable && d.clients.every((c) => c.current.directCount === 0) ? "Sem lançamento" : registeredText({ available: d.expensesAvailable, count: d.totals.directCount, cents: d.totals.directCents, withoutFx: d.totals.directWithoutFx })}
               hint={[d.totals.directWithoutFx > 0 ? `${d.totals.directWithoutFx} lançamento(s) sem câmbio, fora da soma` : null, d.clients.some((c) => c.current.balanceCents === null && c.current.directCount > 0) ? "há cliente fora da soma com custo lançado" : null].filter(Boolean).join("; ") || undefined} />
             <Kpi label="Saldo após IA e custos diretos" value={known(d.totals.balanceCents)} hint={`${d.totals.balanceCents !== null && !d.totals.complete ? "Parcial. " : ""}Sem custos compartilhados nem impostos`} />
