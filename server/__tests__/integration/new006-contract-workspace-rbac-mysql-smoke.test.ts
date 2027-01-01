@@ -252,9 +252,10 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     const upd = await call("operatorA", "updateContract", { contractId: CT_DRAFT, contractor: "Fornecedor Editado", status: "minuta", expectedUpdatedAt: await rev(CT_DRAFT) }) as { workspace: { contractor: string; status: string } };
     expect(upd.workspace).toMatchObject({ contractor: "Fornecedor Editado", status: "minuta" }); // mesmo status ⇒ não é mudança
 
-    const docsBefore = await count(`SELECT COUNT(*) n FROM contract_ws_documents WHERE organization_id = ? AND contract_id = ?`, [ORG_A, CT_OP]);
-    await call("operatorA", "generateDocuments", { contractId: CT_OP, kind: "contrato" });
-    expect(await count(`SELECT COUNT(*) n FROM contract_ws_documents WHERE organization_id = ? AND contract_id = ?`, [ORG_A, CT_OP])).toBe(docsBefore + 1);
+    // a minuta do contrato só é gerada enquanto ele está em minuta (CONTRACT_DRAFT_FROZEN depois da formalização)
+    const docsBefore = await count(`SELECT COUNT(*) n FROM contract_ws_documents WHERE organization_id = ? AND contract_id = ?`, [ORG_A, CT_DRAFT]);
+    await call("operatorA", "generateDocuments", { contractId: CT_DRAFT, kind: "contrato" });
+    expect(await count(`SELECT COUNT(*) n FROM contract_ws_documents WHERE organization_id = ? AND contract_id = ?`, [ORG_A, CT_DRAFT])).toBe(docsBefore + 1);
     expect(vi.mocked(executeCognitiveTask)).toHaveBeenCalled(); // o contador de IA funciona (prova do "zero IA" nas recusas)
     const [[od]] = await conn.query<mysql.RowDataPacket[]>(`SELECT status FROM official_documents WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 1`, [ORG_A]);
     expect(od.status).toBe("gerado"); // minuta — nunca "emitido"

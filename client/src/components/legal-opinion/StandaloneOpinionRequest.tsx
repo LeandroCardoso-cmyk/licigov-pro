@@ -11,7 +11,7 @@ export default function StandaloneOpinionRequest() {
   const [question, setQuestion] = useState("");
   const [origin, setOrigin] = useState("");
   const m = trpc.legalOpinionWorkspace.requestStandalone.useMutation({
-    onSuccess: () => { setTitle(""); setQuestion(""); setOrigin(""); void utils.legalOpinionWorkspace.listInbox.invalidate(); },
+    onSuccess: () => { setTitle(""); setQuestion(""); setOrigin(""); void utils.legalOpinionWorkspace.listInbox.invalidate(); void utils.legalOpinionWorkspace.listMyRequests.invalidate(); },
   });
   const ready = title.trim().length >= 3 && question.trim().length >= 10;
   return (

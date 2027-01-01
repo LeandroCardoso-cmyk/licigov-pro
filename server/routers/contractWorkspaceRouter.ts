@@ -683,6 +683,8 @@ export const contractWorkspaceRouter = router({
         actDate: z.string().max(10), basis: z.string().max(1000).optional(),
       }).strict().optional(),
       endDate: z.string().max(10).optional(),
+      /** Confirma a formalização quando os dados do contrato mudaram depois da minuta conferida (a divergência fica registrada no ato). */
+      termDivergenceConfirmed: z.boolean().optional(),
       notes: z.string().max(1000).optional(), idempotencyKey: z.string().trim().min(8).max(128),
     }).strict())
     .mutation(async ({ input, ctx }) => {

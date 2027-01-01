@@ -283,6 +283,10 @@ describe.skipIf(!DB)("DIRECT-CONTRACT-MODEL-ADOPTION-01 — minuta contratual de
     expect(adopted.replayed).toBe(false);
     expect((await lineage()).length).toBe(1);
     expect(String((await lineage())[0].metadata)).toContain(draftId);                                                // proveniência: rascunho + hash
+    // A minuta composta só afirma os dados que a adoção confere contra o registro (objeto e vigência do texto vêm de outras fontes).
+    const facts = JSON.parse(String((await lineage())[0].metadata)).contractFacts;
+    expect(Object.keys(facts).sort()).toEqual(["contractNumber", "contractor", "value"]);
+    expect(facts.contractor).toBe("Fornecedora Sintética Ltda");
     expect(((await adopt(current, { idempotencyKey: k })) as any).replayed).toBe(true);                              // replay
     expect(await statusOf()).toBe("minuta");                                                                         // adotar ≠ ativar/formalizar/assinar
     expect(await directSnap()).toBe(snap0);

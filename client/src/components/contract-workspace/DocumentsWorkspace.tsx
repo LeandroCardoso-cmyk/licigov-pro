@@ -57,7 +57,9 @@ export default function DocumentsWorkspace({ contractId, documents = [], extinct
   const onExtinctionModel = React.useCallback((v: boolean) => setBound((b) => ({ ...b, rescisao: v })), []);
   const byModel = (k: (typeof KINDS)[number]) => bound[k] === true && (k !== "contrato" || contractStatus === "minuta");
   const [otherOpen, setOtherOpen] = React.useState(false);
-  const kinds = KINDS.filter((k) => k !== "rescisao" || extinctionEligibility?.eligible === true);
+  // A minuta do contrato só recebe nova versão enquanto ele estiver em minuta (mesma guarda do servidor).
+  const draftOpen = contractStatus === undefined || contractStatus === "minuta";
+  const kinds = KINDS.filter((k) => (k === "rescisao" ? extinctionEligibility?.eligible === true : draftOpen));
   const generateButtons = (list: typeof KINDS) => (
     <div className="flex flex-wrap gap-2">
       {list.map((k) => (
@@ -75,6 +77,7 @@ export default function DocumentsWorkspace({ contractId, documents = [], extinct
 
       {kinds.some((k) => !byModel(k)) && generateButtons(kinds.filter((k) => !byModel(k)))}
 
+      {!draftOpen && <p className="text-2xs text-muted-foreground" data-testid="contract-draft-frozen">O contrato não está mais em minuta: o texto não recebe nova versão. Em contrato vigente, alterações seguem por termo aditivo ou apostilamento.</p>}
       {extinctionEligibility && !extinctionEligibility.eligible && extinctionEligibility.reason && (
         <p className="text-2xs text-muted-foreground" data-testid="extinction-term-unavailable">Termo de extinção indisponível: {extinctionEligibility.reason}</p>
       )}
