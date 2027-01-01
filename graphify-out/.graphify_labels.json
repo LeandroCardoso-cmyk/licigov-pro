@@ -1192,11 +1192,5 @@
   "1190": "@radix-ui/react-separator",
   "1191": "@radix-ui/react-slider",
   "1192": "@radix-ui/react-slot",
-  "1193": "@radix-ui/react-toggle-group",
-  "1194": "react-hook-form",
-  "1195": "react-resizable-panels",
-  "1196": "recharts",
-  "1197": "resend",
-  "1198": "sonner",
-  "1199": "wouter"
+  "1193": "@radix-ui/react-toggle-group"
 }

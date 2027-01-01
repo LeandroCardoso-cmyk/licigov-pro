@@ -702,6 +702,9 @@ function issueMessage(i: { code: string; path: string; message: string }): strin
     // PROMPT 14.3 — pendências SÓ DE EMISSÃO (a minuta continua revisável e exportável).
     case "PRELIMINARY_REFERENCE_NOT_ISSUABLE":
       return "Esta minuta referencia a minuta preliminar do TR (ainda não emitida): para emitir o Edital, emita o TR, selecione o TR oficial e recomponha a minuta.";
+    case "PARTICIPATION_CLAUSE_MISMATCH":
+      // Mensagem do servidor já é de servidor público; acrescenta onde corrigir (as duas origens).
+      return `${i.message} Ajuste em Decisões e dados do certame ou em Itens da contratação e recomponha.`;
     case "BUDGET_ITEMS_DIVERGENT":
       return "O valor total estimado não corresponde ao quadro de itens: corrija na Pesquisa de Preços e recomponha a minuta antes da emissão.";
     case "SELECTION_ADJUDICATION_CONFLICT":

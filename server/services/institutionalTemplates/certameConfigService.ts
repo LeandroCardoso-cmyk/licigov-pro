@@ -11,8 +11,10 @@ import { getCurrentDecision } from "../../db/institutionalDecisions";
 import { readPriceResearchSuggestedDate } from "../../db/priceResearchBaseDate";
 import type { EditalBoundaryParams } from "../../domain/institutionalTemplates/editalBridgeScope";
 import { authorityEntryOf, type AuthorityClass } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
-import { COMBINATION_PREFIX, DERIVED_VARIABLES, deriveFormaJulgamento, deriveRegimeParticipacao, type ItemStructure } from "../../domain/institutionalTemplates/certameAuthority";
+import { COMBINATION_PREFIX, DERIVED_VARIABLES, deriveFormaJulgamento, deriveRegimeParticipacao, effectiveRegime, type ItemStructure } from "../../domain/institutionalTemplates/certameAuthority";
 import type { GovernedParticipation } from "../../domain/institutionalTemplates/governedSources";
+import { MEI_EXCLUSIVE_REGIME, assessMeiParticipation } from "../../domain/institutionalTemplates/meiExclusivity";
+import { itemStructureOf, lc123ItemsOf, loadParticipationFacts } from "./participationFacts";
 import type { BridgeDeps } from "./editalBridgeService";
 import { loadEditalCatalog } from "./editalCatalogLoader";
 import { GOVERNED_ORG_SUBJECT, readGovernedRecord } from "./governedFieldsStore";
@@ -102,6 +104,12 @@ export type ItemsParticipationState =
     readonly regimes: readonly string[];
     readonly lots: readonly { readonly code: string; readonly name: string }[];
     readonly itemCount: number;
+    /** Itens na ordem do processo, com o regime EFETIVO (item > lote > padrão) registrado. */
+    readonly items: readonly { readonly key: string; readonly ordinal: number; readonly description: string | null; readonly lotCode: string | null; readonly regime: string | null }[];
+    /** Unidade real de disputa; `null` = indefinida (o motivo explica o que decidir antes). */
+    readonly dispute: { readonly unit: "item" | "lote" | null; readonly reason: string | null };
+    /** MEI-DOC-JOURNEY-01 — opção facultativa do art. 48, IV: o modelo em uso tem a cláusula? a opção registrada continua válida? */
+    readonly mei: { readonly regime: string | null; readonly state: "NOT_USED" | "OK" | "BLOCKED"; readonly issues: readonly string[] };
     /**
      * LC 123, arts. 48/49 (redação da LC 147 ou da LC 238, pela data do cronograma) por item — APOIO à decisão: nada é decidido nem
      * gravado; a exclusividade facultativa de MEI nunca é escolhida pelo sistema. null = avaliação indisponível (nunca bloqueia).
@@ -114,23 +122,13 @@ export type ItemsParticipationState =
     };
   };
 
-/** Preço de referência só quando autoritativo (sem ambiguidade nem bloqueio); quantidade planejada canônica. Nada é presumido. */
 async function processLc123(
   deps: BridgeDeps, organizationId: number, processId: string, params: EditalBoundaryParams,
   ctx: Awaited<ReturnType<typeof resolveProcurementContext>>,
 ): Promise<ProcessLc123State> {
   const cfg = await getCertameConfigState(deps, organizationId, processId, params);
   const schedule = cfg.status === "READY" ? cfg.publication.schedule : { dataDivulgacaoPrevista: null, dataSessao: null };
-  const lotCode = new Map(ctx.lots.map((l) => [l.id, l.code] as const));
-  return assessLc123ForProcessItems({
-    schedule, provisionalDate: brasiliaDateIso(),
-    items: ctx.items.map((it) => ({
-      key: it.key, ordinal: it.ordinal, description: it.description.value ?? null,
-      unitPriceCents: it.priceContext.priceAmbiguous || it.priceContext.priceBlockedReason ? null : it.priceContext.unitReferencePriceCents,
-      quantity: it.plannedQuantity.value ?? null,
-      lotCode: it.lotId ? lotCode.get(it.lotId) ?? null : null,
-    })),
-  });
+  return assessLc123ForProcessItems({ schedule, provisionalDate: brasiliaDateIso(), items: lc123ItemsOf(ctx) });
 }
 
 export async function getItemsParticipationState(deps: BridgeDeps, organizationId: number, processId: string, params: EditalBoundaryParams): Promise<ItemsParticipationState> {
@@ -144,18 +142,23 @@ export async function getItemsParticipationState(deps: BridgeDeps, organizationI
     resolveProcurementContext({ organizationId, processId }).catch(() => null),
   ]);
   if (!ctx) return { status: "UNAVAILABLE", reason: "processo não encontrado nesta organização" };
-  const lotCode = new Map(ctx.lots.map((l) => [l.id, l.code] as const));
-  const items: ItemStructure[] = ctx.items.map((it) => ({ key: it.key, lotId: it.lotId, lotCode: it.lotId ? lotCode.get(it.lotId) ?? null : null }));
+  const items: ItemStructure[] = itemStructureOf(ctx);
   const regimes = (regimeDef.enumValues ?? []).filter((r) => !r.startsWith(COMBINATION_PREFIX));
   const forma = deriveFormaJulgamento(items);
   const reg = deriveRegimeParticipacao(processRec?.payload.participation, items, regimeDef.enumValues ?? []);
+  const participation = processRec?.payload.participation ?? null;
+  const facts = await loadParticipationFacts({ organizationId, processId, sections: processRec?.raw.sections, context: ctx });
+  const mei = facts ? assessMeiParticipation(participation, facts, participation?.meiBasis ?? null) : ({ state: "NOT_USED" } as const);
   const lc123 = await processLc123(deps, organizationId, processId, params, ctx).catch(() => null);
   return {
     status: "READY", catalogVersion: catalog.version, revision: processRec?.revision ?? 0, participation: processRec?.payload.participation ?? null,
     regimes, lots: ctx.lots.map((l) => ({ code: l.code, name: l.name })), itemCount: items.length, lc123,
+    items: ctx.items.map((it, i) => ({ key: it.key, ordinal: it.ordinal, description: it.description.value ?? null, lotCode: items[i].lotCode, regime: effectiveRegime(participation, items[i]) })),
+    dispute: facts?.dispute.state === "OK" ? { unit: facts.dispute.unit, reason: null } : { unit: null, reason: facts?.dispute.reason ?? null },
+    mei: { regime: regimes.includes(MEI_EXCLUSIVE_REGIME) ? MEI_EXCLUSIVE_REGIME : null, state: mei.state, issues: mei.state === "BLOCKED" ? mei.issues.map((i) => i.message) : [] },
     derived: {
       formaJulgamento: forma.state === "OK" ? { state: "OK", value: forma.value } : forma.state === "AMBIGUOUS" ? { state: "AMBIGUOUS", reason: forma.reason } : { state: "EMPTY" },
-      regime: reg.state === "OK" ? { state: "OK", value: reg.value, combined: reg.combined } : { state: reg.state, reason: reg.reason },
+      regime: mei.state === "BLOCKED" ? { state: "INVALID", reason: mei.issues.map((i) => i.message).join(" ") } : reg.state === "OK" ? { state: "OK", value: reg.value, combined: reg.combined } : { state: reg.state, reason: reg.reason },
     },
   };
 }

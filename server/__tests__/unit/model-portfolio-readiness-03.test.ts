@@ -165,7 +165,7 @@ describe("limites conhecidos do portfólio (caracterização; mudar exige atuali
   it("PORT-02: nenhum edital de Pregão declara a natureza do objeto no catálogo (sem autoridade para recusar obra por regra)", () => {
     const declares = (r: { modelKey: string; sourceLogicalVersion: string }) => getModelPackageVersion(r.modelKey, r.sourceLogicalVersion)!.catalog.vars.some((v) => v.name === "processo.naturezaObjeto");
     const pregoes = m.rows.filter((r) => r.family === "EDITAL_PREGAO");
-    expect(pregoes.length).toBe(7);
+    expect(pregoes.length).toBe(10); // 7 + as 3 propostas com a cláusula de MEI
     expect(pregoes.filter(declares)).toEqual([]);
     expect(m.rows.filter((r) => r.family === "EDITAL_CONCORRENCIA").every(declares)).toBe(true);
   });

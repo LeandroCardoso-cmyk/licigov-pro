@@ -728,7 +728,7 @@ export const institutionalTemplatesRouter = router({
     recordItemsParticipation: templatesProcedure("govern").input(participationInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
         await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
-        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordItemsParticipation(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro do regime de participação dos itens", decision, note) });
+        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordItemsParticipation(ctx.wctx, { ...rest, rationale: decision ? decision.reason : note ?? null, decision: authorityOf(ctx, "Registro do regime de participação dos itens", decision, note) });
       })),
     recordOrganizationFields: templatesProcedure("govern").input(orgFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordOrganizationFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados institucionais do órgão", decision, note) }))),

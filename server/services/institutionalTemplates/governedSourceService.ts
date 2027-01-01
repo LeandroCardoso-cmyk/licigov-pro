@@ -9,7 +9,7 @@
 import type { TemplateIssue } from "../../domain/institutionalTemplates";
 import {
   BUDGET_DISCLOSURES, CONTRACT_ORIGIN_PATH, GOVERNED_FIELDS_SCHEMA, contradictoryDirectFormPaths, contradictsCanonicalOrigin, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
-  type BudgetDisclosure, type GovernedPayload, type GovernedScope, type InstrumentKind,
+  type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type GovernedScope, type InstrumentKind,
 } from "../../domain/institutionalTemplates/governedSources";
 import { ALWAYS_DERIVED, DERIVED_VARIABLES } from "../../domain/institutionalTemplates/certameAuthority";
 import { normalizeValue2 } from "../../domain/institutionalTemplates/valueTypes2";
@@ -23,6 +23,8 @@ import { serviceLogger } from "../observabilityService";
 import { assertHumanActor } from "./authority";
 import { recordHumanDecision, type DecisionActInput, type RecordDecisionSpec, type RecordedDecision } from "./decisionRecorder";
 import { TemplateWorkflowError } from "./errors";
+import { MEI_EXCLUSIVE_REGIME, MEI_EXCLUSIVITY_VARIABLE, MIN_RATIONALE, assessMeiParticipation, mentionsMei, mixedLots, unitsNeedingException } from "../../domain/institutionalTemplates/meiExclusivity";
+import { loadParticipationFacts } from "./participationFacts";
 import {
   GOVERNED_DECISION_TYPE, GOVERNED_ORG_SUBJECT, GOVERNED_OUTCOME, GOVERNED_SUBJECT_TYPE, readGovernedRecord,
 } from "./governedFieldsStore";
@@ -135,6 +137,8 @@ export class GovernedSourceService {
       if (scope !== "PROCESS" || input.source !== "ITEMS") throw new TemplateWorkflowError("VALIDATION_FAILED", "a participação por item/lote só é registrada na seção ITEMS do processo");
       const p = validateParticipation(input.participation);
       if (!p.ok) throw new TemplateWorkflowError("VALIDATION_FAILED", "participação inválida", toIssues(p.issues));
+      // MEI-DOC-JOURNEY-01 — o regime exclusivo de MEI depende da conferência do limite: só o registro próprio de Itens o grava.
+      if (mentionsMei(p.value) || catalog.vars.some((v) => v.name === MEI_EXCLUSIVITY_VARIABLE)) throw new TemplateWorkflowError("VALIDATION_FAILED", "o regime de participação deste modelo é registrado em Itens da contratação, com a conferência do limite por item ou lote");
     }
     // Lê o registro corrente (a leitura é revalidada: registro corrompido bloqueia, nunca é mesclado em silêncio).
     const current = await readGovernedRecord(ctx.organizationId, scope, subjectId, catalog).catch((e: unknown) => {
@@ -365,7 +369,9 @@ export class GovernedSourceService {
    * REGIME DE PARTICIPAÇÃO dos Itens (item > lote > padrão): a configuração CANÔNICA que o Edital deriva. Registrada em Itens da
    * contratação, no mesmo registro do processo; as seções existentes são preservadas integralmente.
    */
-  async recordItemsParticipation(ctx: WorkflowContext, input: DecisionActInput & { processId: string; catalogVersion: string; expectedRevision: number; participation: unknown }): Promise<RecordedDecision> {
+  async recordItemsParticipation(ctx: WorkflowContext, input: DecisionActInput & { processId: string; catalogVersion: string; expectedRevision: number; participation: unknown;
+    /** Justificativa ESCRITA pela pessoa (observação ou justificativa do ato); nunca o texto automático do registro eletrônico. */
+    rationale?: string | null }): Promise<RecordedDecision> {
     assertHumanActor(ctx.actor);
     requireConfirmed(input, "registrar o regime de participação dos itens");
     const catalog = this.catalog(input.catalogVersion);
@@ -379,9 +385,11 @@ export class GovernedSourceService {
     const current = await readGovernedRecord(ctx.organizationId, "PROCESS", input.processId, catalog).catch((e: unknown) => {
       throw new TemplateWorkflowError("VALIDATION_FAILED", e instanceof Error ? e.message : "registro corrente ilegível");
     });
+    const participation = catalog.vars.some((v) => v.name === MEI_EXCLUSIVITY_VARIABLE)
+      ? await this.checkedParticipation(ctx, input, p.value, current?.raw.sections) : p.value;
     const merged: GovernedPayload = {
       sections: { ...((current?.raw.sections ?? {}) as GovernedPayload["sections"]) },
-      participation: p.value,
+      participation,
     };
     const whole = validateGovernedPayload(catalog, "PROCESS", merged);
     if (!whole.ok) throw new TemplateWorkflowError("VALIDATION_FAILED", "o registro resultante é inválido", toIssues(whole.issues));
@@ -392,6 +400,39 @@ export class GovernedSourceService {
     });
     log.info("items_participation_recorded", { organizationId: ctx.organizationId, processId: input.processId, decisionId: out.decision.id, revision: out.decision.revision, replayed: out.replayed, actorUserId: ctx.actor.userId, correlationId: ctx.correlationId });
     return out;
+  }
+
+  /**
+   * MEI-DOC-JOURNEY-01 — conferência no SERVIDOR antes de gravar (modelos que têm a cláusula de MEI): referências existentes, mesmo regime em
+   * todo o lote quando a disputa é por lote, limite de MEI por unidade real de disputa e fundamento escrito onde a lei pede motivação
+   * (opção facultativa do art. 48, IV, e exceção do art. 49 à exclusividade de ME/EPP). Nada é ajustado: recusa com o que falta.
+   */
+  private async checkedParticipation(
+    ctx: WorkflowContext, input: { readonly processId: string; readonly rationale?: string | null }, p: GovernedParticipation,
+    sections: Parameters<typeof loadParticipationFacts>[0]["sections"],
+  ): Promise<GovernedParticipation> {
+    const refuse = (message: string, issues: { code: string; path: string; message: string }[] = []): never => { throw new TemplateWorkflowError("VALIDATION_FAILED", message, issues); };
+    const facts = await loadParticipationFacts({ organizationId: ctx.organizationId, processId: input.processId, sections });
+    if (!facts) throw new TemplateWorkflowError("NOT_FOUND", "recurso não encontrado nesta organização");
+    const lots = new Set(facts.items.map((i) => i.lotCode)), keys = new Set(facts.items.map((i) => i.key));
+    const unknown = [...Object.keys(p.byLot ?? {}).filter((c) => !lots.has(c)).map((c) => `byLot.${c}`), ...Object.keys(p.byItem ?? {}).filter((k) => !keys.has(k)).map((k) => `byItem.${k}`)];
+    if (unknown.length) refuse("há item ou lote que não existe mais neste processo; recarregue os Itens da contratação", unknown.slice(0, 20).map((path) => ({ code: "PARTICIPATION_REF_UNKNOWN", path: `participation.${path}`, message: "item ou lote inexistente neste processo" })));
+    if (facts.dispute.state === "OK" && facts.dispute.unit === "lote") {
+      const mixed = mixedLots(p, facts.items);
+      if (mixed.length) refuse(`a disputa é por lote: defina um único regime para cada lote (${mixed.map((c) => `Lote ${c}`).join(", ")})`, mixed.map((c) => ({ code: "MEI_LOT_MIXED", path: `participation.byLot.${c}`, message: "itens do mesmo lote com regimes diferentes" })));
+    }
+    const mei = assessMeiParticipation(p, facts);
+    if (mei.state === "BLOCKED") refuse(mei.issues.map((i) => i.message).join(" "), mei.issues.map((i) => ({ code: i.code, path: i.ref ? `participation.${i.ref}` : "participation", message: i.message })));
+    // Regra de MEI que não alcança nenhum item hoje viraria reserva automática para item futuro.
+    if (mei.state === "NOT_USED" && mentionsMei(p)) refuse(`nenhum item usa "${MEI_EXCLUSIVE_REGIME}" nesta configuração; retire a opção ou aplique-a a um item ou lote`);
+    const exceptions = unitsNeedingException(p, facts);
+    if ((mei.state === "OK" || exceptions.length > 0) && (input.rationale ?? "").trim().length < MIN_RATIONALE) {
+      refuse(mei.state === "OK"
+        ? `explique por que reservar a MEI (a exclusividade do art. 48, IV, é opcional)${exceptions.length ? ` e por que não aplicar a exclusividade de ME/EPP (art. 49 da LC nº 123/2006) em ${exceptions.map((u) => u.label).slice(0, 10).join(", ")}` : ""}`
+        : `explique por que não aplicar a exclusividade de ME/EPP (art. 49 da LC nº 123/2006): ${exceptions.map((u) => u.label).slice(0, 10).join(", ")}`,
+        [{ code: "PARTICIPATION_RATIONALE_REQUIRED", path: "note", message: `fundamento com ao menos ${MIN_RATIONALE} caracteres` }]);
+    }
+    return mei.state === "OK" ? { ...p, meiBasis: mei.basis } : p;
   }
 
   /** Campos governados do ÓRGÃO: POLICY (política institucional) e IDENTITY (extensão da identidade). */

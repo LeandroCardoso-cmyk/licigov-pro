@@ -67,6 +67,7 @@ import {
 import type { DocRefKind2 } from "../../domain/institutionalTemplates/ast2";
 import { PRELIMINARY_REFERENCE_NOT_ISSUABLE, type PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
 import { BUDGET_ITEMS_DIVERGENT, assessBudgetItemsCoherence } from "../../domain/institutionalTemplates/budgetItemsCoherence";
+import { PARTICIPATION_CLAUSE_MISMATCH, participationClauseIssues } from "../../domain/institutionalTemplates/meiExclusivity";
 import { SELECTION_ADJUDICATION_CONFLICT, adjudicationCoherenceIssue, assessAdjudicationCoherence } from "../../domain/institutionalTemplates/selectionCoherence";
 import { OFFICIAL_AND_PRELIMINARY_PIN } from "./preliminaryReferenceService";
 
@@ -1083,6 +1084,8 @@ function coherenceIssues(recomposition: ComposeResult<ComposedDocument>): { code
         : "Valor total estimado diverge da soma dos valores do quadro de itens." }]
       : []),
     ...(adjIssue ? [adjIssue] : []),
+    // MEI-DOC-JOURNEY-01 — quadro de itens × cláusulas de participação (só nos modelos com a cláusula de MEI).
+    ...participationClauseIssues(recomposition.value.values),
   ];
 }
 
@@ -1197,6 +1200,8 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
         // OPERATIONAL-READINESS-02 (HF-VIS-01) — forma de adjudicação CONFIRMADA diferente da renderizada pelo Edital: emissão recusada.
         const adj = assessAdjudicationCoherence(recomposition.value.values);
         if (adj.status === "CONFLICT") throw blocked(SELECTION_ADJUDICATION_CONFLICT, adjudicationCoherenceIssue(adj)!.message);
+        const clauses = participationClauseIssues(recomposition.value.values);
+        if (clauses.length) throw blocked(PARTICIPATION_CLAUSE_MISMATCH, clauses.map((i) => i.message).join(" "));
       }
 
       // Campos de SISTEMA late-bound (data de emissão): materializados no instante OFICIAL, antes do conteúdo oficial final e do seu hash.
