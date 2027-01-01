@@ -42,7 +42,7 @@ export function syntheticSources(p: ModelPackage, overrides: Scenario = {}): Par
 }
 
 /** Compõe o pacote com o cenário sintético (todos os campos com amostra; `overrides` por variável). */
-export function composeSynthetic(p: ModelPackage, overrides: Scenario = {}) {
+export function composeSynthetic(p: ModelPackage, overrides: Scenario = {}, draftMode?: "STRICT" | "PROGRESSIVE") {
   const key = p.slug.replace(/[^a-z0-9]/g, "").slice(0, 12);
   const identity: TemplateIdentity = {
     id: `tplid_dr01_${key}`, organizationId: DR01_SYNTHETIC_ORG, documentKind: p.documentKind, slug: p.slug, createdAt: "2026-12-14T00:00:00Z", createdByUserId: 7,
@@ -69,7 +69,7 @@ export function composeSynthetic(p: ModelPackage, overrides: Scenario = {}) {
     pin: { identityId: revision.identityId, revisionId: revision.id, semanticHash: revision.semanticHash },
     sources: syntheticSources(p, overrides), officialDocuments,
     aiNarratives: [...slots].map((slotKey) => ({ organizationId: DR01_SYNTHETIC_ORG, slotKey, executionId: `fixture_${slotKey}`, text: `[Trecho a ser redigido pelo servidor — ${slotKey}.]` })),
-    modelRules: p.rules,
+    modelRules: p.rules, ...(draftMode ? { draftMode } : {}),
     identityFingerprint: "fp-dr01", generatedDocumentId: `gdoc_dr01_${key}`, createdAt: "2026-12-14T12:00:00.000Z",
   });
 }

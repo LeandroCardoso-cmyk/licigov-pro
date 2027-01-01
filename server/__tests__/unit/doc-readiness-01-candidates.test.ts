@@ -401,9 +401,9 @@ describe("DOC-READINESS-01 — composição sintética dos cenários (HOM-A/HOM-
 
   it("A07 PB: projeto executivo posterior não autoriza execução sem projeto (art. 46, § 1º; exceção do art. 18, § 3º demonstrada)", () => {
     const p = dr01("projeto-basico");
-    const text = composedText(p, { "decisao.projetoExecutivoPosterior": true });
+    const text = composedText(p, { "processo.naturezaObjeto": "obra", "decisao.projetoExecutivoPosterior": true });
     expect(text).toContain(D05_AFTER.slice(2));
-    expect(composedText(p, { "decisao.projetoExecutivoPosterior": false })).not.toContain("projeto executivo correspondente");
+    expect(composedText(p, { "processo.naturezaObjeto": "obra", "decisao.projetoExecutivoPosterior": false })).not.toContain("projeto executivo correspondente");
     expect(p.catalog.vars.find((v) => v.name === "pb.formaProjetoExecutivo")!.description).not.toMatch(/concomitantemente/);
   });
 
@@ -436,7 +436,7 @@ describe("DOC-READINESS-01 — exportação sintética das candidatas (MD/DOCX/P
       scenario: editalScenario("edital-concorrencia-eletronica-bll", { "decisao.tratamentoRegional": true, "decisao.modalidadeTratamentoRegional": "exclusividade" }) },
     { id: "pesquisa-precos--pesquisa-direta", slug: "pesquisa-precos", findings: ["D02"], scenario: { "decisao.ppPesquisaDireta": true } },
     { id: "tr-bens-servicos--nao-continuo", slug: "tr-bens-servicos", findings: ["D03", "D04"], scenario: { "decisao.servicoOuFornecimentoContinuo": false } },
-    { id: "projeto-basico--executivo-posterior", slug: "projeto-basico", findings: ["D05"], scenario: { "decisao.projetoExecutivoPosterior": true } },
+    { id: "projeto-basico--executivo-posterior", slug: "projeto-basico", findings: ["D05"], scenario: { "processo.naturezaObjeto": "obra", "decisao.projetoExecutivoPosterior": true } },
     { id: "contratacao-direta--emergencial", slug: "contratacao-direta", findings: ["D12"], scenario: { "decisao.hipoteseContratacaoDireta": "dispensa_emergencial" } },
   ];
   const sha = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");

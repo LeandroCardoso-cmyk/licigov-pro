@@ -61,3 +61,6 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 O motor falha **fechado** (`XREF_TARGET_NOT_RENDERED`) quando a decisão suprime o alvo: o item 8.6 remete ao item 17.1.8 («quando este estiver previsto») fora do bloco `SE_ACEITA_REGISTRO_CADASTRAL`; o item 14.1 só existe sem inversão de fases e recebe remissões incondicionais. Correção editorial do
 modelo-mestre (proteger a remissão com a mesma condição do alvo) é decisão de quem mantém o conteúdo; nada é suprimido nem reescrito
 automaticamente. O mesmo padrão do item 14.1 existe no Edital BLL vigente (backlog P2, sem alteração no pacote congelado).
+
+> **Correção (MODEL-PORTFOLIO-READINESS-03):** o item 14.1 **não** reproduz a falha. Na AST compilada a âncora existe nos dois ramos da inversão de fases, e o modelo
+> compõe em ambos (teste `model-portfolio-readiness-03`). Resta só a leitura jurídica de que a remissão serve aos dois ramos.
