@@ -250,17 +250,30 @@ export function decideLegalOpinionDraftCreate(
   return { kind: "conflict", reason: LEGAL_OPINION_ALREADY_EXISTS };
 }
 
-/** Assinatura determinística do conteúdo (para rastreabilidade/versão). */
+/** Folga sobre o limite da coluna do histórico (TEXT, 65.535 bytes) para os marcadores de campo omitido. */
+const SNAPSHOT_BUDGET_BYTES = 64_000;
+
 /**
  * Conteúdo COMPLETO da versão (os mesmos campos cobertos por `draftContentHash`): o histórico precisa permitir reler a fundamentação, o tipo de
  * conclusão e as ressalvas de cada versão — não só o relatório. Versões anteriores a esta regra continuam como foram gravadas.
+ * Parecer muito longo: o campo que não couber na coluna entra como omitido, com tamanho e SHA-256 (nunca cortado em silêncio, e salvar não falha).
  */
 export function draftVersionSnapshot(draft: LegalOpinionDraft): string {
-  return JSON.stringify({
-    report: draft.report, foundation: draft.foundation, conclusion: draft.conclusion, conclusionType: draft.conclusionType,
-    recommendations: draft.recommendations, reservations: draft.reservations, attachments: draft.attachments,
-  });
+  const full = {
+    conclusionType: draft.conclusionType, conclusion: draft.conclusion, reservations: draft.reservations, recommendations: draft.recommendations,
+    foundation: draft.foundation, report: draft.report, attachments: draft.attachments,
+  };
+  let used = 0;
+  return JSON.stringify(Object.fromEntries(Object.entries(full).map(([field, value]) => {
+    const json = JSON.stringify(value ?? null);
+    const bytes = Buffer.byteLength(json, "utf8");
+    if (used + bytes > SNAPSHOT_BUDGET_BYTES) return [field, { omitted: true, bytes, sha256: createHash("sha256").update(json).digest("hex") }];
+    used += bytes;
+    return [field, value];
+  })));
 }
+
+/** Assinatura determinística do conteúdo (para rastreabilidade/versão). */
 
 export function draftContentHash(draft: LegalOpinionDraft): string {
   return createHash("sha256").update(JSON.stringify({

@@ -289,12 +289,15 @@ export async function adoptComposedContractTerm(params: AdoptComposedContractTer
   const ws = await getContractWorkspace(params.contractId, params.organizationId);
   if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
   const open = (status: string) => { if (status !== CONTRACT_OPEN_FOR_COMPOSED_TERM) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_FROZEN}: o contrato está "${status}"; a minuta só recebe nova versão enquanto estiver em minuta.` }); };
+  // Só os dados que a adoção confere contra o registro do contrato; objeto e vigência do texto composto vêm de outras fontes e não são afirmados aqui.
+  const { contractNumber, contractor, value } = contractTermFacts(ws);
+  const composedFacts = { contractNumber, contractor, value };
   return adoptComposedTerm({
     op: "contract.adoptComposedContractTerm", scope: {}, draftKind: "contrato", documentType: "contrato",
     subjectKey: `contract:${ws.id}`, txLabel: "contract.contrato.adoptComposedTerm", title: `Contrato nº ${ws.contractNumber}`,
     assertOpen: (statusNow) => open(statusNow ?? ws.status),
     m1Matches: (s) => s?.contractId === ws.id && !s?.addendumId, mismatchLabel: "a minuta do contrato", notFoundMessage: "Contrato não encontrado.",
-    metadata: { contractNumber: ws.contractNumber, instrumentKind: "contrato", contractFacts: contractTermFacts(ws) },
+    metadata: { contractNumber: ws.contractNumber, instrumentKind: "contrato", contractFacts: composedFacts },
     eventSummary: (v) => `Contrato ${ws.contractNumber}: versão ${v} da minuta adotada da composição por modelo institucional (rascunho revisável; não é formalização).`,
   }, params, ws);
 }

@@ -64,7 +64,10 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
 
   const [sig, setSig] = React.useState({ authorityName: "", authorityRole: "", signedOn: "", reference: "", fileSha256: "", signatories: [{ name: "", role: "" }, { name: "", role: "" }] as SignatoryRow[] });
   const [endDate, setEndDate] = React.useState("");
-  const [divergenceOk, setDivergenceOk] = React.useState(false);
+  // A confirmação vale só para a divergência exibida: se a minuta ou os dados mudarem, precisa ser marcada de novo.
+  const divergenceKey = state.data ? JSON.stringify([state.data.term?.version, state.data.termDivergence]) : "";
+  const [confirmedDivergence, setConfirmedDivergence] = React.useState<string | null>(null);
+  const divergenceOk = confirmedDivergence === divergenceKey;
   const [internalOpinion, setInternalOpinion] = React.useState({ requestId: "", reservations: "" });
   const [legal, setLegal] = React.useState({ outcome: "parecer_externo_referenciado", reference: "", authorName: "", authorRole: "", actDate: "", conclusion: "favoravel", notes: "" });
   const [ext, setExt] = React.useState({ documentReference: "", source: "", kind: "parecer", reference: "", authorName: "", authorRole: "", actDate: "", basis: "" });
@@ -152,7 +155,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
                   <p className="font-medium">Os dados do contrato mudaram depois da minuta v{s.term.version}:</p>
                   <ul className="list-disc pl-4">{s.termDivergence.map((d) => <li key={d.field}>{d.field}: na minuta “{factText(d.field, d.inTerm)}”, no registro “{factText(d.field, d.inRecord)}”</li>)}</ul>
                   <p>Gere ou adote nova versão da minuta em Documentos. Se a versão assinada foi mesmo esta, confirme abaixo.</p>
-                  <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={divergenceOk} onChange={(e) => setDivergenceOk(e.target.checked)} />A versão assinada é a v{s.term.version}, com os dados da minuta; a diferença fica registrada no ato.</label>
+                  <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={divergenceOk} onChange={(e) => setConfirmedDivergence(e.target.checked ? divergenceKey : null)} />A versão assinada é a v{s.term.version}, com os dados da minuta; a diferença fica registrada no ato.</label>
                 </div>
               )}
               <button type="button" className={BTN} disabled={activate.isPending || gaps.length > 0 || (s.termDivergence.length > 0 && !divergenceOk)} onClick={() => activate.mutate({

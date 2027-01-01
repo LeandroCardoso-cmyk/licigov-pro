@@ -710,8 +710,8 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/DocumentsWorkspace.tsx": {
-    "mtime": 1798762133.3700228,
-    "ast_hash": "63221dc1f97e66c4e80e3acbb30cee24",
+    "mtime": 1798763619.3853173,
+    "ast_hash": "0868b425807f45899de91193fc71cc64",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ImportedContracts.tsx": {
@@ -8120,8 +8120,8 @@
     "semantic_hash": ""
   },
   "server/domain/legalOpinionDraft.ts": {
-    "mtime": 1798762070.4468007,
-    "ast_hash": "364499af4e19a9f0e9003f5187498770",
+    "mtime": 1798763619.3800397,
+    "ast_hash": "e8c51bc965837bda1fb73dba5077b0b9",
     "semantic_hash": ""
   },
   "server/domain/legalOpinionWorkspace.ts": {
@@ -8840,8 +8840,8 @@
     "semantic_hash": ""
   },
   "server/routers/legalOpinionWorkspaceRouter.ts": {
-    "mtime": 1798762070.4494493,
-    "ast_hash": "47233b385fea44440952ad04f56e9e7f",
+    "mtime": 1798763619.3858218,
+    "ast_hash": "5a775b3051c2aead2cf866efe6bdc771",
     "semantic_hash": ""
   },
   "server/routers/legalOpinionsRouter.ts": {
@@ -9385,8 +9385,8 @@
     "semantic_hash": ""
   },
   "server/services/contractService.ts": {
-    "mtime": 1798762332.162883,
-    "ast_hash": "d0dc267247c4c49ee257c9feb8f25a02",
+    "mtime": 1798763619.3836255,
+    "ast_hash": "eaf63658a6a7196f0a45e9e58bcc4166",
     "semantic_hash": ""
   },
   "server/services/contractValidation.ts": {
@@ -18300,8 +18300,8 @@
     "semantic_hash": ""
   },
   "server/services/contractComposedTermService.ts": {
-    "mtime": 1798761886.596454,
-    "ast_hash": "533a207bc5450e2c6729a796868b2463",
+    "mtime": 1798763619.3816848,
+    "ast_hash": "7c7f29a217436dd85a3e313268eb18a4",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ComposedTermAdoption.tsx": {
@@ -18350,8 +18350,8 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractLifecyclePanel.tsx": {
-    "mtime": 1798762956.9872136,
-    "ast_hash": "95b6a9f2d3aaa7925d02a4fcfb7b6480",
+    "mtime": 1798763619.3865392,
+    "ast_hash": "bbd5e99f58391a072d935d3f916262a1",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/contractLifecycle.test.ts": {
@@ -18375,13 +18375,13 @@
     "semantic_hash": ""
   },
   "server/domain/contractLifecycle.ts": {
-    "mtime": 1798761886.5948179,
-    "ast_hash": "f2f49c9ff06937b61d1543a5dea31147",
+    "mtime": 1798763619.382373,
+    "ast_hash": "e0a1745fd98e956bd842dbc508d93dfb",
     "semantic_hash": ""
   },
   "server/services/contractLifecycleService.ts": {
-    "mtime": 1798761886.597016,
-    "ast_hash": "585f5c70e110bc10c92a465a828acb9d",
+    "mtime": 1798763619.381128,
+    "ast_hash": "da3f3eeb34356f0988938f208553c8b2",
     "semantic_hash": ""
   },
   "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md": {
@@ -19000,8 +19000,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-contract-model-adoption-01-mysql-smoke.test.ts": {
-    "mtime": 1798658667.0878785,
-    "ast_hash": "40570da1963e3597a9b16bb91133afb7",
+    "mtime": 1798763686.518487,
+    "ast_hash": "cb78c33ceab7d0476bab2787137b455f",
     "semantic_hash": ""
   },
   "server/__tests__/integration/integration-final-02-contract-composed-mysql-smoke.test.ts": {
@@ -20355,8 +20355,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/domain-readiness-delta-03-mysql-smoke.test.ts": {
-    "mtime": 1798762671.6384006,
-    "ast_hash": "8f1aee0e0a636a1cee5f43a4ce0c47cd",
+    "mtime": 1798763619.3871284,
+    "ast_hash": "66ba735c5365e027dfcc826b0a766dd8",
     "semantic_hash": ""
   },
   "server/__tests__/unit/domain-readiness-delta-03-dates.test.ts": {

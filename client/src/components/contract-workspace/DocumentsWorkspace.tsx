@@ -77,7 +77,7 @@ export default function DocumentsWorkspace({ contractId, documents = [], extinct
 
       {kinds.some((k) => !byModel(k)) && generateButtons(kinds.filter((k) => !byModel(k)))}
 
-      {!draftOpen && <p className="text-2xs text-muted-foreground" data-testid="contract-draft-frozen">O contrato já foi formalizado: a minuta não recebe nova versão. Alterações seguem por termo aditivo ou apostilamento.</p>}
+      {!draftOpen && <p className="text-2xs text-muted-foreground" data-testid="contract-draft-frozen">O contrato não está mais em minuta: o texto não recebe nova versão. Em contrato vigente, alterações seguem por termo aditivo ou apostilamento.</p>}
       {extinctionEligibility && !extinctionEligibility.eligible && extinctionEligibility.reason && (
         <p className="text-2xs text-muted-foreground" data-testid="extinction-term-unavailable">Termo de extinção indisponível: {extinctionEligibility.reason}</p>
       )}

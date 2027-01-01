@@ -102,7 +102,7 @@ export function contractTermFacts(ws: { contractNumber: string; contractor: stri
   return { contractNumber: t(ws.contractNumber), contractor: t(ws.contractor), object: t(ws.object), value: (Number(ws.value) || 0).toFixed(2), term: t(ws.term) };
 }
 
-/** Campos do registro alterados depois da minuta. Versão sem o metadado (anterior a esta regra) ⇒ nada a afirmar (lista vazia). */
+/** Campos do registro alterados depois da minuta; só compara o que a versão guardou (a minuta composta não guarda objeto nem prazo). Versão sem o metadado (anterior a esta regra) ⇒ nada a afirmar (lista vazia). */
 export function contractTermDivergence(metadata: unknown, current: ContractTermFacts): TermFactDivergence[] {
   let meta = metadata;
   if (typeof meta === "string") { try { meta = JSON.parse(meta); } catch { return []; } }

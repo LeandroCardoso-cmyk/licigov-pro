@@ -103,11 +103,15 @@ async function inTx<T>(label: string, a: Actor, fn: (tx: ProcurementExecutor) =>
   }
 }
 
-async function transitionUnderLock(tx: ProcurementExecutor, a: Actor, contractId: string, allowedFrom: readonly ContractStatus[], to: ContractStatus): Promise<{ from: ContractStatus }> {
+async function transitionUnderLock(tx: ProcurementExecutor, a: Actor, contractId: string, allowedFrom: readonly ContractStatus[], to: ContractStatus, seenUpdatedAt?: string): Promise<{ from: ContractStatus }> {
   const locked = await lockContractWorkspaceForInstrument(contractId, a.organizationId, tx as never);
   if (!locked) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
   if (!allowedFrom.includes(locked.status) || !canContractTransition(locked.status, to)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `${CONTRACT_STATUS_TRANSITION_INVALID}: o contrato está em "${locked.status}"; esta transição não se aplica. Nada foi registrado.` });
+  }
+  // O que foi avaliado antes da trava (dados × minuta, campos obrigatórios) só vale se o contrato ainda é o mesmo.
+  if (seenUpdatedAt !== undefined && locked.updatedAt !== seenUpdatedAt) {
+    throw new TRPCError({ code: "CONFLICT", message: "CONTRACT_REVISION_CONFLICT: o contrato mudou durante o registro — recarregue e confira. Nada foi registrado." });
   }
   const ok = await compareAndSetContractWorkspaceStatus({ id: contractId, orgId: a.organizationId, fromStatus: locked.status, toStatus: to, updatedAt: nextContractRevision(locked.updatedAt), expectedUpdatedAt: locked.updatedAt }, tx as never);
   if (!ok) throw new TRPCError({ code: "CONFLICT", message: "O contrato mudou durante o registro — recarregue. Nada foi registrado." });
@@ -257,7 +261,7 @@ export async function activateContract(p: ActivateContractParams) {
     evidence: encodeLifecycleEvidence(payload), recordedByUserId: p.actorUserId, expectedRevision: 0, idempotencyKey: p.idempotencyKey.trim(), correlationId: p.correlationId,
   };
   const out = await inTx("contract.activate", p, async (tx) => {
-    const { from } = await transitionUnderLock(tx, p, ws.id, ["minuta"], "vigente");
+    const { from } = await transitionUnderLock(tx, p, ws.id, ["minuta"], "vigente", ws.updatedAt);
     if (term) {
       const now = await getLatestByLineage(computeLineageId({ tenantId: p.organizationId, businessDomain: "contratos", documentType: "contrato", origin: ws.id }), p.organizationId, tx as never);
       if (!now || now.id !== term.id || now.version !== term.version) throw new TRPCError({ code: "CONFLICT", message: `${CONTRACT_ACTIVATION_TERM_STALE}: a minuta mudou durante a formalização — recarregue. Nada foi registrado.` });

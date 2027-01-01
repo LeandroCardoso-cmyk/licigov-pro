@@ -252,7 +252,7 @@ export const legalOpinionWorkspaceRouter = router({
         return {
           id: r.id, title: r.title, sourceDomain: r.sourceDomain, requestType: r.requestType, status: r.status, createdAt: r.createdAt,
           stage: ws?.currentStage ?? null, conclusion: opinion.response?.responseStatus ?? null, signedAt: opinion.opinion?.signedAt ?? null,
-          /** O trabalho só é aberto por quem pediu depois de concluído; antes disso a minuta é do procurador. */
+          /** Esta lista só oferece a abertura e informa a conclusão depois da resposta governada (devolução). */
           workspaceId: opinion.response && ws ? ws.id : null,
         };
       }));

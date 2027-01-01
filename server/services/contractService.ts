@@ -667,12 +667,12 @@ export async function generateContractDocument(params: {
     },
     correlationId: params.correlationId,
   });
-  const document = await insertContractWsDocument(doc);
-  // RC-3 — documento oficial gerado/versionado pelo pipeline ÚNICO (Document Engine).
   // PROMPT 09 (auditoria P2) — reconfere o congelamento IMEDIATAMENTE antes de gravar: a geração com IA leva segundos e uma
   // formalização pode ter commitado nesse intervalo (a formalização, por sua vez, relê a versão do termo sob o lock).
   if (instrument) await loadInstrumentForTerm(instrument.kind, ws.id, params.organizationId, instrument.data.id);
   if (params.kind === "contrato") await assertContractDraftOpen(ws.id, params.organizationId);
+  const document = await insertContractWsDocument(doc);
+  // RC-3 — documento oficial gerado/versionado pelo pipeline ÚNICO (Document Engine).
   const official = await generateOfficialDocument({
     organizationId: params.organizationId, businessDomain: "contratos",
     documentType: params.kind === "rescisao" ? "rescisao" : params.kind === "aditivo" ? "aditivo" : params.kind === "apostilamento" ? "apostilamento" : "contrato",

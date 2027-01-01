@@ -237,9 +237,41 @@ describe.skipIf(!DB)("DOMAIN-READINESS-DELTA-03 — Direta, Contratos e Parecer 
     const k = key("sig-ok");
     await sign(v2.version, k);
     expect((await sign(v2.version, k)).replayed).toBe(true);
+    expect(await mine()).toMatchObject({ stage: "SIGNED", conclusion: null, workspaceId: null }); // assinado e ainda não devolvido
     await law.returnOpinion({ workspaceId: workspace.id });
     expect(await mine()).toMatchObject({ conclusion: "com_ressalvas", workspaceId: workspace.id });
   }, 180_000);
+
+  it("P3 — parecer longo é criado e salvo; o campo que não cabe no histórico fica marcado com tamanho e hash, nunca cortado", async () => {
+    const opr = (await as(OPR)).legalOpinionWorkspace; const law = (await as(LAW)).legalOpinionWorkspace;
+    const { requestId } = await opr.requestStandalone({ title: "Consulta sintética longa", question: "Questão jurídica sintética para o teste." });
+    const { workspace } = await law.receiveRequest({ requestId });
+    const report = "r".repeat(30_000); const foundation = "f".repeat(40_000);
+    await law.createDraft({ workspaceId: workspace.id, opinionType: "LEGAL_OPINION_INITIAL", report, foundation: "curta", conclusion: "Conclusão sintética.", conclusionType: "favoravel" });
+    expect((await law.updateOpinion({ workspaceId: workspace.id, expectedVersion: 1, foundation })).draft.version).toBe(2);
+    const snaps = (await rows<{ snapshot: string }>("SELECT snapshot FROM legal_opinion_versions WHERE organization_id = ? AND workspace_id = ? ORDER BY version", [ORG, workspace.id])).map((r) => JSON.parse(r.snapshot));
+    expect(snaps).toHaveLength(2);
+    expect(snaps[0]).toMatchObject({ report, foundation: "curta" });
+    expect(snaps[1]).toMatchObject({ foundation, conclusion: "Conclusão sintética.", report: { omitted: true, bytes: 30_002, sha256: sha(JSON.stringify(report)) } });
+  }, 120_000);
+
+  it("C6 — contrato alterado entre a conferência e a trava: a formalização recusa (CONFLICT) e nada é registrado", async () => {
+    const id = await contractWithDraft("C6");
+    const other = await mysql.createConnection(DB!);
+    try {
+      await other.beginTransaction();
+      await other.execute("UPDATE contract_workspaces SET value = 5000, updated_at = DATE_ADD(updated_at, INTERVAL 1 SECOND) WHERE id = ? AND organization_id = ?", [id, ORG]);
+      const pending = err(activation(id));      // lê a versão anterior e espera a trava da linha
+      await vi.waitFor(async () => {
+        const [w] = await conn.query<mysql.RowDataPacket[]>("SELECT COUNT(*) n FROM performance_schema.data_lock_waits");
+        expect(Number(w[0].n)).toBeGreaterThan(0);
+      }, { timeout: 20_000, interval: 100 });
+      await other.commit();
+      expect(await pending).toMatchObject({ code: "CONFLICT", message: expect.stringContaining("CONTRACT_REVISION_CONFLICT") });
+    } finally { await other.rollback().catch(() => {}); await other.end(); }
+    expect(await activations(id)).toBe(0);
+    expect((await (await as(MGR)).contractWorkspace.contractLifecycleState({ contractId: id })).status).toBe("minuta");
+  }, 120_000);
 
   it("os metadados da minuta guardam os dados do contrato usados nela", async () => {
     const mgr = await as(MGR);
