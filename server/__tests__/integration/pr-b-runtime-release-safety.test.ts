@@ -128,6 +128,26 @@ describe("Fase B — package scripts / CI sem caminho destrutivo", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// OPS-RELIABILITY-RELEASE-01 — ver docs/ops/RELEASE_HEALTH_WINDOW_RUNBOOK.md (o arquivo pode não ser mais lido pela plataforma).
+describe("railway.json — contrato declarado de partida e saúde", () => {
+  const cfg = JSON.parse(read("railway.json"));
+
+  it("a saúde do deploy é o readiness que confere o banco, nunca o liveness", () => {
+    expect(cfg.deploy.healthcheckPath).toBe("/readyz");
+  });
+
+  it("a janela tolera a partida lenta observada (cerca de 40 s) sem passar do padrão da plataforma (300 s)", () => {
+    expect(cfg.deploy.healthcheckTimeout).toBeGreaterThanOrEqual(90);
+    expect(cfg.deploy.healthcheckTimeout).toBeLessThanOrEqual(300);
+  });
+
+  it("migrations ficam no pré-deploy de produção; a partida não as executa", () => {
+    expect(cfg.environments.production.deploy.preDeployCommand).toEqual(["pnpm db:release:predeploy"]);
+    expect(cfg.deploy.startCommand).toBe("pnpm start");
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 describe("Fase B — contrato de provider fail-closed (#159, sem fingir suporte)", () => {
   it("mapeia a credencial correta por provider e declara só Gemini operacional", async () => {
     const { requiredCredentialEnvForProvider, OPERATIONAL_AI_PROVIDERS } = await import("../../config/ai");
