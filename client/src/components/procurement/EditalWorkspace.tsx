@@ -315,7 +315,8 @@ export default function EditalWorkspace({
   const { state: preparationState } = useEditalPreparationState(processId, boundParams, trPin, bound);
   const cta = bound && preparationState ? generationCta(buildEditalReadiness(preparationState), genReady) : null;
   const publicationPendingView = publicationPending(bound ? preparationState : null);
-  const generateBlockedReason = bound ? (cta?.generateDisabledReason ?? (!genReady.ready ? genReady.reason : undefined)) : undefined;
+  const blockedReason = bound ? (cta?.generateDisabledReason ?? (!genReady.ready ? genReady.reason : undefined)) : undefined;
+  const generateBlockedReason = blockedReason && docLabel(blockedReason);
   const reviewQuery = trpc.procurementProcess.editalTemplateReviewState.useQuery({ processId }, { enabled: !!processId });
   const templateReviewBlockers = reviewReadiness(reviewQuery.data as ReviewStateView | undefined).blockers;
   const generateNotice = trpc.procurementProcess.generateNotice.useMutation({

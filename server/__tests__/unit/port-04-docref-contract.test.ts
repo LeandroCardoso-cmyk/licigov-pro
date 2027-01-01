@@ -13,6 +13,7 @@ vi.mock("../../services/documentEngineService", () => ({ generateOfficialDocumen
 
 import { TemplateSourceUnavailableError, type TemplatePorts } from "../../services/institutionalTemplates/ports";
 import { generateTemplatedDocument, officialReferenceNeeds, type GenerateTemplatedDocumentParams } from "../../services/institutionalTemplates/templateCompositionService";
+import { docRefActivation } from "../../domain/institutionalTemplates/docRefActivation";
 import type { TemplateAST2, TemplateNode2 } from "../../domain/institutionalTemplates/ast2";
 import type { VariableCatalog2 } from "../../domain/institutionalTemplates";
 import type { GenerationManifest } from "../../domain/institutionalTemplates/manifest";
@@ -151,6 +152,15 @@ describe("obrigatoriedade preservada", () => {
     expect(await roles("PB", false)).toEqual(["pb"]);
   });
 
+  it("escolha cujos ramos dependem de decisões diferentes: enquanto uma faltar, nenhum documento é pedido (como no compositor)", async () => {
+    const mixed: TemplateNode2 = { t: "choice", groupKey: "misto", mode: "exactly-one", branches: [
+      { key: "A", when: isDoc("TR"), children: [ref("TR", "termo-referencia", 1)] },
+      { key: "B", when: { op: "eq", var: "controle.detalhado", value: true }, children: [ref("PROJETO_BASICO", "projeto-basico", 2)] },
+    ] };
+    const sources = { PROCESS: { organizationId: ORG_A, data: { object: "x", definition: "TR" } } };
+    expect(docRefActivation(ORG_A, astOf(mixed), catalog, sources as never)).toEqual({ TR: "PENDING", PROJETO_BASICO: "PENDING" });
+    expect(docRefActivation(ORG_A, astOf(mixed), catalog, { PROCESS: { organizationId: ORG_A, data: { object: "x", definition: "TR", detailed: false } } } as never)).toEqual({ TR: "ACTIVE", PROJETO_BASICO: "INACTIVE" });
+  });
   it("o que a tela pede acompanha a regra: fora de ramo é obrigatório; só em ramo é condicional", () => {
     const needs = (ast: TemplateAST2) => officialReferenceNeeds({ revision: publishedRevision2({ ast, catalog }), catalog });
     expect(needs(astOf(annex))).toEqual([{ kind: "PROJETO_BASICO", required: false }, { kind: "TR", required: false }]);

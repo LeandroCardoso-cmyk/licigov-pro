@@ -73,6 +73,7 @@ import { getRequestingUnitState, recordRequestingUnit, REQUESTING_UNIT_MAX } fro
 import { storedProposalSet } from "../services/authoring/dfdProposalAcceptance";
 import { recordContextProposals } from "../services/authoring/contextProposalService";
 import { getProcessReview } from "../services/processReviewService";
+import { EDITAL_OFFICIAL_PINS, PRELIMINARY_PINS, projetoBasicoPins } from "./editalPinsInput";
 import { getDocumentCurrency, getProcessCurrency } from "../services/documentCurrencyService";
 import { currencyFileNotices } from "../domain/documentCurrency";
 import { withSuggestionTrail } from "../domain/suggestionTrail";
@@ -211,16 +212,7 @@ async function currencyForExport(subjectKind: string | undefined, organizationId
   return !document || subjectKind === "direta" ? null : getDocumentCurrency(bridgeDeps().ports ?? null, { organizationId, processId, kind: document, correlationId });
 }
 
-const TR_PIN = z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().length(64) }).strict();
-/** PROMPT 14.3 — minuta EXATA do TR (rascunho canônico: id + versão do ledger + hash), validada no servidor. Disjunta do TR oficial. */
-// PROMPT 14.3.1 (Frente C) — `acknowledgeReturnedForAdjustments`: ciência explícita de minuta devolvida para ajustes (não é aprovação).
-const TR_DRAFT_PIN = z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().length(64), acknowledgeReturnedForAdjustments: z.boolean().optional() }).strict();
-const PRELIMINARY_PINS = z.object({ TR: TR_DRAFT_PIN.optional(), PROJETO_BASICO: TR_DRAFT_PIN.optional() }).strict().optional();
-/** PORT-04 — documento que define o objeto no Edital: TR ou Projeto Básico. O servidor valida o pino e só usa o do ramo registrado no processo. */
-const EDITAL_OFFICIAL_PINS = z.object({ TR: TR_PIN.optional(), PROJETO_BASICO: TR_PIN.optional() }).strict().optional();
 const EDITAL_DEFINITION_KIND = z.enum(["TR", "PROJETO_BASICO"]).default("TR");
-type EditalPinsInput = { readonly officialPins?: z.infer<typeof EDITAL_OFFICIAL_PINS>; readonly preliminaryPins?: z.infer<typeof PRELIMINARY_PINS> };
-const projetoBasicoPins = (i: EditalPinsInput) => ({ official: i.officialPins?.PROJETO_BASICO, preliminary: i.preliminaryPins?.PROJETO_BASICO });
 
 /**
  * A4/P2 — contexto do Perfil para UM processo, da MESMA fonte do preflight: políticas que o processo exige (perfil incompleto + pendências

@@ -58,6 +58,9 @@ distribuídas, os pinos e as retenções (BLL 1.0.2 e DR01, CD-DR01, CD-PROG-01 
 
 ## 7. Limites conhecidos
 
-- A tela não edita a minuta do Projeto Básico: pendência `[REVISAR]` nele não tem onde ser resolvida, e a nova versão foi provada pelo serviço comum
-  de edição, não pela tela.
+- **A Licitação ainda não tem tela para elaborar, editar nem emitir o Projeto Básico.** O modelo, a composição e a emissão existem no servidor e foram
+  provados por chamada direta às rotas. Pela tela, o Edital de obra chega só à minuta com a lacuna no Anexo I. É pré-requisito de qualquer
+  distribuição das Concorrências para obra.
+- Minuta do Edital feita sobre minuta do Projeto Básico: a desatualização é sinalizada, mas sem o comparativo de versões e trechos que existe para o TR.
+- O Edital completo (arquivo único com o Anexo I incorporado) no ramo Projeto Básico foi conferido só na função pura, não com emissão em banco.
 - As cláusulas de cronograma, recursos da União e natureza do Pregão (PORT-02, PORT-05, PORT-06 e ENG-01) não foram abertas.

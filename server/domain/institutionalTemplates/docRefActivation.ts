@@ -19,10 +19,12 @@ import type { VariableCatalog2, VariableSource2 } from "./variableCatalog2";
 export type DocRefActivation = "ACTIVE" | "INACTIVE" | "PENDING";
 export type DocRefActivationMap = Readonly<Partial<Record<DocRefKind2, DocRefActivation>>>;
 
+const guardVariables = (g: DocRefGuard): string[] => [g.when, ...(g.siblings ?? [])].flatMap((c) => conditionVariables(c));
+
 /** Variáveis de que dependem as referências condicionais (vazio ⇒ o modelo só tem referências incondicionais). */
 export function docRefGuardVariables(ast: TemplateAST2): string[] {
   const r = templateRequirements2(ast.root);
-  return [...new Set(r.docRefs.filter((d) => !r.unconditionalDocRefKinds.includes(d.kind)).flatMap((d) => d.guards.flatMap((g) => conditionVariables(g.when))))].sort();
+  return [...new Set(r.docRefs.filter((d) => !r.unconditionalDocRefKinds.includes(d.kind)).flatMap((d) => d.guards.flatMap(guardVariables)))].sort();
 }
 
 export function docRefActivation(
@@ -40,7 +42,7 @@ export function docRefActivation(
     if (!resolved.ok) return "PENDING";
     let pending = false;
     for (const g of guards) {
-      if (conditionVariables(g.when).some((v) => pendingVars.has(v))) { pending = true; continue; }
+      if (guardVariables(g).some((v) => pendingVars.has(v))) { pending = true; continue; }
       if (evaluateCondition2(g.when, values, "docRef.when").result !== g.expect) return "INACTIVE";
     }
     return pending ? "PENDING" : "ACTIVE";

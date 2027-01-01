@@ -689,7 +689,7 @@ function issueMessage(i: { code: string; path: string; message: string }): strin
     case "VALUE_TYPE_INVALID":
       return `Uma informação do processo está em formato inválido para este modelo: ${variableOriginLabel(i.path)}.`;
     case "REFERENCE_NOT_PINNED":
-      return "A minuta não está vinculada à versão exata do TR oficial: selecione o TR oficial e componha novamente.";
+      return "A minuta não está vinculada à versão oficial exata do documento de base: selecione o documento oficial e componha novamente.";
     case "SOURCE_UNAVAILABLE":
       if (i.path.startsWith("preliminary:")) return "A minuta do TR usada nesta composição foi alterada depois: selecione a versão atual da minuta do TR (ou o TR oficial emitido) e recomponha.";
       return "Pendência na revalidação do modelo institucional (veja os detalhes técnicos).";

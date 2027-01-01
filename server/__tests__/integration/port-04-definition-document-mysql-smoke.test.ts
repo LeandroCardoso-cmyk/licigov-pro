@@ -40,6 +40,7 @@ const ORG = 996471;
 const ORG_X = 996472;
 const VERSION = `${PORT_04_BASE_VERSION}${PORT_04_SUFFIX}`;
 const TR = "Termo de Referência", PB = "Projeto Básico";
+const NEUTRAL = "[texto sintético de teste de mecanismo; sem revisão humana]";
 const REASON = "Versão sintética de teste (MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED).";
 const MODELS = [
   { key: "EDITAL_CONCORRENCIA_ELETRONICA_BLL", ws: { modality: "concorrencia", form: "eletronico", platform: "bll" } },
@@ -188,7 +189,7 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
     const c = await chain("obra", PB);
     const pid = c.w.processId;
     const op = await caller("operator");
-    const first = MODELS[0];
+    const first = MODELS[2];
     for (const m of MODELS) await c.seed(editalPkg(m.key).catalog);
 
     // A tela pede só o Projeto Básico; sem ele, a minuta sai com a lacuna e nenhum TR é pedido.
@@ -197,7 +198,12 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
     expect(empty.generationMode).toBe("INSTITUTIONAL_TEMPLATE");
     expect((await draftOf(pid, "edital")).content).toMatch(/## ANEXO I — PROJETO BÁSICO\s+Documento de referência: \[REVISAR: referência ao Projeto Básico/);
     expect(await references(empty.generationManifestId)).toEqual([]);
-    expect(await hookError(c)).not.toBe("");
+    expect(await hookError(c)).toContain("UNRESOLVED_MARKERS");
+    // Apagar o marcador não dispensa o documento: a emissão recompõe o modelo e exige o Projeto Básico oficial.
+    await resolvePendingSlotsForTest(ORG, pid, U[`${ORG}:operator`], key("slots0"));
+    const gap = (await draftOf(pid, "edital")).content;
+    await op.procurementProcess.saveReviewableDraft({ processId: pid, kind: "edital", content: gap.replace(/\[REVISAR[^\]]*\]/g, NEUTRAL), expectedContentHash: draftContentHash(gap), idempotencyKey: key("gap") });
+    expect(await hookError(c)).toMatch(/REFERENCE_NOT_PINNED.*PROJETO_BASICO/);
 
     // Minuta do Projeto Básico: identificada no texto e no registro; recusada na emissão.
     await c.seed(pkgOf("projeto-basico").catalog);
@@ -206,7 +212,7 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
     const cand = await op.procurementProcess.editalTrDraftCandidate({ processId: pid, kind: "PROJETO_BASICO" });
     const draftPin = { documentId: cand.documentId, revision: cand.revision, contentHash: cand.contentHash };
     const seen = async () => ({ expectedContentHash: draftContentHash((await draftOf(pid, "edital")).content) });
-    const prelim = await generate(c, first.ws, { preliminaryPins: { PROJETO_BASICO: draftPin } }, await seen());
+    const prelim = await generate(c, first.ws, { preliminaryPins: { PROJETO_BASICO: draftPin } }, { ...(await seen()), confirmReplace: true });
     expect((await draftOf(pid, "edital")).content).toContain("Projeto Básico — minuta preliminar, versão 1, ainda não emitida oficialmente");
     expect((await manifest(prelim.generationManifestId)).preliminaryDocRefs).toEqual([expect.objectContaining({ kind: "PROJETO_BASICO", documentId: cand.documentId, revision: 1 })]);
     expect(await hookError(c)).toContain("PRELIMINARY_REFERENCE_NOT_ISSUABLE");
@@ -221,6 +227,13 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
     expect((await op.procurementProcess.reviewableDraft({ processId: pid, kind: "edital" })).draft.composedContext).toMatchObject({ definitionKind: "PROJETO_BASICO", trPin: pb });
     const currency = async () => (await op.procurementProcess.documentCurrency({ processId: pid })).find((d: any) => d.kind === "edital");
     expect((await currency()).state).not.toBe("OUTDATED");
+
+    // Confirmação dos padrões do Perfil: a rota aceita a mesma referência da tela (aqui, sem Perfil, para na regra de negócio, não no formato).
+    const confirm = await err((await caller("manager")).institutionalTemplates.governed.confirmProfileDefaults({
+      processId: pid, catalogVersion: editalPkg(first.key).catalog.version, profileRevision: 0, values: {}, ...first.ws, ...pins,
+      expectedRevision: 0, confirm: true, idempotencyKey: key("defaults"),
+    }));
+    expect(confirm?.message).toBe("VALIDATION_FAILED: nenhum padrão do Perfil foi informado para confirmar");
 
     // Repetição: mesmo registro, nenhuma linha nova.
     const count = async () => Number((await rows("SELECT COUNT(*) n FROM document_composition_manifests WHERE organization_id = ?", [ORG]))[0].n);
@@ -293,6 +306,7 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
     }
 
     // A minuta atual é a da Concorrência Presencial. Uma pessoa edita; depois a decisão governada passa a ser obra com Projeto Básico.
+    await resolvePendingSlotsForTest(ORG, pid, U[`${ORG}:operator`], key("slots2"));
     const current = (await draftOf(pid, "edital")).content;
     const edited = `${current}\n\nParágrafo sintético de edição humana (teste de mecanismo).\n`;
     await op.procurementProcess.saveReviewableDraft({ processId: pid, kind: "edital", content: edited, expectedContentHash: draftContentHash(current), idempotencyKey: key("human") });
@@ -301,7 +315,7 @@ describe.skipIf(!DB)("PORT-04 — Anexo I com o documento oficial exato (MySQL r
     const cur = (await op.procurementProcess.documentCurrency({ processId: pid })).find((d: any) => d.kind === "edital");
     expect(cur.state).toBe("OUTDATED");
     expect((await draftOf(pid, "edital")).content).toBe(edited);   // nada é trocado sozinho
-    expect(await hookError(c)).not.toBe("");
+    expect(await hookError(c)).toContain("SOURCE_CHANGED");
     const seen = { expectedContentHash: draftContentHash(edited) };
     expect((await err(generate(c, first.ws, pins, seen)))).not.toBeNull();        // edição humana exige confirmação
     expect((await draftOf(pid, "edital")).content).toBe(edited);

@@ -395,7 +395,8 @@ export function referencedVariables2(ast: TemplateAST2): string[] {
 }
 
 /** Condição que guarda um nó: `when` precisa resultar em `expect` (ramo `else` ⇒ `false`). */
-export interface DocRefGuard { readonly when: Cond2; readonly expect: boolean }
+/** `siblings`: condições dos demais ramos da mesma escolha. O composer só escolhe um ramo quando TODAS estão decididas. */
+export interface DocRefGuard { readonly when: Cond2; readonly expect: boolean; readonly siblings?: readonly Cond2[] }
 
 export interface DocRefRequirement {
   readonly kind: DocRefKind2;
@@ -435,7 +436,7 @@ export function templateRequirements2(nodes: readonly TemplateNode2[]): Template
         walk(n.then, [...guards, { when: n.when, expect: true }]);
         if (n.else) walk(n.else, [...guards, { when: n.when, expect: false }]);
         break;
-      case "choice": n.branches.forEach((b) => walk(b.children, [...guards, { when: b.when, expect: true }])); break;
+      case "choice": n.branches.forEach((b) => walk(b.children, [...guards, { when: b.when, expect: true, siblings: n.branches.filter((x) => x !== b).map((x) => x.when) }])); break;
       case "annex": annexes.push({ id: n.id, role: n.role, order: n.order }); walk(n.children, guards); break;
       case "docRef": docRefs.push({ kind: n.kind, role: n.role, order: n.order, guards }); break;
       case "aiSlot": aiSlots.push(n.slotKey); break;

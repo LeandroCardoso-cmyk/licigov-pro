@@ -20,6 +20,7 @@ import { assertNoVerifiedProposalClaim, resolveDfdProposalAcceptance } from "../
 import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { supersededConferences } from "../services/authoring/proposalConferenceService";
 import { keepContextFactsAfterSourceChange } from "../services/processReviewService";
+import { EDITAL_OFFICIAL_PINS, PRELIMINARY_PINS, projetoBasicoPins } from "./editalPinsInput";
 import { editalBoundaryParams } from "../services/editalScopeService";
 import { getEditalPreparationState } from "../services/institutionalTemplates/editalPreparationService";
 import { isCatalogV2 } from "../domain/institutionalTemplates/astVersions";
@@ -252,8 +253,7 @@ const profileDefaultsInput = z.object({
   processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), profileRevision: expectedRevision,
   values: z.record(z.string().min(1).max(120), z.unknown()), rejected: z.array(z.string().min(1).max(120)).max(20).default([]),
   modality: z.string().max(40).optional(), form: z.string().max(40).optional(), platform: z.string().max(40).optional(),
-  officialPins: z.object({ TR: z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().length(64) }).strict().optional() }).strict().optional(),
-  preliminaryPins: z.object({ TR: z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().length(64), acknowledgeReturnedForAdjustments: z.boolean().optional() }).strict().optional() }).strict().optional(),
+  officialPins: EDITAL_OFFICIAL_PINS, preliminaryPins: PRELIMINARY_PINS,
   ...actBase,
 }).strict();
 const participationInput = z.object({ processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), participation: z.unknown(), ...actBase }).strict();
@@ -647,7 +647,7 @@ export const institutionalTemplatesRouter = router({
         await assertProcessInTenant(rest.processId, orgId, { licitacaoOnly: true });
         const { catalog } = getTemplateWorkflowPorts();
         const state = await getEditalPreparationState({ ports: getTemplateCompositionPorts(), now: () => ctx.ports.clock.now() }, orgId, rest.processId,
-          await editalBoundaryParams(orgId, rest.processId, { modality, form, platform }), officialPins?.TR, preliminaryPins?.TR);
+          await editalBoundaryParams(orgId, rest.processId, { modality, form, platform }), officialPins?.TR, preliminaryPins?.TR, projetoBasicoPins({ officialPins, preliminaryPins }));
         if (state.status !== "READY_FOR_PREPARATION") throw new TemplateWorkflowError("VALIDATION_FAILED", "a preparação do Edital não está disponível para este processo");
         if (state.catalogVersion !== rest.catalogVersion) throw new TemplateWorkflowError("STALE_STATE", "o modelo do Edital mudou depois que a tela foi aberta; recarregue");
         const applicable = state.sections.flatMap((s) => s.fields.filter((f) => f.status === "ORG_DEFAULT").map((f) => f.name));
