@@ -16,9 +16,15 @@ import {
   coverageManifestObject, computeManifestHashes,
 } from "../domain/legalReference/manifestV1";
 import {
-  LegalReferenceError, resolveExactlyOne, isLocatorSupported, windowContains,
-  type CoverageManifestShape,
+  LEGAL_REFERENCE_V2_ENTRIES, LEGAL_REFERENCE_V2_META, LEGAL_REFERENCE_V2_OVERRIDES,
+  computeManifestHashesV2, coverageManifestObjectV2, overrideWindowKey,
+} from "../domain/legalReference/manifestV2";
+import type { LegalReferenceEntryV1, ManifestHashes } from "../domain/legalReference/manifestV1";
+import {
+  LegalReferenceError, annualValueIssue, resolveExactlyOne, isLocatorSupported, windowContains,
+  type CoverageManifestShape, type CoverageReferenceValue,
 } from "../domain/legalReference/readiness";
+import { sha256Hex } from "../domain/legalReference/contentHash";
 import { supersessionIssues } from "../domain/legalReference/referenceSetSupersession";
 
 const M = LEGAL_REFERENCE_V1_META;
@@ -32,79 +38,127 @@ export interface InstallResult {
   readonly referenceSetContentHash: string;
 }
 
+/** Conteúdo de um manifesto pronto para instalar: um só instalador para todas as versões. */
+interface InstallableManifest {
+  readonly meta: {
+    readonly law: string; readonly jurisdiction: string; readonly scope: string; readonly version: number;
+    readonly effectiveFrom: string; readonly effectiveTo: string | null; readonly verificationMethod: string;
+    readonly law_source: { readonly authority: string; readonly identifier: string; readonly url: string; readonly publicationDate: string };
+  };
+  readonly coverage: Record<string, unknown>;
+  readonly hashes: ManifestHashes;
+  readonly entries: readonly LegalReferenceEntryV1[];
+  readonly overrides: readonly {
+    readonly canonicalLocator: string; readonly valueCents: number; readonly effectiveFrom: string; readonly effectiveTo: string | null;
+    readonly source: { readonly authority: string; readonly identifier: string; readonly url: string; readonly publicationDate: string };
+    readonly contentHash: string;
+  }[];
+}
+
+function manifestV1Package(): InstallableManifest {
+  const hashes = computeManifestHashes();
+  return {
+    meta: M, coverage: coverageManifestObject(), hashes, entries: LEGAL_REFERENCE_V1_ENTRIES,
+    overrides: LEGAL_REFERENCE_V1_OVERRIDES.map((o) => ({
+      ...o, effectiveFrom: M.effectiveFrom, effectiveTo: M.effectiveTo, source: M.decree_source, contentHash: hashes.overrideHashes[o.canonicalLocator],
+    })),
+  };
+}
+
+function manifestV2Package(): InstallableManifest {
+  const hashes = computeManifestHashesV2();
+  return {
+    meta: LEGAL_REFERENCE_V2_META, coverage: coverageManifestObjectV2(), hashes, entries: LEGAL_REFERENCE_V2_ENTRIES,
+    overrides: LEGAL_REFERENCE_V2_OVERRIDES.map((o) => ({ ...o, contentHash: hashes.overrideHashes[overrideWindowKey(o)] })),
+  };
+}
+
+/** Instala o V1 como `draft` (nunca ativa). Chamado pelo predeploy. */
+export async function installGovernedLegalReferenceV1(): Promise<InstallResult> {
+  return installManifest(manifestV1Package());
+}
+
 /**
- * Instala o reference set V1 como `draft` (nunca ativa). Replay-safe:
+ * Instala o V2 (valores de 2027) como `draft` (nunca ativa). NÃO é chamado pelo predeploy, pelo boot nem por rotina automática: é escrita GLOBAL
+ * e exige autorização expressa (`pnpm db:install:reference --version 2`).
+ */
+export async function installGovernedLegalReferenceV2(): Promise<InstallResult> {
+  return installManifest(manifestV2Package());
+}
+
+/**
+ * Instalação replay-safe de um manifesto, sempre como `draft`:
  *  - set inexistente → INSERT (set + entries + overrides + evento) em transação;
  *  - mesma (law,jurisdiction,version) + mesmo contentHash + mesmas contagens → NO-OP (replay válido);
  *  - mesma versão + hash/contagem divergente → FAIL-CLOSED (LEGAL_REFERENCE_CONTENT_HASH_INVALID).
  * Mudança jurídica futura = nova versão (nunca reescrita in place).
  */
-export async function installGovernedLegalReferenceV1(): Promise<InstallResult> {
+async function installManifest(pkg: InstallableManifest): Promise<InstallResult> {
   const db = await getDb();
-  const hashes = computeManifestHashes();
+  const { meta, hashes } = pkg;
   if (!db) return { action: "skipped", reason: "no-db", referenceSetContentHash: hashes.referenceSetContentHash };
 
   const existing = await db.select().from(legalReferenceSets).where(and(
-    eq(legalReferenceSets.law, M.law),
-    eq(legalReferenceSets.jurisdiction, M.jurisdiction),
-    eq(legalReferenceSets.version, M.version),
+    eq(legalReferenceSets.law, meta.law),
+    eq(legalReferenceSets.jurisdiction, meta.jurisdiction),
+    eq(legalReferenceSets.version, meta.version),
   )).limit(1);
 
   if (existing.length > 0) {
     const set = existing[0];
     const entries = await db.select().from(legalReferenceEntries).where(eq(legalReferenceEntries.setId, set.id));
     const overrides = await db.select().from(legalValueOverrides).where(eq(legalValueOverrides.setId, set.id));
+    const expected = new Map(pkg.overrides.map((o) => [overrideWindowKey(o), o.contentHash]));
     const sameContent =
       set.contentHash === hashes.referenceSetContentHash &&
       set.coverageManifestHash === hashes.coverageManifestHash &&
-      entries.length === LEGAL_REFERENCE_V1_ENTRIES.length &&
-      overrides.length === LEGAL_REFERENCE_V1_OVERRIDES.length &&
+      entries.length === pkg.entries.length &&
+      overrides.length === pkg.overrides.length &&
       entries.every((e) => hashes.entryHashes[e.canonicalLocator] === e.contentHash) &&
-      overrides.every((o) => hashes.overrideHashes[o.canonicalLocator] === o.contentHash);
+      overrides.every((o) => expected.get(overrideWindowKey(o)) === o.contentHash);
     if (sameContent) return { action: "noop", setId: set.id, referenceSetContentHash: hashes.referenceSetContentHash };
     throw new LegalReferenceError(
       "LEGAL_REFERENCE_CONTENT_HASH_INVALID",
-      `Reference set ${M.law} v${M.version} já instalado com conteúdo divergente — instalação abortada (mudança jurídica exige NOVA versão, nunca reescrita).`,
+      `Reference set ${meta.law} v${meta.version} já instalado com conteúdo divergente — instalação abortada (mudança jurídica exige NOVA versão, nunca reescrita).`,
     );
   }
 
-  const coverage = coverageManifestObject();
   const setId = await db.transaction(async (tx) => {
     const insertedSet = await tx.insert(legalReferenceSets).values({
-      law: M.law, jurisdiction: M.jurisdiction, scope: M.scope, version: M.version,
+      law: meta.law, jurisdiction: meta.jurisdiction, scope: meta.scope, version: meta.version,
       status: "draft",
-      coverageManifest: coverage,
+      coverageManifest: pkg.coverage,
       coverageManifestHash: hashes.coverageManifestHash,
       contentHash: hashes.referenceSetContentHash,
-      effectiveFrom: M.effectiveFrom, effectiveTo: M.effectiveTo,
-      sourceAuthority: M.law_source.authority, sourceIdentifier: M.law_source.identifier,
-      verificationMethod: M.verificationMethod,
+      effectiveFrom: meta.effectiveFrom, effectiveTo: meta.effectiveTo,
+      sourceAuthority: meta.law_source.authority, sourceIdentifier: meta.law_source.identifier,
+      verificationMethod: meta.verificationMethod,
     });
     const newSetId = insertedSet[0].insertId;
 
-    for (const e of LEGAL_REFERENCE_V1_ENTRIES) {
+    for (const e of pkg.entries) {
       await tx.insert(legalReferenceEntries).values({
-        setId: newSetId, law: M.law, article: e.article, inciso: e.inciso, alinea: e.alinea,
+        setId: newSetId, law: meta.law, article: e.article, inciso: e.inciso, alinea: e.alinea,
         canonicalLocator: e.canonicalLocator, canonicalDisplay: e.canonicalDisplay,
         procurementType: e.procurementType, hypothesisSummary: e.hypothesisSummary,
-        sourceAuthority: M.law_source.authority, sourceIdentifier: M.law_source.identifier,
-        sourceUrl: M.law_source.url, publicationDate: M.law_source.publicationDate,
+        sourceAuthority: meta.law_source.authority, sourceIdentifier: meta.law_source.identifier,
+        sourceUrl: meta.law_source.url, publicationDate: meta.law_source.publicationDate,
         contentHash: hashes.entryHashes[e.canonicalLocator],
       });
     }
-    for (const o of LEGAL_REFERENCE_V1_OVERRIDES) {
+    for (const o of pkg.overrides) {
       await tx.insert(legalValueOverrides).values({
         setId: newSetId, canonicalLocator: o.canonicalLocator, valueCents: o.valueCents,
-        effectiveFrom: M.effectiveFrom, effectiveTo: M.effectiveTo,
-        sourceAuthority: M.decree_source.authority, sourceIdentifier: M.decree_source.identifier,
-        sourceUrl: M.decree_source.url, publicationDate: M.decree_source.publicationDate,
-        contentHash: hashes.overrideHashes[o.canonicalLocator],
+        effectiveFrom: o.effectiveFrom, effectiveTo: o.effectiveTo,
+        sourceAuthority: o.source.authority, sourceIdentifier: o.source.identifier,
+        sourceUrl: o.source.url, publicationDate: o.source.publicationDate,
+        contentHash: o.contentHash,
       });
     }
     await tx.insert(legalReferenceSetEvents).values({
       setId: newSetId, action: "installed", fromStatus: null, toStatus: "draft",
       approvedReferenceHash: null,
-      details: { referenceSetContentHash: hashes.referenceSetContentHash, entries: LEGAL_REFERENCE_V1_ENTRIES.length, overrides: LEGAL_REFERENCE_V1_OVERRIDES.length },
+      details: { referenceSetContentHash: hashes.referenceSetContentHash, entries: pkg.entries.length, overrides: pkg.overrides.length },
     });
     return newSetId;
   });
@@ -186,7 +240,7 @@ export interface ResolvedReference {
 export async function resolveGovernedReference(canonicalLocator: string, asOfDate: string): Promise<ResolvedReference> {
   const { set, coverage } = await resolveActiveReferenceSet(asOfDate);
   if (!isLocatorSupported(coverage, canonicalLocator)) {
-    throw new LegalReferenceError("LEGAL_REFERENCE_UNSUPPORTED", `Locator fora da cobertura V1: ${canonicalLocator}.`);
+    throw new LegalReferenceError("LEGAL_REFERENCE_UNSUPPORTED", `Locator fora da cobertura do conjunto v${set.version}: ${canonicalLocator}.`);
   }
   const entries = await getReferenceEntries(set.id);
   const matched = entries.filter((e) => e.canonicalLocator === canonicalLocator);
@@ -208,6 +262,32 @@ export async function resolveGovernedReference(canonicalLocator: string, asOfDat
   return { referenceSetVersion: set.version, setId: set.id, entry, valueCents, override };
 }
 
+/** Valor de um dispositivo que NÃO é hipótese de contratação direta (ex.: art. 75, § 7º; art. 95, § 2º). */
+export interface ResolvedReferenceValue {
+  readonly referenceSetVersion: number;
+  readonly setId: number;
+  readonly value: CoverageReferenceValue;
+}
+
+/**
+ * Resolve um dispositivo de `coverageManifest.referenceValues` no conjunto ATIVO, na data. O manifesto é selado por `coverageManifestHash`, que
+ * é reconferido aqui. Dispositivo fora da lista (ou conjunto V1, que não a tem) ⇒ UNSUPPORTED.
+ */
+export async function resolveGovernedValue(canonicalLocator: string, asOfDate: string): Promise<ResolvedReferenceValue> {
+  const { set, coverage } = await resolveActiveReferenceSet(asOfDate);
+  const windows = (coverage.referenceValues ?? []).filter((v) => v.canonicalLocator === canonicalLocator);
+  if (windows.length === 0) {
+    throw new LegalReferenceError("LEGAL_REFERENCE_UNSUPPORTED", `Dispositivo sem valor registrado no conjunto v${set.version}: ${canonicalLocator}.`);
+  }
+  if (sha256Hex(set.coverageManifest) !== set.coverageManifestHash) {
+    throw new LegalReferenceError("LEGAL_REFERENCE_CONTENT_HASH_INVALID", `Reference set v${set.version}: coverageManifest ≠ coverageManifestHash.`);
+  }
+  const value = resolveExactlyOne(windows, asOfDate, "LEGAL_VALUE_OVERRIDE_MISSING", "LEGAL_REFERENCE_TEMPORAL_OVERLAP");
+  const pending = annualValueIssue(value, asOfDate);
+  if (pending) throw new LegalReferenceError("ANNUAL_UPDATE_NOT_CONFIRMED", pending);
+  return { referenceSetVersion: set.version, setId: set.id, value };
+}
+
 /** Snapshot governado (entries + overrides + valor resolvido) para montar o prompt do Kernel. */
 export interface GovernedCatalogItem {
   readonly canonicalLocator: string;
@@ -215,6 +295,8 @@ export interface GovernedCatalogItem {
   readonly procurementType: "dispensa" | "inexigibilidade";
   readonly hypothesisSummary: string;
   readonly valueCents: number | null;
+  /** Há valor governado para o dispositivo, mas não confirmado para a data: `valueCents` é null e isto NÃO significa "sem limite". */
+  readonly valueIssue: string | null;
   readonly legalReferenceEntryId: number;
 }
 
@@ -224,11 +306,16 @@ export async function getGovernedCatalog(asOfDate: string): Promise<{ referenceS
   const entries = await getReferenceEntries(set.id);
   const overrides = await getReferenceOverrides(set.id);
   const items: GovernedCatalogItem[] = entries.map((e) => {
-    const locOverrides = overrides.filter((o) => o.canonicalLocator === e.canonicalLocator && windowContains({ effectiveFrom: o.effectiveFrom, effectiveTo: o.effectiveTo ?? null }, asOfDate));
+    const governed = overrides.filter((o) => o.canonicalLocator === e.canonicalLocator);
+    const current = governed.filter((o) => windowContains({ effectiveFrom: o.effectiveFrom, effectiveTo: o.effectiveTo ?? null }, asOfDate));
+    const valueIssue = governed.length === 0 ? null
+      : current.length !== 1 ? `o valor vigente em ${asOfDate} não pôde ser determinado no conjunto de referência`
+      : annualValueIssue(current[0], asOfDate);
     return {
       canonicalLocator: e.canonicalLocator, canonicalDisplay: e.canonicalDisplay,
       procurementType: e.procurementType, hypothesisSummary: e.hypothesisSummary,
-      valueCents: locOverrides.length === 1 ? locOverrides[0].valueCents : null,
+      valueCents: current.length === 1 && !valueIssue ? current[0].valueCents : null,
+      valueIssue,
       legalReferenceEntryId: e.id,
     };
   });
@@ -280,13 +367,16 @@ export async function approveAndActivateReferenceSet(input: ApproveActivateInput
   // dos conjuntos ativos que vai substituir (a atualização anual entra como nova janela de override). Fail-closed antes de qualquer escrita.
   const activesBefore = (await getReferenceSetsByLaw(law, jurisdiction)).filter((s) => s.status === "active" && s.id !== set.id);
   const asWindow = (s: typeof set) => ({ version: s.version, effectiveFrom: s.effectiveFrom, effectiveTo: s.effectiveTo ?? null });
-  const asOverrides = async (id: number) => (await getReferenceOverrides(id)).map((o) => ({
+  // Todos os valores do conjunto: os da tabela e os do coverageManifest (dispositivos que não são hipótese de contratação direta).
+  const allValues = async (s: typeof set) => [
+    ...(await getReferenceOverrides(s.id)), ...((s.coverageManifest as CoverageManifestShape | null)?.referenceValues ?? []),
+  ].map((o) => ({
     canonicalLocator: o.canonicalLocator, valueCents: o.valueCents, effectiveFrom: o.effectiveFrom, effectiveTo: o.effectiveTo ?? null,
     sourceIdentifier: o.sourceIdentifier, sourceUrl: o.sourceUrl,
   }));
   const history = supersessionIssues(
-    await Promise.all(activesBefore.map(async (s) => ({ set: asWindow(s), overrides: await asOverrides(s.id) }))),
-    { set: asWindow(set), overrides: await asOverrides(set.id) },
+    await Promise.all(activesBefore.map(async (s) => ({ set: asWindow(s), overrides: await allValues(s) }))),
+    { set: asWindow(set), overrides: await allValues(set) },
   );
   if (history.length) {
     throw new LegalReferenceError("LEGAL_REFERENCE_HISTORY_GAP", `Set v${input.version} não preserva o histórico dos conjuntos que substituiria: ${history.map((i) => i.message).join("; ")}.`);

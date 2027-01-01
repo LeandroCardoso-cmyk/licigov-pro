@@ -49,20 +49,23 @@ const T_74_III = (alinea: string, title: string, extra: readonly string[] = []):
   ],
 });
 
+/** LC 123, art. 49, IV: nas dispensas por valor a preferência é por ME/EPP. Orientação: a decisão e a justificativa são de quem conduz o processo. */
+const ME_EPP_PREFERENCE = "Na dispensa por valor, a compra deve ser feita preferencialmente de microempresas e empresas de pequeno porte, aplicando-se o art. 48, I (LC nº 123/2006, art. 49, IV, que ainda remete à Lei nº 8.666/1993); registre a justificativa se a preferência não puder ser observada (art. 49, II e III).";
+
 export const DIRECT_LEGAL_HYPOTHESES: readonly DirectLegalHypothesis[] = [
   {
     id: "art75-I", type: "dispensa", article: 75, inciso: "I", display: "Art. 75, I", canonicalLocator: "lei-14.133-2021/art-75/inc-I",
     title: "Dispensa por valor — obras e serviços de engenharia / manutenção de veículos",
     description: "Contratação de obras e serviços de engenharia ou de manutenção de veículos automotores abaixo do limite legal vigente (atualizado anualmente — art. 182).",
     requirements: ["Verificação de despesas da mesma natureza no exercício (vedação ao fracionamento — art. 75, § 1º)"],
-    alerts: ["Some as despesas da mesma natureza no exercício financeiro e na unidade gestora antes de enquadrar por valor (art. 75, § 1º); o LiciGov Pro não acessa o sistema contábil — registre a evidência obtida dele."],
+    alerts: ["Some as despesas da mesma natureza no exercício financeiro e na unidade gestora antes de enquadrar por valor (art. 75, § 1º); o LiciGov Pro não acessa o sistema contábil — registre a evidência obtida dele.", ME_EPP_PREFERENCE],
   },
   {
     id: "art75-II", type: "dispensa", article: 75, inciso: "II", display: "Art. 75, II", canonicalLocator: "lei-14.133-2021/art-75/inc-II",
     title: "Dispensa por valor — outros serviços e compras",
     description: "Contratação de outros serviços e compras abaixo do limite legal vigente (atualizado anualmente — art. 182).",
     requirements: ["Verificação de despesas da mesma natureza no exercício (vedação ao fracionamento — art. 75, § 1º)"],
-    alerts: ["Some as despesas da mesma natureza no exercício financeiro e na unidade gestora antes de enquadrar por valor (art. 75, § 1º); o LiciGov Pro não acessa o sistema contábil — registre a evidência obtida dele."],
+    alerts: ["Some as despesas da mesma natureza no exercício financeiro e na unidade gestora antes de enquadrar por valor (art. 75, § 1º); o LiciGov Pro não acessa o sistema contábil — registre a evidência obtida dele.", ME_EPP_PREFERENCE],
   },
   {
     id: "art75-III", type: "dispensa", article: 75, inciso: "III", display: "Art. 75, III",

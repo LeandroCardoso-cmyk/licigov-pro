@@ -72,7 +72,7 @@ const BY_KIND: Readonly<Record<SubstantiveKind, readonly string[]>> = {
   ],
   edital: [
     "Profundidade esperada do Edital (cada matéria com o seu dispositivo específico — ver 'Fundamentação por seção'):",
-    "- participação: quem pode e quem não pode participar (art. 14), consórcios conforme decisão, tratamento ME/EPP (LC 123/2006, arts. 42 a 49) com as regras legais por extenso (empate ficto, regularização fiscal tardia);",
+    "- participação: quem pode e quem não pode participar (art. 14), consórcios conforme decisão, tratamento ME/EPP (LC 123/2006, arts. 42 a 49) com as regras legais por extenso (empate ficto, regularização fiscal tardia); limites de exclusividade (art. 48, I e IV) por remissão ao art. 75 da Lei 14.133/2021 atualizado (art. 182), sem escrever valor em reais que não conste dos fatos do processo;",
     "- propostas: forma, conteúdo, validade mínima e prazo de apresentação conforme a modalidade (art. 55) — prazos legais por extenso;",
     "- disputa: modo de disputa (art. 56) conforme parâmetro; lances, intervalo e encerramento quando definidos;",
     "- julgamento e aceitabilidade: critério de julgamento (art. 33) conforme parâmetro, exame de aceitabilidade e de exequibilidade (art. 59), negociação (art. 61);",

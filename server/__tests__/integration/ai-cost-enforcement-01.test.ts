@@ -279,7 +279,7 @@ describe("CA-AIC05 — orçamento agregado entre os três copilotos concorrentes
       const res = await orchestrateMultiCopilot({ organizationId: 3, request: "Elaborar minuta de contrato sintético", copilotTypes: CONTRACT_DOMAIN_COPILOTS, correlationId: `aic-2027-${limitUsd}`, costBudget });
       return { calls: calls.length, refused: res.perCopilot.filter((p) => p.execution.status === "failed" && p.execution.errorCode === "CognitiveBudgetRefusedError").length };
     };
-    expect(await generate(DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation)).toEqual({ calls: 1, refused: 2 });
+    expect(await generate(DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation)).toEqual({ calls: 2, refused: 1 }); // sem os manuais antigos no contexto, a entrada encolheu
     expect(await generate(2)).toEqual({ calls: 3, refused: 0 });
     // Viabilidade conferida por `contractService` antes de qualquer chamada: a geração real nem começa com US$ 1,00.
     const feasible = (limitUsd: number) => () => assertBudgetFeasible(

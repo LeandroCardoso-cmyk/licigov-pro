@@ -108,8 +108,9 @@ describe("RAG-QUALITY-002 — Dedup de artigos duplicados no texto-fonte (Art. 1
   });
 });
 
-describe("RAG-QUALITY-002 — Inventário do corpus após dedup (207 identificadores únicos)", () => {
-  it("209 linhas brutas 'Art. N' no texto-fonte → 207 artigos após dedup — a diferença é EXCLUSIVAMENTE o Art. 191", () => {
+describe("RAG-QUALITY-002 — Inventário do corpus após dedup (208 identificadores únicos)", () => {
+  // 2027: + art. 44-A (Lei nº 15.210/2025).
+  it("210 linhas brutas 'Art. N' no texto-fonte → 208 artigos após dedup — a diferença é EXCLUSIVAMENTE o Art. 191", () => {
     const raw = readFileSync(join(process.cwd(), "data", "lei_14133_2021.txt"), "utf8");
     const rawLines = raw.split(/\r?\n/).filter(l => /^Art\.\s*(\d+)(?:º|o|\.)?(-[A-Z])?/.test(l.trim()));
     const counts = new Map<string, number>();
@@ -122,17 +123,17 @@ describe("RAG-QUALITY-002 — Inventário do corpus após dedup (207 identificad
     expect(duplicated).toEqual([["Art. 191º", 3]]);
 
     const parsed = parseOfficialText(raw);
-    expect(rawLines.length).toBe(209);
-    expect(parsed.articles.length).toBe(207);
+    expect(rawLines.length).toBe(210);
+    expect(parsed.articles.length).toBe(208);
     expect(rawLines.length - duplicated.reduce((s, [, c]) => s + (c - 1), 0)).toBe(parsed.articles.length);
   });
 
-  it("os 207 identificadores do corpus ingerido são todos únicos (sem duplicata residual)", () => {
+  it("os 208 identificadores do corpus ingerido são todos únicos (sem duplicata residual)", () => {
     const lei = corpus.ingested.find(d => d.official.normId === "lei-14133-2021")!;
     const blocks = allBlocks(lei.knowledgeDocument).filter(b => b.kind === "OfficialText");
     const ids = blocks.map(b => b.title);
-    expect(ids.length).toBe(207);
-    expect(new Set(ids).size).toBe(207);
+    expect(ids.length).toBe(208);
+    expect(new Set(ids).size).toBe(208);
   });
 
   it("nenhum artigo real foi perdido pelo dedup — todo identificador presente no texto-fonte também está no corpus ingerido", () => {

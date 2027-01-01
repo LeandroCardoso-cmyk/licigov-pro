@@ -17,10 +17,11 @@ description: Use esta skill sempre que qualquer decisão de implementação depe
 | Dispensa (art. 75) | Contratação direta por valor ou situação específica | Ver limiares |
 | Inexigibilidade (art. 74) | Fornecedor exclusivo ou notória especialização | Qualquer valor |
 
-## Limiares de dispensa (art. 75, I e II — valores vigentes)
-- **Obras e serviços de engenharia:** até R$ 100.000,00
-- **Outros bens e serviços:** até R$ 50.000,00
-- Atenção: valores podem ser atualizados por decreto. Verificar PNCP.
+## Limiares de dispensa (art. 75, I e II)
+- A lei diz valores **INFERIORES** ao limite: igual ao limite não cabe.
+- Os valores mudam todo 1º de janeiro (art. 182). **Não copie número para código, prompt, documento ou teste de regra:** a tabela de 2026 e de 2027, com o
+  ato de cada ano, está em `server/domain/legalReference/manifestV2.ts` (candidato), e em execução o limite vem de `resolveNormativeLimit`, que só usa o conjunto ativo.
+- Exercício sem ato confirmado fica "não verificado"; nunca repetir o valor do ano anterior.
 
 ## Fluxo obrigatório de documentos (art. 18)
 

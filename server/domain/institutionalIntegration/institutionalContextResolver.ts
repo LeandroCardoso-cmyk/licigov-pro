@@ -6,6 +6,7 @@
  * Isolamento multi-tenant absoluto. SEM IA, SEM interpretação, SEM chamadas ao LLM.
  */
 
+import { isActiveForRetrieval } from "../officialCorpus/retrievalEligibility";
 import type { OfficialCorpusRegistry } from "../officialCorpus/officialCorpusRegistry";
 import { resolveContext } from "../officialCorpus/officialCorpusRegistry";
 import type { OfficialDocument, Esfera } from "../officialCorpus/officialDocument";
@@ -62,7 +63,8 @@ export function resolveInstitutionalContext(registry: OfficialCorpusRegistry, in
     municipality: loc.municipality,
     businessDomain: input.businessDomain ?? null,
     taskType: input.taskType,
-    applicableDocuments: resolved.documents,
+    // Fonte ilegível ou superada fica no catálogo e fora das buscas (ver retrievalEligibility).
+    applicableDocuments: resolved.documents.filter(isActiveForRetrieval),
     hierarchy: resolved.order,
   };
 }
