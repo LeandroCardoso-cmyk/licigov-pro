@@ -273,9 +273,10 @@ export const AI_CONFIG = {
 
 /**
  * AI-COST-ENFORCEMENT-01 — ORÇAMENTO VINCULANTE (USD) de cada operação cognitiva governada (todas as execuções e
- * tentativas da operação). Defaults = orçamento de referência da HOM-FAST-01 (ETP 0,50 + TR 0,50 + Contrato 1,00 =
- * US$ 2,00). Sobrescrevíveis por ENV para uma decisão EXPLÍCITA (ex.: tarifa do gemini-3.8-flash dobra em 01/01/2027 e
- * os tetos padrão passam a exceder estes valores ⇒ as operações são RECUSADAS antes da IA até a decisão ser tomada).
+ * tentativas da operação). Defaults decididos pelo Owner em 01/01/2027, quando a tarifa do gemini-3.8-flash dobrou: US$ 1,00
+ * por documento e US$ 2,00 por minuta contratual (antes, HOM-FAST-01: 0,50 e 1,00, que passaram a recusar toda geração).
+ * É teto de reserva por operação, não previsão de gasto nem autorização de uso: mais tentativas, entrada maior ou tarifa
+ * maior que não caibam continuam RECUSADAS antes da IA. Sobrescrevíveis por ENV.
  * Valor inválido/ausente ⇒ default; teto defensivo de US$ 10 por operação.
  */
 /**
@@ -283,7 +284,7 @@ export const AI_CONFIG = {
  * contratação direta (1 execução lógica GENERATE_DOCUMENT, saída ≤ 4.096 tokens, todas as tentativas). Parâmetro de controle da
  * operação — não autoriza chamada paga, não é previsão de fatura e não altera modelo, política ou limite de saída.
  */
-export const DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD = { document_authoring: 0.5, contract_document_generation: 1.0, direct_justification_suggestion: 0.5 } as const;
+export const DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD = { document_authoring: 1.0, contract_document_generation: 2.0, direct_justification_suggestion: 0.5 } as const;
 const MAX_COGNITIVE_OPERATION_BUDGET_USD = 10;
 function budgetOrDefault(raw: string | undefined, fallback: number): number {
   const t = (raw ?? "").trim();
