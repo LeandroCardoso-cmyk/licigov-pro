@@ -1525,8 +1525,8 @@
     "semantic_hash": ""
   },
   "client/src/components/legal-opinion/LegalOpinionEditor.tsx": {
-    "mtime": 1798762208.8379107,
-    "ast_hash": "0cfe4d7504b9dc8c8995eb81ae1b95e3",
+    "mtime": 1798764158.4173143,
+    "ast_hash": "566c6c96c53a7f799bfcbdee49ed1206",
     "semantic_hash": ""
   },
   "client/src/components/legal-opinion/LegalOpinionHome.tsx": {
@@ -1555,8 +1555,8 @@
     "semantic_hash": ""
   },
   "client/src/components/legal-opinion/SignaturePanel.tsx": {
-    "mtime": 1798762208.8381612,
-    "ast_hash": "5c5db4bbad1cea7e57dbc94ece4b1b51",
+    "mtime": 1798764158.4163673,
+    "ast_hash": "937117620b29094155793480a8bba4bf",
     "semantic_hash": ""
   },
   "client/src/components/legal-opinion/TimelinePanel.tsx": {
@@ -13020,8 +13020,8 @@
     "semantic_hash": ""
   },
   "client/src/components/sem060-labels-match-effect.test.ts": {
-    "mtime": 1798658666.6907434,
-    "ast_hash": "d4d101d965a62fe0f669a60e5690c09d",
+    "mtime": 1798764158.4168952,
+    "ast_hash": "c1b67cbb0cde8300d695f3799b457a86",
     "semantic_hash": ""
   },
   "client/src/components/sem061-governed-confirmations.test.ts": {
@@ -13070,8 +13070,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr08-rbac-state-machine.test.ts": {
-    "mtime": 1798658667.0998785,
-    "ast_hash": "a5a0c2a3ac6494c483769d0975ec5b84",
+    "mtime": 1798764158.4184177,
+    "ast_hash": "1211cc5d51c7d4b728397ab255945a8d",
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr14-money-formatter-mysql-smoke.test.ts": {
@@ -15940,8 +15940,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/prompt08-addendum-formalization-opinion-gate.test.ts": {
-    "mtime": 1798658667.1278784,
-    "ast_hash": "bea94e3874a3a9bc0ec4edccf8090408",
+    "mtime": 1798764158.4180448,
+    "ast_hash": "11a09f189ac9ca030795c7eb5493edff",
     "semantic_hash": ""
   },
   "server/__tests__/unit/prompt08-d5-estimate-unavailable.test.ts": {
@@ -20355,13 +20355,18 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/domain-readiness-delta-03-mysql-smoke.test.ts": {
-    "mtime": 1798763619.3871284,
-    "ast_hash": "66ba735c5365e027dfcc826b0a766dd8",
+    "mtime": 1798764158.417734,
+    "ast_hash": "85b5a1dcdce4f3b7531da7abd5d2faba",
     "semantic_hash": ""
   },
   "server/__tests__/unit/domain-readiness-delta-03-dates.test.ts": {
     "mtime": 1798762332.1743693,
     "ast_hash": "b9acdff1b739fa3bd1647f743b5e6ccd",
+    "semantic_hash": ""
+  },
+  "client/src/components/legal-opinion/useReportDirty.ts": {
+    "mtime": 1798764158.4171505,
+    "ast_hash": "c8c1c0416e88e8e47b9e91130543f3eb",
     "semantic_hash": ""
   }
 }

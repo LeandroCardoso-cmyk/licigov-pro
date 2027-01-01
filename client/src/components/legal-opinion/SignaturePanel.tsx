@@ -148,7 +148,7 @@ export default function SignaturePanel({ workspaceId = "", signed = false, versi
             <AlertDialogCancel>{SIGN_CONFIRM_CANCEL}</AlertDialogCancel>
             <AlertDialogAction
               disabled={sign.isPending}
-              onClick={(e) => { e.preventDefault(); sign.mutate({ workspaceId, method, ...(version !== undefined ? { expectedVersion: version } : {}), idempotencyKey: ensureSignKey() }); }}
+              onClick={(e) => { e.preventDefault(); sign.mutate({ workspaceId, method, expectedVersion: version, idempotencyKey: ensureSignKey() }); }}
             >
               {sign.isPending ? SIGN_CONFIRM_PENDING : SIGN_CONFIRM_ACTION}
             </AlertDialogAction>

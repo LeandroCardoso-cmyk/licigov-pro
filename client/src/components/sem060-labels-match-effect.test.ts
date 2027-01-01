@@ -137,11 +137,11 @@ describe("e) 'Assinar parecer' exige confirmação explícita do efeito irrevers
   it("o botão 'Assinar parecer' só abre o diálogo; a ÚNICA chamada de sign.mutate está na ação do diálogo", () => {
     const src = read("client/src/components/legal-opinion/SignaturePanel.tsx");
     expect(src.match(/sign\.mutate\(/g)).toHaveLength(1);
-    const trigger = src.slice(src.indexOf("disabled={sign.isPending || signed}"), src.indexOf("Devolver à origem"));
+    const trigger = src.slice(src.indexOf("disabled={sign.isPending || signed || unsavedChanges}"), src.indexOf("Devolver à origem"));
     expect(trigger).toMatch(/onClick=\{\(\) => setConfirmOpen\(true\)\}/);
     expect(trigger).not.toMatch(/sign\.mutate/);
     const action = src.slice(src.indexOf("<AlertDialogAction"), src.indexOf("</AlertDialogAction>"));
-    expect(action).toMatch(/sign\.mutate\(\{ workspaceId, method, idempotencyKey: ensureSignKey\(\) \}\)/);
+    expect(action).toMatch(/sign\.mutate\(\{ workspaceId, method, expectedVersion: version, idempotencyKey: ensureSignKey\(\) \}\)/);
     expect(src).toMatch(/<AlertDialogCancel>\{SIGN_CONFIRM_CANCEL\}<\/AlertDialogCancel>/); // cancelar não tem efeito próprio
   });
 

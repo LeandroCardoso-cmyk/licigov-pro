@@ -2,6 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import { CONCLUSION_LABELS } from "./labels";
 import { hasUnsavedOpinionChanges } from "./opinionScreenRules";
+import { useReportDirty } from "./useReportDirty";
 import { buildSavePatch, hydrationKey, useHydratedForm } from "../../lib/formHydration";
 
 /**
@@ -73,7 +74,7 @@ export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false,
   const updateOpinion = trpc.legalOpinionWorkspace.updateOpinion.useMutation({ onSuccess: onDone });
 
   const dirty = enabled && form.ready && hasUnsavedOpinionChanges(server, form.values);
-  React.useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useReportDirty(dirty, onDirtyChange);
 
   if (!enabled) {
     return <div className="rounded-lg border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">Selecione um trabalho para elaborar o parecer.</div>;

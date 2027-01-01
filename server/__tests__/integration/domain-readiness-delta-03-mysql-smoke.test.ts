@@ -23,8 +23,8 @@ import { runMigrations } from "../../bootstrap";
 import { getOfficialDocument } from "../../db/officialDocuments";
 
 const DB = process.env.DATABASE_URL;
-const ORG = 996611;
-const ORG_X = 996612;
+const ORG = 997301;
+const ORG_X = 997302;
 const ORGS = [ORG, ORG_X];
 const RUN = `${Date.now()}`;
 const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
