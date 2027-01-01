@@ -7725,8 +7725,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalConsultation.ts": {
-    "mtime": 1798782972.5392747,
-    "ast_hash": "9ad8a0ea19af494a725e6deb3b206e5a",
+    "mtime": 1798789230.5565329,
+    "ast_hash": "e056b5b342e95f1e606a5099df9b68cf",
     "semantic_hash": ""
   },
   "server/domain/institutionalCopilot.ts": {
@@ -9825,8 +9825,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalConsultationService.ts": {
-    "mtime": 1798784837.5739443,
-    "ast_hash": "0e20746d3209111bd7916d3d4c078443",
+    "mtime": 1798789230.5565329,
+    "ast_hash": "c4e9f6fbf66033ef9c5d845822d07ae7",
     "semantic_hash": ""
   },
   "server/services/institutionalIdentityService.ts": {
@@ -19390,8 +19390,8 @@
     "semantic_hash": ""
   },
   "client/src/components/tirar-duvidas/AssistantTurn.tsx": {
-    "mtime": 1798782972.091701,
-    "ast_hash": "c7e489261a76af44e6c00b604c54083b",
+    "mtime": 1798789230.479252,
+    "ast_hash": "5c423eb40d61418e1d7b4d6816e6ce62",
     "semantic_hash": ""
   },
   "client/src/components/tirar-duvidas/ConversationHistory.tsx": {
@@ -19440,8 +19440,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-e-knowledge-cases.test.ts": {
-    "mtime": 1798784837.5739443,
-    "ast_hash": "5f01ba92c147dca624a7f9e54b5194e9",
+    "mtime": 1798789230.5512521,
+    "ast_hash": "bfb8789f19a07472536bb8f80a7833c4",
     "semantic_hash": ""
   },
   "server/db/assistantConversations.ts": {
@@ -19450,8 +19450,8 @@
     "semantic_hash": ""
   },
   "server/domain/assistantConversation.ts": {
-    "mtime": 1798782972.531023,
-    "ast_hash": "eee1c4046ce025f7930aa0e09ccd20eb",
+    "mtime": 1798789230.5512521,
+    "ast_hash": "f7aca42be2cb004b2b065087bf5ea9b6",
     "semantic_hash": ""
   },
   "server/domain/assistantHandoff.ts": {
@@ -19490,8 +19490,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/TIRA_DUVIDAS_KNOWLEDGE_CURATION.md": {
-    "mtime": 1798782972.3463123,
-    "ast_hash": "34a39b6b541433ecc11a82eadcaff60a",
+    "mtime": 1798789231.233774,
+    "ast_hash": "9da1a81f865e7480de196773bdcc64b1",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-e-audit-fixes.test.ts": {
@@ -20145,8 +20145,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/minuta-reuse-01-issuance-mysql-smoke.test.ts": {
-    "mtime": 1798782972.4898777,
-    "ast_hash": "5105df31d07df0446a4a8c4480103249",
+    "mtime": 1798789230.5512521,
+    "ast_hash": "079a271ee4fc2723d89ef37a64e71f54",
     "semantic_hash": ""
   },
   "server/__tests__/integration/minuta-reuse-01-mysql-smoke.test.ts": {
@@ -20367,6 +20367,46 @@
   "server/domain/legalReference/storedSetIntegrity.ts": {
     "mtime": 1798784681.6419387,
     "ast_hash": "501e57c2949258f03459db98235d81ff",
+    "semantic_hash": ""
+  },
+  "server/__tests__/helpers/consultationEvaluationBank.ts": {
+    "mtime": 1798789230.5512521,
+    "ast_hash": "fca7bce6f0b7a2167dca8ff7d1ae5925",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/tira-duvidas-knowledge-evaluation.test.ts": {
+    "mtime": 1798789230.5512521,
+    "ast_hash": "9baade1948e955924b690f2d5c9ac39d",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/tira-duvidas-knowledge.test.ts": {
+    "mtime": 1798789231.233774,
+    "ast_hash": "4cd37050130afab43d432eac5ef4a003",
+    "semantic_hash": ""
+  },
+  "server/domain/consultationKnowledge/catalog.ts": {
+    "mtime": 1798789231.233774,
+    "ast_hash": "d9c15b61cc67d2d46ed409f8c58fe7d7",
+    "semantic_hash": ""
+  },
+  "server/domain/consultationKnowledge/excerpt.ts": {
+    "mtime": 1798789230.5565329,
+    "ast_hash": "c6965abbc6cdff310ea88de40f5523bd",
+    "semantic_hash": ""
+  },
+  "server/domain/consultationKnowledge/questionAnalysis.ts": {
+    "mtime": 1798789230.5565329,
+    "ast_hash": "ad50ba85bf47074c341b1b96d386534a",
+    "semantic_hash": ""
+  },
+  "server/services/consultationKnowledgeService.ts": {
+    "mtime": 1798789231.233774,
+    "ast_hash": "6c4cced4eb56dd36b071ba1d234420b5",
+    "semantic_hash": ""
+  },
+  "docs/architecture/TIRA_DUVIDAS_SUPPLIER_RISK.md": {
+    "mtime": 1798789230.479252,
+    "ast_hash": "697e5949b88dda52155452c340aa8a95",
     "semantic_hash": ""
   }
 }
