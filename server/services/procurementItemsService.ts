@@ -37,7 +37,9 @@ import {
 } from "../domain/procurementItems";
 import { factValueHash, itemPath, normalizeText, type CanonicalField, type PriceBlockedReason, type ProcurementCanonicalContext } from "../domain/canonicalProcurementContext";
 import { buildDFDPrefill, parseDFD, linkDFDRows, readMarkers } from "../domain/dfdPrefill";
+import { compareWithDemand, type DemandDocumentRow, type DemandMatch } from "../domain/demandDocumentQuantities";
 import { sumCents } from "../domain/money";
+import { readDemandDocument, type DemandDocumentReading } from "./demandDocumentService";
 import { intelligentItemIdForProcurementItem } from "../domain/contractItemIntelligence";
 
 const log = serviceLogger("ProcurementItemsService");
@@ -249,7 +251,23 @@ export interface ItemsWorkspace {
    * `priceResearchItems` = Itens Inteligentes ELEGÍVEIS (lineage governado); `priceResearchSessionsPending` =
    * sessões de Pesquisa de Preços do processo ainda não promovidas (em revisão/aguardando promoção).
    */
-  sources: { priceResearchItems: number; priceResearchSessionsPending: number; dfdRows: number };
+  sources: {
+    priceResearchItems: number; priceResearchSessionsPending: number; dfdRows: number;
+    /** LICIGOV-FAST-DOC-JOURNEY-01 — por que itens da Pesquisa ainda não estão disponíveis (só contagens, da regra central). `null` = leitura falhou. */
+    eligibility: Pick<PriceResearchEligibilitySummary, "intelligentItemCount" | "itemNotApprovedCount" | "manualUnreviewedCount" | "rejectedCount" | "legacyOrUnlinkedCount"> | null;
+  };
+  /** Quantidades do documento da demanda × itens já cadastrados (ligação inequívoca). `null` = sem tabela utilizável. */
+  demand: DemandSideView | null;
+}
+
+/** Comparação com a tabela do documento da demanda: evidência para a decisão da pessoa; nada é adotado sozinho. */
+export interface DemandSideView { fileName: string; matches: DemandMatch[]; unmatched: DemandDocumentRow[] }
+
+async function demandSide(org: number, pid: string, items: Parameters<typeof compareWithDemand>[1]): Promise<DemandSideView | null> {
+  const reading = await readDemandDocument({ organizationId: org, processId: pid }).catch(() => null);
+  if (!reading) return null;
+  const c = compareWithDemand(reading.rows, items);
+  return { fileName: reading.fileName, matches: [...c.matches], unmatched: [...c.unmatched] };
 }
 
 /**
@@ -277,11 +295,12 @@ function isPendingDerivedLink(org: number, pid: string, l: { itemId: string; sou
 export async function getProcurementItemsWorkspace(a: Omit<Actor, "actorUserId">): Promise<ItemsWorkspace> {
   const t0 = Date.now();
   const actor = { ...a, actorUserId: 0 };
-  const [items, lots, links, ctx, research, dfd] = await Promise.all([
+  const [items, lots, links, ctx, research, dfd, demandReading] = await Promise.all([
     listProcurementItems(a.organizationId, a.processId), listProcurementLots(a.organizationId, a.processId),
     listItemSourceLinks(a.organizationId, a.processId), ctxOrNull(actor),
     priceResearchEvidence(a.organizationId, a.processId).catch(() => null),
     getGeneratedDocumentByKind(a.processId, a.organizationId, "dfd").catch(() => null),
+    readDemandDocument({ organizationId: a.organizationId, processId: a.processId }).catch(() => null),
   ]);
   const govRead = await readGovernanceForDisplay(a.organizationId, a.processId, ctx, a.correlationId);
   const gov = govRead.state;
@@ -349,7 +368,15 @@ export async function getProcurementItemsWorkspace(a: Omit<Actor, "actorUserId">
       priceResearchItems: research?.summary.eligibleCount ?? 0,
       priceResearchSessionsPending: research?.sessionsPending ?? 0,
       dfdRows: dfd ? unlinkedRows(dfd, items, lots, links).length : 0,
+      eligibility: research ? {
+        intelligentItemCount: research.summary.intelligentItemCount, itemNotApprovedCount: research.summary.itemNotApprovedCount,
+        manualUnreviewedCount: research.summary.manualUnreviewedCount, rejectedCount: research.summary.rejectedCount, legacyOrUnlinkedCount: research.summary.legacyOrUnlinkedCount,
+      } : null,
     },
+    demand: demandReading ? (() => {
+      const c = compareWithDemand(demandReading.rows, view.map((v) => ({ key: v.id, description: v.description, unit: v.unit, quantity: v.plannedQuantity.status === "conflict" ? null : v.plannedQuantity.value })));
+      return { fileName: demandReading.fileName, matches: [...c.matches], unmatched: [...c.unmatched] };
+    })() : null,
   };
   log.info("procurement_items_workspace_resolved", {
     organizationId: a.organizationId, processId: a.processId, correlationId: a.correlationId,
@@ -429,8 +456,10 @@ async function projectCandidates(org: number, pid: string, source: CandidateSour
 }
 
 /** "Preparar itens da contratação" — projeção determinística (mesma fonte ⇒ mesmos candidatos). Não grava nada. */
-export async function prepareItemCandidates(a: Omit<Actor, "actorUserId"> & { source: CandidateSourceType }): Promise<CandidateProjection> {
+export async function prepareItemCandidates(a: Omit<Actor, "actorUserId"> & { source: CandidateSourceType }): Promise<CandidateProjection & { demand: DemandSideView | null }> {
   const p = await projectCandidates(a.organizationId, a.processId, a.source);
+  const demand = a.source === "price_research"
+    ? await demandSide(a.organizationId, a.processId, p.candidates.map((c) => ({ key: c.candidateKey, description: c.description, unit: c.unit, quantity: c.sourceQuantity }))) : null;
   log.info("procurement_items_candidates_prepared", {
     organizationId: a.organizationId, processId: a.processId, correlationId: a.correlationId, source: a.source,
     sourceDigest: p.sourceDigest.slice(0, 16), ...p.counts,
@@ -442,7 +471,14 @@ export async function prepareItemCandidates(a: Omit<Actor, "actorUserId"> & { so
       promotedSessionCount: p.eligibility.promotedSessionCount, pendingReviewSessionCount: p.eligibility.sessionsPending,
     } : {}),
   });
-  return p;
+  return { ...p, demand };
+}
+
+/** Proveniência da quantidade confirmada quando ela é a do documento da demanda (comparada pelo servidor, nunca declarada pela tela). */
+function demandEvidence(reading: DemandDocumentReading | null, item: { description: string; unit: string }, quantity: number | null): Record<string, unknown> | null {
+  if (!reading || quantity === null) return null;
+  const m = compareWithDemand(reading.rows, [{ key: "x", ...item, quantity }]).matches[0];
+  return m?.relation === "equal" ? { demandDocument: { stagingId: reading.stagingId, revision: reading.revision, contentHash: reading.contentHash.slice(0, 16), quantity: m.demandQuantity } } : null;
 }
 
 // ─── Confirmar candidatos (transação única) ──────────────────────────────────────────────
@@ -457,6 +493,7 @@ export async function confirmItemCandidates(a: Actor & {
   source: CandidateSourceType; expectedSourceDigest: string; decisions: CandidateDecision[]; idempotencyKey: string;
 }): Promise<{ result: ConfirmResult; replayed: boolean }> {
   const projection = await projectCandidates(a.organizationId, a.processId, a.source);
+  const demand = await readDemandDocument({ organizationId: a.organizationId, processId: a.processId }).catch(() => null);
   return runItemsWrite({ ...a, op: "procurement.items.confirm", payload: { s: a.source, d: a.expectedSourceDigest, x: a.decisions } }, async (tx) => {
     if (projection.sourceDigest !== a.expectedSourceDigest) {
       throw new TRPCError({ code: "CONFLICT", message: "STALE_CANDIDATES: a lista de itens identificados mudou — recarregue e revise novamente." });
@@ -526,7 +563,8 @@ export async function confirmItemCandidates(a: Actor & {
         events.push({
           itemId: c.itemId, eventType: c.quantityMode === "adopted_source" ? "procurement_source_quantity_adopted" : "procurement_planned_quantity_changed",
           actorUserId: a.actorUserId, beforeHash: stateHash(null), afterHash: stateHash(c.quantity), source: c.quantityMode === "adopted_source" ? src : "user",
-          details: c.quantityMode === "adopted_source" ? { observed: c.candidate.sourceQuantity, adopted: c.quantity } : null,
+          details: c.quantityMode === "adopted_source"
+            ? { observed: c.candidate.sourceQuantity, adopted: c.quantity, ...demandEvidence(demand, c, c.quantity) } : demandEvidence(demand, c, c.quantity),
         });
       }
     }
@@ -653,6 +691,7 @@ export async function setPlannedQuantities(a: Actor & { changes: QuantityChange[
     if (!q.ok) throw new TRPCError({ code: "BAD_REQUEST", message: q.error });
     return q.value;
   });
+  const demand = await readDemandDocument({ organizationId: a.organizationId, processId: a.processId }).catch(() => null);
   return runItemsWrite({ ...a, op: "procurement.items.quantity", payload: { c: a.changes, r: a.reason ?? null } }, async (tx) => {
     const links = await listItemSourceLinks(a.organizationId, a.processId, tx);
     // R9 / SEM-049 — "Usar N" lê a quantidade ATUAL da fonte (DFD vigente / Item Inteligente), nunca só a congelada.
@@ -705,8 +744,8 @@ export async function setPlannedQuantities(a: Actor & { changes: QuantityChange[
         actorUserId: a.actorUserId, beforeHash: stateHash(before), afterHash: stateHash(value),
         source: c.mode === "adopt_source" ? c.sourceType : "user", reason: a.reason ?? null,
         details: c.mode === "adopt_source"
-          ? { observed: value, linked: linkedQty, adopted: value, replaced: before !== null && current?.status !== "conflict" }
-          : { resolvedConflict: current?.status === "conflict" },
+          ? { observed: value, linked: linkedQty, adopted: value, replaced: before !== null && current?.status !== "conflict", ...demandEvidence(demand, it, value) }
+          : { resolvedConflict: current?.status === "conflict", ...demandEvidence(demand, it, value) },
       });
     }
     await appendItemEvents(tx, a.organizationId, a.processId, events, a.correlationId);

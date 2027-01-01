@@ -1,6 +1,6 @@
 /** Cotações cadastradas do processo e o arquivo importado de onde vieram, para o quadro de fontes da Pesquisa de Preços. Só leitura, por órgão e processo. */
-import { and, eq, inArray } from "drizzle-orm";
-import { importSessions, intelligentItemsTable, priceResearchItemsTable } from "../../drizzle/schema";
+import { and, count, eq, inArray } from "drizzle-orm";
+import { importSessions, importStagingItems, intelligentItemsTable, priceResearchItemsTable } from "../../drizzle/schema";
 import { reaisToCents } from "../domain/money";
 import type { SourceItem, SourceQuote, SourceResearch } from "../domain/priceResearchSources";
 import type { IntelligentItemSupplier } from "../domain/intelligentItem";
@@ -55,4 +55,14 @@ export async function listPriceSourceResearches(organizationId: number, processI
     const file = files.find((f) => f.id === r.importSessionId);
     return { researchId: r.researchId, document: file?.checksum ? { fileName: file.fileName, checksum: file.checksum } : null };
   });
+}
+
+/** Linhas de arquivos de pesquisa de preços deste processo recusadas por pessoa na conferência da importação. */
+export async function countRejectedImportRows(organizationId: number, processId: string): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+  const [row] = await db.select({ n: count() }).from(importStagingItems)
+    .innerJoin(importSessions, and(eq(importSessions.id, importStagingItems.importSessionId), eq(importSessions.organizationId, organizationId)))
+    .where(and(eq(importStagingItems.organizationId, organizationId), eq(importSessions.procurementProcessId, processId), eq(importSessions.importType, "price_research"), eq(importStagingItems.reviewStatus, "rejected")));
+  return row?.n ?? 0;
 }

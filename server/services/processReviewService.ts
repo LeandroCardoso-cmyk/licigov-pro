@@ -137,6 +137,9 @@ export async function getProcessReview(ports: TemplatePorts, p: { readonly organ
       if (err instanceof TRPCError && err.code === "INTERNAL_SERVER_ERROR") throw err;
       const governed = err instanceof TRPCError || err instanceof TemplateSourceUnavailableError;
       log.warn("process_review_document_unavailable", { organizationId: p.organizationId, processId: p.processId, kind, correlationId: p.correlationId, error: err instanceof Error ? err.message : "erro" });
+      // A minuta usada como base mudou: não é erro de leitura, é minuta a atualizar (o alerta da etapa oferece a atualização).
+      const baseChanged = err instanceof TemplateSourceUnavailableError && (err.source.startsWith("preliminary:") || err.reason.startsWith("TR_PRELIMINARY_"));
+      if (baseChanged) return { ...base, status: "INDISPONIVEL", reason: "O documento usado como base mudou. Atualize a minuta para conferir as pendências dela." };
       return { ...base, status: "INDISPONIVEL", reason: governed ? (err as Error).message.replace(/^[A-Z][A-Z0-9_]+:\s*/, "") : "Leitura indisponível no momento." };
     }
   }));

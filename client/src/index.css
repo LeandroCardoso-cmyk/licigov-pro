@@ -388,3 +388,9 @@
     margin: calc(var(--shell-gap, 0px) * -1);
   }
 }
+
+/* LICIGOV-FAST-DOC-JOURNEY-01 — trecho da minuta aberto a partir de uma pendência (realce nativo; não altera o documento). */
+::highlight(minuta-trecho) {
+  background-color: oklch(0.88 0.15 90);
+  color: oklch(0.25 0.03 90);
+}

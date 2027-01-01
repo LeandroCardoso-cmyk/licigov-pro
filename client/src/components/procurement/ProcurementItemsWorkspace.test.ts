@@ -89,7 +89,7 @@ describe("ProcurementItemsWorkspace — estados", () => {
     expect(html).toContain("Preparar a partir da pesquisa");
     expect(html).toContain("+ Adicionar item");
     expect(html).toContain("+ Criar lote");
-    expect(html).toContain("5 item(ns) identificado(s) na Pesquisa de Preços");
+    expect(html).toContain("5 itens aprovados na Pesquisa de Preços. Use “Preparar a partir da pesquisa” para aproveitar.");
     expect(html).toContain("Nenhum item da contratação ainda");
   });
 
@@ -97,8 +97,8 @@ describe("ProcurementItemsWorkspace — estados", () => {
     state.ws = workspace([], [], { sources: { priceResearchItems: 0, priceResearchSessionsPending: 1, dfdRows: 0 } });
     const html = render();
     expect(html).not.toContain("Preparar a partir da pesquisa");
-    expect(html).not.toContain("identificado(s) na Pesquisa de Preços");
-    expect(html).toContain("Nenhum item elegível da Pesquisa de Preços ainda. Conclua a revisão da Pesquisa de Preços para aproveitar os itens.");
+    expect(html).not.toMatch(/itens? aprovados? na Pesquisa/);
+    expect(html).toContain("As cotações importadas ainda estão em revisão. Conclua a revisão e a promoção na Pesquisa de Preços; depois aprove os itens em Itens Inteligentes.");
     expect(html).toContain('role="status"');
     expect(html).toContain("+ Adicionar item");
   });
@@ -113,7 +113,7 @@ describe("ProcurementItemsWorkspace — estados", () => {
   it("painel de candidatos da Pesquisa vazio ⇒ estado vazio explicativo (nunca lista itens não elegíveis)", () => {
     state.cands = { sourceDigest: "0".repeat(32), counts: { sourceItemCount: 0 }, candidates: [] };
     const html = renderToStaticMarkup(createElement(CandidatesPanel, { processId: "p1", source: "price_research", lots: [], items: [], onClose: () => {}, onDone: () => {}, onError: () => {} }));
-    expect(html).toContain("Nenhum item elegível da Pesquisa de Preços ainda.");
+    expect(html).toContain("Nenhum item da Pesquisa de Preços está pronto: eles precisam da aprovação técnica");
   });
 
   it("sem lotes: lista simples com quantidade prevista vazia, quantidade do documento e 'Usar 1'", () => {

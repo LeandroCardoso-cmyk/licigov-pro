@@ -370,9 +370,13 @@ describe("guardas estruturais", () => {
   it("workspace: painel só quando BOUND; botão depende do preflight; mantém o guard de regeneração e o NOT_BOUND", () => {
     expect(ws).toContain("<EditalPreparationPanel");
     expect(ws).toMatch(/\{bound && \(\s*<fieldset disabled=\{!canRecordScope\}[^>]*>\s*<EditalPreparationPanel/);
-    // MINUTA PRIMEIRO — ordem de leitura: modelo/TR → gerar a minuta → texto → preparação e preflight (complementos)
-    const order = ["<EditalTemplateBridgeCard", "<EditalGenerateCta", "<DraftEditor", "<EditalPreparationPanel", "<EditalPreflightCard"].map((t) => ws.indexOf(t));
+    // LICIGOV-FAST-DOC-JOURNEY-01 — ordem de leitura: o texto na mesa da minuta → base e geração → preparação e preflight (complementos)
+    const order = ["minuta={draft && <DraftEditor", "{setup}", "{preparation}"].map((t) => ws.lastIndexOf(t));
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    const setup = ws.slice(0, ws.indexOf("const preparation = ("));
+    expect(setup.indexOf("<EditalTemplateBridgeCard")).toBeGreaterThan(0);
+    expect(setup.indexOf("<EditalGenerateCta")).toBeGreaterThan(setup.indexOf("<EditalTemplateBridgeCard"));
+    expect(ws.indexOf("<EditalPreflightCard")).toBeGreaterThan(ws.indexOf("<EditalPreparationPanel"));
     expect(order[0]).toBeGreaterThan(0);
     expect(ws).toContain("!genReady.ready");
     expect(ws).toContain("|| !!regenerationBlock}");

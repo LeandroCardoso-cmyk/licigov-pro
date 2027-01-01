@@ -3,7 +3,6 @@ import { trpc } from "../../lib/trpc";
 import { useSubjectScope } from "./contractingSubjectScope";
 import { formatCentsBRL } from "@/lib/money";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
-import CatmatThresholdConfig from "./CatmatThresholdConfig";
 import ItemSourceUpdateConfirm from "./ItemSourceUpdateConfirm";
 import { ITEM_STATUS_LABELS, approveAction, outlierSummary, quoteCountText } from "./itemSourceUpdateView";
 import { COMPLETENESS_CLASSES, COMPLETENESS_LABELS, emptyStateMessage, noPriceText, quantityDisplay } from "./itemIntelligenceView";
@@ -29,11 +28,14 @@ export type ItemIntelligenceWorkspaceProps = {
   processId?: string;
   /** Abre o painel lateral de inteligência de um item específico. */
   onOpenItem?: (itemId: string) => void;
+  /** Próximo passo depois da aprovação: preparar os Itens da contratação. */
+  onOpenContractItems?: () => void;
 };
 
 export default function ItemIntelligenceWorkspace({
   processId = "",
   onOpenItem,
+  onOpenContractItems,
 }: ItemIntelligenceWorkspaceProps) {
   const sx = useSubjectScope();
   const utils = trpc.useUtils();
@@ -72,6 +74,7 @@ export default function ItemIntelligenceWorkspace({
   const [confirmingId, setConfirmingId] = React.useState<string | null>(null);
 
   const items = data?.items ?? [];
+  const approvedOutside = items.filter((i) => i.status === "aprovado" && !i.contractOrdinal).length;
 
   return (
     <div className="p-6">
@@ -95,7 +98,14 @@ export default function ItemIntelligenceWorkspace({
         </p>
       )}
 
-      {processId && <CatmatThresholdConfig />}
+      {processId && <CatmatThresholdNotice />}
+
+      {approvedOutside > 0 && onOpenContractItems && (
+        <div role="status" data-testid="items-approved-next" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm text-foreground">
+          <p className="min-w-0 flex-1">{approvedOutside === 1 ? "1 item aprovado ainda não está" : `${approvedOutside} itens aprovados ainda não estão`} nos Itens da contratação. O próximo passo é prepará-{approvedOutside === 1 ? "lo" : "los"} e confirmar a quantidade.</p>
+          <button type="button" onClick={onOpenContractItems} className="rounded-lg border border-input px-3 py-2 text-sm font-medium hover:bg-accent">Abrir Itens da contratação</button>
+        </div>
+      )}
 
       {prepare.error && (
         <p role="alert" className="mb-4 rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
@@ -298,5 +308,18 @@ export default function ItemIntelligenceWorkspace({
         </>
       )}
     </div>
+  );
+}
+
+/** O limiar é parâmetro do órgão (Perfil de Licitações). Aqui só aparece quando falta, com o caminho para resolver. */
+function CatmatThresholdNotice() {
+  const q = trpc.itemIntelligence.getCATMATThreshold.useQuery(undefined, { refetchOnWindowFocus: false });
+  const canConfigure = useOrgRole().hasRole("manager");
+  if (!q.data || q.data.configured) return null;
+  return (
+    <p role="status" data-testid="catmat-threshold-missing" className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-700 dark:text-amber-300">
+      A confirmação de códigos CATMAT/CATSER está indisponível porque o órgão ainda não definiu o limiar de sugestão. A análise e a aprovação dos itens seguem normalmente.{" "}
+      {canConfigure ? <a className="underline" href="/perfil-licitacoes?secao=parametros">Definir no Perfil de Licitações</a> : "A definição cabe a um gestor, no Perfil de Licitações."}
+    </p>
   );
 }

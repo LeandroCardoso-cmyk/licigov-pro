@@ -1,6 +1,7 @@
 /** Fontes da Pesquisa de Preços a partir do cadastro: a MESMA leitura para a minuta e para a sugestão da tela. Nada é gravado. */
-import { listPriceSourceItems, listPriceSourceQuotes, listPriceSourceResearches } from "../../db/priceResearchSources";
+import { countRejectedImportRows, listPriceSourceItems, listPriceSourceQuotes, listPriceSourceResearches } from "../../db/priceResearchSources";
 import { buildPriceSources, type PriceSources } from "../../domain/priceResearchSources";
+import { priceResearchReview, type PriceResearchReview } from "../../domain/priceResearchReview";
 import { resolveProcurementContext } from "../canonicalContextService";
 
 export async function loadPriceSources(organizationId: number, processId: string): Promise<PriceSources | null> {
@@ -16,4 +17,10 @@ export async function loadPriceSources(organizationId: number, processId: string
       plannedQuantity: i.plannedQuantity.status === "conflict" ? null : i.plannedQuantity.value, intelligentItemIds: i.priceContext.intelligentItemIds,
     })),
   });
+}
+
+/** LICIGOV-FAST-DOC-JOURNEY-01 — o que entrou, o que ficou de fora e o que conferir na Pesquisa de Preços. */
+export async function getPriceResearchReview(organizationId: number, processId: string): Promise<PriceResearchReview> {
+  const [sources, items, rejectedOnImport] = await Promise.all([loadPriceSources(organizationId, processId), listPriceSourceItems(organizationId, processId), countRejectedImportRows(organizationId, processId)]);
+  return priceResearchReview({ sources, items, rejectedOnImport });
 }

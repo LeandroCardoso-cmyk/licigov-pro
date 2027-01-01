@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
+import type React from "react";
 import { trpc } from "../../lib/trpc";
 import PrepFieldControl from "./PrepFieldControl";
+import CatmatThresholdConfig from "./CatmatThresholdConfig";
 import DecisionFieldset from "./DecisionFieldset";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import {
@@ -10,11 +12,11 @@ import {
 import {
   STALE_NOTICE, buildSavePlan, executeSavePlan, formatDisplay, isStaleSave, toFormValue, type FormValue, type PlannedWrite, type PrepField, type SectionEdits,
 } from "@/lib/editalPreparation";
+import { PROFILE_SECTIONS, initialProfileSection, sectionOfField, type ProfileSectionId } from "@/lib/licitacoesProfileSections";
 import { decisionPayload, emptyDecisionForm, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
 
 const INPUT = "rounded-lg border border-input bg-background px-3 py-2 text-sm";
 const today = () => new Date().toISOString().slice(0, 10);
-const SOURCE_TITLE: Record<string, string> = { IDENTITY: "Identidade e canais do órgão", POLICY: "Políticas do órgão" };
 const STATE_LABEL: Record<string, string> = { OK: "designado", MISSING: "não designado", STALE: "vencido" };
 
 /**
@@ -38,6 +40,7 @@ export default function LicitacoesProfilePanel() {
   const [showErrors, setShowErrors] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [section, setSection] = useState<ProfileSectionId | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error" | "stale"; text: string } | null>(null);
   const keys = useRef<Record<string, string>>({});
 
@@ -63,7 +66,8 @@ export default function LicitacoesProfilePanel() {
   const defaultsBuild = useMemo(() => (state ? buildDefaultsEdit(state.defaults, defaultEdits) : { defaults: {}, errors: {} as Record<string, string>, changed: [] }), [state, defaultEdits]);
 
   if (!data) return query.isLoading ? <p className="text-sm text-muted-foreground">Carregando o Perfil de Licitações…</p> : null;
-  if (!state) return <p className="text-sm text-muted-foreground">{(data as { reason: string }).reason}</p>;
+  // O limiar CATMAT/CATSER não depende dos modelos institucionais: continua configurável quando o restante do Perfil está indisponível.
+  if (!state) return <div className="space-y-4"><p className="text-sm text-muted-foreground">{(data as { reason: string }).reason}</p><CatmatThresholdConfig /></div>;
 
   const total = plan.decisionCount + roleBuild.changed.length + platformBuild.changed.length + defaultsBuild.changed.length;
   const canSave = total > 0 && Object.keys(plan.errors).length === 0 && Object.keys(roleBuild.errors).length === 0 && Object.keys(platformBuild.errors).length === 0
@@ -134,23 +138,60 @@ export default function LicitacoesProfilePanel() {
   };
 
   const defaultsSet = state.defaults.filter((d) => d.hasValue);
-  return (
-    <section id="perfil-licitacoes" aria-label="Configuração única do órgão" className="space-y-5">
-      <header className="space-y-1">
-        <p className="text-sm text-muted-foreground">
-          Configuração única do órgão (papéis, políticas, plataforma e padrões): informada UMA vez e reutilizada em todo Edital; nunca digitada de novo por processo. {(() => {
-            const sum = profileCompletenessSummary(state);
-            return <strong data-profile-completeness={sum.tone} className={sum.tone === "complete" ? "text-emerald-700 dark:text-emerald-300" : sum.tone === "pending" ? "text-amber-700 dark:text-amber-300" : "font-normal text-muted-foreground"}>{sum.text}</strong>;
-          })()}
-        </p>
-        <p className="text-xs text-muted-foreground">Nada é inferido: o Prefeito não é presumido autoridade competente, e o último processo nunca é copiado. Cada papel é uma designação sua, com ato e vigência.</p>
-      </header>
-
-      {notice && <p role={notice.kind === "ok" ? "status" : "alert"} className={`text-sm ${notice.kind === "ok" ? "text-emerald-700 dark:text-emerald-300" : notice.kind === "stale" ? "text-amber-700 dark:text-amber-300" : "text-destructive"}`}>{notice.text}</p>}
-
-      <div className="space-y-3" aria-label="Papéis institucionais">
-        <h3 className="text-sm font-semibold">Papéis institucionais</h3>
-        {[...needed, ...others].map((r) => {
+  const fields = state.sections.flatMap((sec) => sec.fields.map((f) => ({ source: sec.source as string, f, section: sectionOfField(f) })));
+  const pendingIn: Partial<Record<ProfileSectionId, number>> = {
+    autoridades: needed.filter((r) => r.state !== "OK").length, plataformas: state.platforms.reduce((n, p) => n + p.missing, 0),
+  };
+  for (const x of fields) if (x.f.status === "PENDING" && !x.f.hasValue) pendingIn[x.section] = (pendingIn[x.section] ?? 0) + 1;
+  const changedIn: Partial<Record<ProfileSectionId, number>> = { autoridades: roleBuild.changed.length, plataformas: platformBuild.changed.length };
+  for (const d of defaultsBuild.changed) { const id = sectionOfField(d); changedIn[id] = (changedIn[id] ?? 0) + 1; }
+  for (const x of fields) if (edits[x.source]?.[x.f.path] !== undefined) changedIn[x.section] = (changedIn[x.section] ?? 0) + 1;
+  const active = section ?? initialProfileSection(typeof window === "undefined" ? "" : window.location.search, pendingIn);
+  const current = PROFILE_SECTIONS.find((x) => x.id === active)!;
+  const fieldsOf = (id: ProfileSectionId) => fields.filter((x) => x.section === id).map(({ source, f }) => (
+    <div key={f.path}>
+      <PrepFieldControl field={f} value={edits[source]?.[f.path] ?? toValue(f)} error={plan.errors[source]?.[f.path]} disabled={busy} onChange={(v) => onEdit(source, f, v)} />
+      {/* A4 — política condicional: quando é exigida (nenhum valor é sugerido nem atribuído). */}
+      {f.reason && !f.hasValue && <p className={`mt-1 text-xs ${f.status === "PENDING" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`} data-conditional-reason={f.name}>{f.reason}</p>}
+    </div>
+  ));
+  const defaultsOf = (id: "parametros" | "prazos") => {
+    const unset = state.defaults.filter((d) => !d.hasValue && sectionOfField(d) === id);
+    const set = defaultsSet.filter((d) => sectionOfField(d) === id);
+    if (unset.length + set.length === 0) return null;
+    return (
+      <div className="space-y-2 rounded-lg border border-border p-3 text-sm" aria-label="Padrões institucionais" data-defaults={id}>
+        <h4 className="font-medium">Padrões propostos aos processos: {set.length} de {unset.length + set.length} definidos</h4>
+        <p className="text-xs text-muted-foreground">Nos próximos processos aparecem como PROPOSTA e só valem depois de confirmados; podem ser alterados em cada um.</p>
+        {set.length > 0 && (
+          <ul className="space-y-1">
+            {set.map((d) => (
+              <li key={d.name} className="flex flex-wrap items-center gap-2">
+                <span>{d.description}: <strong>{formatDisplay(d.type, d.value)}</strong></span>
+                {d.incompatibleReason && <em className="text-xs text-destructive">não aplicado: {d.incompatibleReason}</em>}
+                <button type="button" disabled={busy} className="text-xs text-primary underline" onClick={() => removeDefault(d.name)}>Remover</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {unset.length > 0 && (
+          <details className="text-sm" aria-label="Definir padrões institucionais">
+            <summary className="cursor-pointer text-primary">Definir os que faltam ({unset.length})</summary>
+            <div className="mt-2 space-y-2">
+              {unset.map((d) => {
+                const f = defaultAsPrepField(d);
+                return (
+                  <PrepFieldControl key={d.name} field={f} value={defaultEdits[d.name] ?? toFormValue(f, undefined)} error={showErrors ? defaultsBuild.errors[d.name] : undefined} disabled={busy}
+                    onChange={(v) => setDefaultEdits((p) => ({ ...p, [d.name]: v }))} />
+                );
+              })}
+            </div>
+          </details>
+        )}
+      </div>
+    );
+  };
+  const roleCard = (r: (typeof state.roles)[number]) => {
           const f = formOf(r.role, r.assignment);
           return (
             <fieldset key={r.role} className="space-y-2 rounded-lg border border-border p-3" data-role={r.role}>
@@ -170,10 +211,50 @@ export default function LicitacoesProfilePanel() {
               {r.assignment && !roleForms[r.role] && <button type="button" className="text-xs text-primary underline" onClick={() => setRole(r.role, r.assignment, emptyRoleForm())}>Substituir ocupante</button>}
             </fieldset>
           );
-        })}
-      </div>
+  };
+  // As seções fora de foco ficam montadas e ocultas: trocar de seção nunca perde o que foi digitado.
+  const pane = (id: ProfileSectionId, children: React.ReactNode) => (
+    <div hidden={active !== id} className="space-y-3" id={`perfil-secao-${id}`} role="tabpanel" aria-labelledby={`perfil-aba-${id}`} data-profile-section={id}>{children}</div>
+  );
+  return (
+    <section id="perfil-licitacoes" aria-label="Configuração única do órgão" className="space-y-5">
+      <header className="space-y-1">
+        <p className="text-sm text-muted-foreground">
+          Informado uma vez e reutilizado em todo Edital. {(() => {
+            const sum = profileCompletenessSummary(state);
+            return <strong data-profile-completeness={sum.tone} className={sum.tone === "complete" ? "text-emerald-700 dark:text-emerald-300" : sum.tone === "pending" ? "text-amber-700 dark:text-amber-300" : "font-normal text-muted-foreground"}>{sum.text}</strong>;
+          })()}
+        </p>
+      </header>
 
-      {state.platforms.map((pl) => {
+      {notice && <p role={notice.kind === "ok" ? "status" : "alert"} className={`text-sm ${notice.kind === "ok" ? "text-emerald-700 dark:text-emerald-300" : notice.kind === "stale" ? "text-amber-700 dark:text-amber-300" : "text-destructive"}`}>{notice.text}</p>}
+
+      <div className="grid gap-5 md:grid-cols-[14rem_1fr]">
+      <div role="tablist" aria-orientation="vertical" aria-label="Seções do Perfil de Licitações" className="flex flex-wrap gap-1 self-start md:flex-col">
+        {PROFILE_SECTIONS.map((x) => (
+          <button key={x.id} type="button" role="tab" id={`perfil-aba-${x.id}`} aria-selected={active === x.id} aria-controls={`perfil-secao-${x.id}`} onClick={() => setSection(x.id)}
+            className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${active === x.id ? "bg-primary/10 font-medium text-primary" : "text-foreground hover:bg-accent"}`}>
+            <span>{x.label}</span>
+            {(changedIn[x.id] ?? 0) > 0 ? <span className="text-xs text-primary">{changedIn[x.id]} a registrar</span>
+              : (pendingIn[x.id] ?? 0) > 0 ? <span className="text-xs text-amber-700 dark:text-amber-300">{pendingIn[x.id]} pendente{pendingIn[x.id] === 1 ? "" : "s"}</span> : null}
+          </button>
+        ))}
+      </div>
+      <div className="min-w-0 space-y-4">
+      <div><h3 className="text-base font-semibold">{current.label}</h3><p className="text-xs text-muted-foreground">{current.hint}</p></div>
+      {pane("institucional", fieldsOf("institucional"))}
+      {pane("autoridades", <div className="space-y-3" aria-label="Papéis institucionais">
+        <p className="text-xs text-muted-foreground">O Prefeito não é presumido autoridade competente: cada papel é uma designação sua.</p>
+        {[...needed, ...others.filter((r) => r.assignment)].map(roleCard)}
+        {others.some((r) => !r.assignment) && (
+          <details className="rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm">Outros papéis, opcionais ({others.filter((r) => !r.assignment).length})</summary>
+            <div className="mt-2 space-y-3">{others.filter((r) => !r.assignment).map(roleCard)}</div>
+          </details>
+        )}
+      </div>)}
+
+      {pane("plataformas", state.platforms.map((pl) => {
         const f = platformForms[pl.slug] ?? platformToForm(pl);
         const set = (patch: Partial<PlatformForm>) => setPlatformForms((p) => ({ ...p, [pl.slug]: { ...(p[pl.slug] ?? platformToForm(pl)), ...patch } }));
         return (
@@ -205,52 +286,12 @@ export default function LicitacoesProfilePanel() {
             {platformBuild.errors[pl.slug] && <p role="alert" className="text-xs text-destructive">{platformBuild.errors[pl.slug]}</p>}
           </fieldset>
         );
-      })}
-
-      {state.sections.map((sec) => (
-        <div key={sec.source} className="space-y-3" aria-label={SOURCE_TITLE[sec.source] ?? sec.source}>
-          <h3 className="text-sm font-semibold">{SOURCE_TITLE[sec.source] ?? sec.source}</h3>
-          {sec.fields.map((f) => (
-            <div key={f.path}>
-              <PrepFieldControl field={f} value={edits[sec.source]?.[f.path] ?? toValue(f)} error={plan.errors[sec.source]?.[f.path]} disabled={busy} onChange={(v) => onEdit(sec.source, f, v)} />
-              {/* A4 — política condicional: quando é exigida (nenhum valor é sugerido nem atribuído). */}
-              {f.reason && !f.hasValue && <p className={`mt-1 text-xs ${f.status === "PENDING" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`} data-conditional-reason={f.name}>{f.reason}</p>}
-            </div>
-          ))}
-        </div>
-      ))}
-
-      <details className="rounded-lg border border-border" aria-label="Padrões institucionais">
-        <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Padrões institucionais — {defaultsSet.length}</summary>
-        <div className="space-y-2 px-3 pb-3 text-sm">
-          <p className="text-xs text-muted-foreground">Criados por você, a partir de um processo ("Usar como padrão institucional"). Valem para os próximos processos e podem ser alterados em cada um.</p>
-          {defaultsSet.length === 0 && <p className="text-xs text-muted-foreground">Nenhum padrão definido.</p>}
-          {state.defaults.some((d) => !d.hasValue) && (
-            <div className="space-y-2 border-t border-border pt-2" aria-label="Definir padrões institucionais">
-              <p className="text-xs text-muted-foreground">
-                Você também pode definir os padrões aqui, uma vez para o órgão. Nos próximos processos eles aparecem como PROPOSTA (padrão
-                institucional) e só valem depois de confirmados em cada TR — nunca são aplicados em silêncio.
-              </p>
-              {state.defaults.filter((d) => !d.hasValue).map((d) => {
-                const f = defaultAsPrepField(d);
-                return (
-                  <PrepFieldControl key={d.name} field={f} value={defaultEdits[d.name] ?? toFormValue(f, undefined)} error={showErrors ? defaultsBuild.errors[d.name] : undefined} disabled={busy}
-                    onChange={(v) => setDefaultEdits((p) => ({ ...p, [d.name]: v }))} />
-                );
-              })}
-            </div>
-          )}
-          <ul className="space-y-1">
-            {defaultsSet.map((d) => (
-              <li key={d.name} className="flex flex-wrap items-center gap-2">
-                <span>{d.description}: <strong>{formatDisplay(d.type, d.value)}</strong></span>
-                {d.incompatibleReason && <em className="text-xs text-destructive">não aplicado: {d.incompatibleReason}</em>}
-                <button type="button" disabled={busy} className="text-xs text-primary underline" onClick={() => removeDefault(d.name)}>Remover</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </details>
+      }))}
+      {pane("parametros", <>{fieldsOf("parametros")}{defaultsOf("parametros")}<CatmatThresholdConfig /></>)}
+      {pane("prazos", <>{fieldsOf("prazos")}{defaultsOf("prazos")}</>)}
+      {pane("penalidades", fieldsOf("penalidades"))}
+      </div>
+      </div>
 
       {total > 0 && !reviewing && (
         <div className="flex flex-wrap items-center gap-3">

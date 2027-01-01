@@ -2,7 +2,11 @@ import BudgetDisclosureCard from "./BudgetDisclosureCard";
 import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import DocumentWorkbench from "./DocumentWorkbench";
+import Disclosure from "./Disclosure";
+import PriceResearchReviewNotes from "./PriceResearchReviewNotes";
+import type { WorkbenchStage } from "@/lib/documentWorkbench";
 import { trpc } from "../../lib/trpc";
 import { useIngestionCapabilities } from "@/hooks/ingestion/useIngestionCapabilities";
 import { DocumentIngestionLauncher } from "@/components/ingestion/DocumentIngestionLauncher";
@@ -37,6 +41,8 @@ export type PesquisaPrecosWorkspaceProps = {
   processId?: string;
   /** P0 piloto — CTA "Revisar Itens Inteligentes" após a promoção/importação. */
   onReviewItems?: () => void;
+  /** Abre a etapa dona de um dado (pendências do relatório). */
+  onOpenStage?: (stage: WorkbenchStage) => void;
 };
 
 /**
@@ -243,26 +249,12 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
   );
 }
 
-export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems }: PesquisaPrecosWorkspaceProps) {
+export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems, onOpenStage }: PesquisaPrecosWorkspaceProps) {
   const { enabled, isLoading, error, isFetching, refetch } = useIngestionCapabilities();
   // PROMPT 11 / Frente E — importar/conferir pesquisa exige operator; o Visualizador vê o estado e os itens.
   const { canAuthor, readOnly } = useProcessPermissions();
 
-  return (
-    <div className="mx-auto max-w-3xl xl:max-w-5xl space-y-5 p-6">
-      <div>
-        <h1 className="text-xl font-semibold text-foreground">Pesquisa de Preços</h1>
-        <p className="text-sm text-muted-foreground">
-          Organize as cotações da pesquisa e revise os Itens Inteligentes. Somente itens aprovados
-          compõem a base de itens do TR.
-        </p>
-      </div>
-
-      {/* HOM-MODEL-JOURNEY-01 — Relatório de Pesquisa pelo modelo vinculado, sobre a pesquisa/itens EXISTENTES (lacunas explícitas; nada vira estimativa oficial). */}
-      {processId && <BoundTemplateDraftSection kind="pesquisa_precos" processId={processId} reference="" />}
-      {processId && <BudgetDisclosureCard processId={processId} />}
-
-      {readOnly ? (
+  const entry: ReactNode = readOnly ? (
         <div className="space-y-3">
           <ReadOnlyNotice />
           {onReviewItems && <button type="button" onClick={onReviewItems} className="rounded-lg border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted">Ver Itens Inteligentes</button>}
@@ -305,10 +297,26 @@ export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems 
           </p>
           <LegacyPriceResearchPanel processId={processId} onReviewItems={onReviewItems} />
         </div>
-      )}
+      );
+  const [entryOpen, setEntryOpen] = useState<boolean | null>(null);
+  if (!processId) return <div className="mx-auto max-w-5xl space-y-5 p-6"><h1 className="text-xl font-semibold text-foreground">Pesquisa de Preços</h1>{entry}</div>;
 
+  // LICIGOV-FAST-DOC-JOURNEY-01 — o Relatório no centro; cotações, divulgação do orçamento e histórico abaixo. Sem relatório, a entrada das cotações vem aberta.
+  return (
+    <BoundTemplateDraftSection kind="pesquisa_precos" processId={processId} reference="" workspace={(api) => (
+      <DocumentWorkbench
+        kind="pesquisa_precos" processId={processId} title="Pesquisa de Preços" basis="Somente itens aprovados compõem a base de itens do TR." status={api.draft ? "Minuta" : null}
+        draftHash={api.draft?.contentHash ?? null} update={api.update} onOpenStage={onOpenStage} editorFor={api.editorFor} onOpenDetails={api.openDetails} railTop={<>{api.notices}<PriceResearchReviewNotes processId={processId} draftHash={api.draft?.contentHash ?? null} /></>}
+        alerts={api.alerts} minuta={api.minuta}
+      >
+        {api.details}
+        <Disclosure id="pesquisa-cotacoes" open={entryOpen ?? !api.draft} onToggle={setEntryOpen} title="Cotações da pesquisa" hint="Enviar ou colar cotações, conferir a extração e seguir para os Itens Inteligentes.">
+          {entry}
+        </Disclosure>
+        <BudgetDisclosureCard processId={processId} />
       {/* M8 — histórico das importações já registradas: visível com a ingestão ligada ou desligada (somente leitura). */}
       {processId && <IngestionSessionHistory processId={processId} />}
-    </div>
+      </DocumentWorkbench>
+    )} />
   );
 }
