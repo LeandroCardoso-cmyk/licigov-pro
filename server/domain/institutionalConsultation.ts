@@ -64,7 +64,11 @@ export function classifyEvidenceSufficiency(pkg: ContextPackage, opts?: Evidence
   // pergunta, não apenas existir. Uma consulta ao TCE sem NENHUM trecho de jurisprudência, ou a um
   // diploma citado sem NENHUM trecho desse diploma, é "evidência insuficiente ao mérito" — nunca
   // "fundamentada". Pergunta ambígua (sem antecedente) também não tem mérito fundamentável.
-  if (!intentEvidenceSatisfied(pkg)) return "insuficiente";
+  const knowledge = knowledgeOf(pkg);
+  if (!intentEvidenceSatisfied(pkg) && !knowledge?.pinned) return "insuficiente";
+  // Curadoria do Tira-Dúvidas: só dispositivo fixado por tema ou por citação sustenta o selo de maior confiança. Coincidência de
+  // palavras na busca não basta, e aviso que muda o uso da resposta (norma ausente, redação desatualizada) também o impede.
+  if (knowledge) return knowledge.pinned && knowledge.covers && !knowledge.notices.some(n => n.lowersSeal) && opts?.generationTruncated !== true ? "fundamentada" : "parcial";
   const coverageRatio = typeof pkg.metadata.coverageRatio === "number" ? pkg.metadata.coverageRatio : 0;
   const maxPassageScore = typeof pkg.metadata.maxPassageScore === "number"
     ? pkg.metadata.maxPassageScore
@@ -75,6 +79,11 @@ export function classifyEvidenceSufficiency(pkg: ContextPackage, opts?: Evidence
   const generationComplete = opts?.generationTruncated !== true;
   if (evidenceIsSufficient && evidenceIsRelevantToIntent && generationComplete) return "fundamentada";
   return "parcial";
+}
+
+interface KnowledgeForSeal { readonly pinned: boolean; readonly covers: boolean; readonly notices: readonly { readonly text: string; readonly lowersSeal: boolean }[] }
+function knowledgeOf(pkg: ContextPackage): KnowledgeForSeal | null {
+  return (pkg.metadata as { consultationKnowledge?: KnowledgeForSeal }).consultationKnowledge ?? null;
 }
 
 interface ScopeForSeal {
@@ -423,7 +432,7 @@ export function buildConsultationAnswer(params: {
       if (pkg.metadata.topPassageGenericContainer === true) {
         limitations.push("O trecho de maior pontuação veio de uma disposição geral/transitória — pode não ser o dispositivo que trata diretamente da matéria perguntada. Verifique também os demais trechos listados abaixo.");
       }
-      if (!params.generationTruncated && pkg.metadata.topPassageGenericContainer !== true) {
+      if (!params.generationTruncated && pkg.metadata.topPassageGenericContainer !== true && !(knowledgeOf(pkg)?.pinned && knowledgeOf(pkg)?.covers)) {
         limitations.push("Cobertura documental parcial: os trechos recuperados podem não ser o dispositivo mais diretamente aplicável — confirme com a autoridade competente antes de utilizar esta orientação.");
       }
     }
@@ -438,6 +447,9 @@ export function buildConsultationAnswer(params: {
   if (scopeMeta?.municipalNormUnavailableForTenant && !scopeMeta.ambiguous) {
     limitations.push("O acervo institucional desta organização não possui norma municipal vinculada para esta consulta. Confira o cadastro do município do órgão ou solicite a inclusão da norma municipal no acervo institucional.");
   }
+
+  // Avisos da curadoria abrem a lista: a tela mostra o primeiro sem a pessoa precisar expandir.
+  limitations.unshift(...(knowledgeOf(pkg)?.notices ?? []).map(n => n.text));
 
   const answerId = computeAnswerId(params.executionId);
   return {

@@ -175,6 +175,22 @@ function citedDecisions(text: string): Map<string, CitedNorm> {
   return out;
 }
 
+export interface CitedNormMention {
+  readonly key: string; readonly year: number | null; readonly label: string;
+  /** O nome da norma e as palavras que vêm logo depois, sem acento: é onde aparecem o órgão e a esfera. */
+  readonly context: string;
+}
+/** Normas e decisões citadas em um texto ("lei:14133", "acordao:1234"), na ordem em que aparecem e sem repetição. */
+export function citedNorms(text: string): CitedNormMention[] {
+  const t = expandAcronyms(text);
+  const all = normMentions(t);
+  const seen = new Set<string>();
+  return all.map((x, i) => {
+    const after = t.slice(x.end, Math.min(x.end + 45, all[i + 1]?.start ?? Infinity)).split(/[?!;,]|\.\s/)[0]!;
+    return { key: x.key, year: x.year, label: x.label, context: fold(t.slice(x.start, x.end) + after) };
+  }).filter((x) => { const k = `${x.key}|${x.context}`; return !seen.has(k) && !!seen.add(k); });
+}
+
 /** O que pode ficar entre o artigo e o diploma: "art. 75, § 1º, inciso II, alínea a, da Lei…". */
 const SUBDIVISION = /^(?:§+|\d{1,3}[ºo°]?|[ivxlcdm]+|incisos?|al[ií]neas?|["“'‘]?[a-z]["”'’]?|caput|par[áa]grafos?|[úu]nico|e)?$/i;
 /** "arts. 72 e 73 da Lei nº 8.666": o artigo pertence a um diploma, e o número sozinho não basta. */
@@ -252,6 +268,15 @@ export interface TurnReferenceUse {
   readonly excerpts: readonly { readonly locator: string; readonly text: string }[];
 }
 
+/** De onde veio a fonte e o que a pessoa precisa saber antes de citá-la. */
+export interface SourceProvenance {
+  /** "Norma", "Orientação técnica", "Entendimento de tribunal de contas" ou "Norma municipal". */
+  readonly nature: string;
+  /** Endereço oficial; vazio quando o acervo não registra um. */
+  readonly url: string;
+  readonly note: string;
+}
+
 /** O que a tela mostrou naquele momento, guardado junto do snapshot para reabrir sem nova execução. */
 export interface TurnPresentation {
   readonly v: 1;
@@ -266,6 +291,8 @@ export interface TurnPresentation {
   readonly references: readonly TurnReferenceUse[];
   /** A IA foi chamada neste turno? (reabrir nunca chama) */
   readonly aiCalled: boolean;
+  /** Natureza, endereço e situação de cada fonte, por documento. Ausente em turnos anteriores à curadoria. */
+  readonly sourceProvenance?: Readonly<Record<string, SourceProvenance>>;
 }
 
 export function readPresentation(snapshot: string | null): TurnPresentation | null {
@@ -288,7 +315,7 @@ export interface TurnView {
   readonly observations: readonly string[];
   readonly handoff: HandoffDecision | null;
   readonly references: readonly TurnReferenceUse[];
-  readonly sources: readonly { title: string; citation: string; authority: string; jurisdiction: string; version: string; passage: string }[];
+  readonly sources: readonly { title: string; citation: string; authority: string; jurisdiction: string; version: string; passage: string; nature: string; url: string; note: string }[];
   readonly createdAt: string;
 }
 
@@ -308,7 +335,10 @@ export function toTurnView(rec: ConsultationRecord, sources: readonly Consultati
     evidenceSufficiency: p ? p.evidenceSufficiency : rec.status === "limited" ? "insuficiente" : null,
     limitations: p?.limitations ?? (rec.limitationReason ? [rec.limitationReason] : []),
     observations: p?.observations ?? [], handoff: p?.handoff ?? null, references: p?.references ?? [],
-    sources: sources.map((s) => ({ title: s.documentTitle, citation: s.citation, authority: s.authority, jurisdiction: s.jurisdiction, version: s.documentVersion, passage: s.passage })),
+    sources: sources.map((s) => {
+      const from = p?.sourceProvenance?.[s.documentId];
+      return { title: s.documentTitle, citation: s.citation, authority: s.authority, jurisdiction: s.jurisdiction, version: s.documentVersion, passage: s.passage, nature: from?.nature ?? "", url: from?.url ?? "", note: from?.note ?? "" };
+    }),
     createdAt: rec.createdAt,
   };
 }
