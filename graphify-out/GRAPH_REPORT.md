@@ -1,16 +1,16 @@
 # Graph Report - w468  (2027-01-02)
 
 ## Corpus Check
-- 4125 files · ~7,810,247 words
+- 4125 files · ~7,810,275 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 33951 nodes · 88532 edges · 1187 communities (1058 shown, 129 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 871 edges (avg confidence: 0.74)
+- 33951 nodes · 88533 edges · 1187 communities (1058 shown, 129 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 872 edges (avg confidence: 0.74)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b0b447d0`
+- Built from commit: `31dc805b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1206,8 +1206,8 @@
   client/src/components/copilots/CopilotWorkspace.tsx → package.json
 - `diffBlocks()` --indirect_call--> `block()`  [INFERRED]
   server/domain/documentDiff.ts → client/src/components/department-operation/tv/tvState.ts
-- `stackedMapPdf()` --indirect_call--> `part()`  [INFERRED]
-  server/__tests__/fixtures/layoutPdfFixtures.ts → client/src/components/department-operation/tv/tvView.ts
+- `staleMentions()` --indirect_call--> `part()`  [INFERRED]
+  server/domain/technicalPieces.ts → client/src/components/department-operation/tv/tvView.ts
 
 ## Import Cycles
 - 3-file cycle: `server/services/institutionalTemplates/draftFacts.domains.ts -> server/services/registeredFactsService.ts -> server/services/institutionalTemplates/draftFacts.ts -> server/services/institutionalTemplates/draftFacts.domains.ts`

@@ -77,7 +77,7 @@ describe("peças técnicas", () => {
     expect(outdatedPieceReferences({ "pb.referenciaMemorialDescritivo": "memorial.pdf, versão R01", "pb.referenciaCronograma": "cronograma.pdf, versão R01" }, [swapped])).toEqual(["pb.referenciaMemorialDescritivo"]);
   });
   it("nome ou versão contido em outro não é citação da peça antiga", () => {
-    for (const [from, to] of [["1", "1.1"], ["1.0", "1.0.1"], ["R01", "R01-A"]]) {
+    for (const [from, to] of [["1", "1.1"], ["1.0", "1.0.1"], ["R01", "R01-A"], ["1.1", "1"], ["R01-A", "R01"]]) {
       const p = piece(version(H2, { revision: 2 }, { externalVersion: to }), [version(H1, {}, { externalVersion: from })]);
       const body = `Conforme memorial.pdf, versão ${to}.\n${cite(H2).replace("R01", to)}`;
       expect(pieceEmissionIssues(body, [p]), to).toEqual([]);

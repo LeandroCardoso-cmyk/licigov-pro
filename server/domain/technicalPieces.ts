@@ -148,14 +148,20 @@ export function relationMatchesPieces(table: unknown, pieces: readonly Technical
 }
 
 /**
- * Versões que não valem mais (substituídas ou retiradas) citadas pelo nome e pela versão, como nos campos que apontam uma peça no corpo do texto. As citações
- * vigentes saem do texto antes: “versão 1” dentro de “versão 1.1”, ou um nome contido em outro, não é citação da peça antiga.
+ * Versões que não valem mais (substituídas ou retiradas) citadas pelo nome e pela versão, como nos campos que apontam uma peça no corpo do texto. Cada citação
+ * conta uma vez, pela identificação mais longa: “versão 1” dentro de “versão 1.1”, ou um nome contido em outro, não é citação da outra peça.
  */
 function staleMentions(text: string, pieces: readonly TechnicalPiece[]): TechnicalPieceVersion[] {
+  const valid = new Set(activeVersions(pieces).map((v) => words(shortIdentification(v))));
+  const all = pieces.flatMap(versionsOf);
+  const ids = [...new Set([...valid, ...all.map((v) => words(shortIdentification(v)))])].sort((a, b) => b.length - a.length);
+  const stale = new Set<string>();
   // Parágrafos e colunas separados não se juntam numa citação; uma quebra simples de linha dentro dela não a esconde.
-  const valid = activeVersions(pieces).map((v) => words(shortIdentification(v))).sort((a, b) => b.length - a.length);
-  const rest = text.split(/\n\s*\n|\|/).map((part) => valid.reduce((t, v) => { let out = t; while (out.includes(v)) out = out.replace(v, " | "); return out; }, words(part))).join("|");
-  return pieces.flatMap(versionsOf).filter((v) => rest.includes(words(shortIdentification(v))));
+  for (const part of text.split(/\n\s*\n|\|/)) {
+    let rest = words(part);
+    for (const id of ids) while (rest.includes(id)) { rest = rest.replace(id, " | "); if (!valid.has(id)) stale.add(id); }
+  }
+  return all.filter((v) => stale.has(words(shortIdentification(v))));
 }
 /** Campos gravados no processo que ainda apontam uma peça que mudou. */
 export const outdatedPieceReferences = (registered: Readonly<Record<string, unknown>>, pieces: readonly TechnicalPiece[]): string[] =>
