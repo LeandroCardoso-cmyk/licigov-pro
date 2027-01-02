@@ -29,7 +29,7 @@ import { getModelPackage } from "../../services/institutionalTemplates/modelPack
 import { summarizePackageInventory } from "../../services/institutionalTemplates/modelRegistrationService";
 import { ELECTRONIC_BASIS } from "../../services/institutionalTemplates/electronicAuthority";
 import { makeContext, mockUser } from "../helpers/fixtures";
-import { BLL, BLL_CATALOG, E2E_BUDGET_BASE_DATE, SYNTHETIC_PLATFORMS, U_MANAGER, cleanupOrgs, ctxOf, decision, governedFieldsFor, markTemplateOrgLegacy, seedWorld } from "../helpers/institutionalTemplatesE2eWorld";
+import { BLL, BLL_CATALOG, E2E_BUDGET_BASE_DATE, SYNTHETIC_PLATFORMS, U_MANAGER, cleanupOrgs, ctxOf, decision, governedFieldsFor, markTemplateOrgLegacy, publishBllModel, seedWorld } from "../helpers/institutionalTemplatesE2eWorld";
 import { createHash } from "node:crypto";
 
 const DB = process.env.DATABASE_URL;
@@ -191,6 +191,7 @@ describe.skipIf(!DB)("LICIGOV-FAST (MySQL real)", () => {
   it("FAST-6 (M8-UX-GOV-001) — fontes governadas SEM digitar autoridade/cargo/ato: orçamento, TR, itens e Perfil gravados com o usuário autenticado; replay; ato parcial recusado; RBAC; isolamento", async () => {
     const o = BASE_ORG + orgSeq++; ORGS.push(o);
     const w = await seedWorld(conn, o, "fast6", { flagOn: true });
+    await publishBllModel(o, 1, key);   // o regime dos itens só é registrado com o modelo de Edital vinculado de verdade
     const gov = (role = "manager") => tpl(o, role).governed;
     const dk = key("disc");
     const disc = (over: Record<string, unknown> = {}, role = "manager") => gov(role).recordBudgetDisclosure({ processId: w.processId, disclosure: "sigiloso", confirm: true, idempotencyKey: dk, expectedRevision: 0, ...over } as any) as Promise<any>;

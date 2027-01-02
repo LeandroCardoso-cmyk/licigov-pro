@@ -43,6 +43,9 @@ vi.mock("../../db/procurement", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getProcess: vi.fn(async (processId: string, organizationId: number) => (processId === "P1" && organizationId === 1 ? { id: "P1", organizationId: 1 } : null)),
 }));
+// O vínculo real do modelo é provado em MySQL (mei-doc-journey-01-mysql-smoke); aqui só a autoridade do ato.
+vi.mock("../../services/institutionalTemplates/editalCatalogLoader", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), assertBoundEditalCatalog: vi.fn(async () => undefined) }));
+vi.mock("../../services/editalScopeService", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), editalBoundaryParams: vi.fn(async () => ({ modality: null, form: null, platform: null })) }));
 vi.mock("../../services/institutionalTemplates/decisionRecorder", async () => {
   const { validateDecisionRequest } = await import("../../domain/institutionalDecision");
   const { TemplateWorkflowError } = await import("../../services/institutionalTemplates/errors");
@@ -136,7 +139,8 @@ describe("M8-UX-GOV-001 — escrita governada sem redigitar autoridade", () => {
     const fields = { catalogVersion: "cat-v1", fields: { x: 1 } };
     await c.governed.recordProcessFields({ processId: "P1", source: "TR", ...fields, ...act() });
     await c.governed.recordCertameConfig({ processId: "P1", source: "CERTAME_CONFIG", ...fields, note: "Decidido na reunião de planejamento.", ...act() });
-    await c.governed.recordItemsParticipation({ processId: "P1", catalogVersion: "cat-v1", participation: { default: "AMPLA" }, ...act() });
+    await c.governed.recordItemsParticipation({ processId: "P1", catalogVersion: "cat-v1", participation: { default: "AMPLA" }, note: undefined, ...act() });
+    expect(captured.at(-1)!.input.rationale, "sem campo próprio, nada vira fundamento").toBeNull();
     await c.governed.recordOrganizationFields({ source: "POLICY", ...fields, ...act() });
     await c.governed.recordLicitacoesProfile({ catalogVersion: "cat-v1", defaults: [], ...act() });
     await c.governed.recordBudgetBaseDate({ processId: "P1", catalogVersion: "cat-v1", baseDate: "2026-09-30", ...act() });

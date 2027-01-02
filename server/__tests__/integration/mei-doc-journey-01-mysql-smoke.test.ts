@@ -32,7 +32,11 @@ vi.mock("../../storage", async (orig) => ({
 import { runMigrations, validateSchema } from "../../bootstrap";
 import { approveAndActivateReferenceSet, installGovernedLegalReferenceV1, installGovernedLegalReferenceV2 } from "../../db/legalReference";
 import { draftContentHash } from "../../domain/generatedDocument";
-import { MEI_EXCLUSIVE_REGIME as MEI, ME_EPP_EXCLUSIVE_REGIME as MEEPP } from "../../domain/institutionalTemplates/meiExclusivity";
+import { MEI_EXCLUSIVE_REGIME as MEI, ME_EPP_EXCLUSIVE_REGIME as MEEPP, RESERVED_QUOTA_REGIME } from "../../domain/institutionalTemplates/meiExclusivity";
+import { PARTICIPATION_CHECK_PATH } from "../../domain/institutionalTemplates/participationGovernance";
+import { GOVERNED_FIELDS_SCHEMA, encodeGovernedPayload } from "../../domain/institutionalTemplates/governedSources";
+import { recordHumanDecision } from "../../services/institutionalTemplates/decisionRecorder";
+import { GOVERNED_DECISION_TYPE, GOVERNED_OUTCOME, GOVERNED_SUBJECT_TYPE, readGovernedRecord } from "../../services/institutionalTemplates/governedFieldsStore";
 import { computeManifestHashesV2, LEGAL_REFERENCE_V2_META } from "../../domain/legalReference/manifestV2";
 import { institutionalTemplatesRouter } from "../../routers/institutionalTemplatesRouter";
 import { procurementItemsRouter } from "../../routers/procurementItemsRouter";
@@ -63,7 +67,6 @@ const OPEN = "Ampla participação, com os benefícios da LC nº 123/2006";
 const WHY = "Justificativa sintética: política local de estímulo ao microempreendedor individual.";
 const DATES: Record<string, unknown> = {
   "controle.dataDivulgacaoPrevista": "2027-02-01", "processo.dataInicioRecebimentoPropostas": "2027-02-02T09:00", "processo.dataFimRecebimentoPropostas": "2027-02-19", "processo.dataAbertura": "2027-02-20",
-  "decisao.exclusivoMeEpp": false, "decisao.cotaReservada": false,
 };
 
 /** Concorrência para bem especial, definida por Termo de Referência (combinação coerente com as regras do modelo). */
@@ -165,10 +168,10 @@ async function setField(p: P, name: string, value: unknown): Promise<void> {
   await savePlan(p, st, { [section.source]: { [f.path]: toFormValue(f, value as any) } });
 }
 const state = (p: P, role = "manager"): Promise<any> => proc(p.org, role).itemsParticipation({ processId: p.processId, ...p.ws } as any);
-async function record(p: P, participation: Record<string, unknown>, o: { note?: string; role?: string; org?: number; revision?: number; idem?: string } = {}): Promise<any> {
+async function record(p: P, participation: Record<string, unknown>, o: { note?: string; role?: string; org?: number; revision?: number; idem?: string; extra?: object } = {}): Promise<any> {
   const st = await state(p);
   return tpl(o.org ?? p.org, o.role).governed.recordItemsParticipation({
-    confirm: true, idempotencyKey: o.idem ?? key("part"), expectedRevision: o.revision ?? st.revision, catalogVersion: st.catalogVersion, processId: p.processId, participation, ...(o.note === undefined ? {} : { note: o.note }),
+    confirm: true, idempotencyKey: o.idem ?? key("part"), expectedRevision: o.revision ?? st.revision, catalogVersion: st.catalogVersion, processId: p.processId, participation, ...(o.note === undefined ? {} : { note: o.note, rationale: o.note }), ...(o.extra ?? {}),
   } as any);
 }
 /** Compõe; havendo minuta, RECOMPÕE com o hash exato do texto visto (como a tela faz). */
@@ -186,6 +189,23 @@ const emit = async (p: P): Promise<any> => {
 };
 /** Item pela posição em ITEMS (a ordem canônica é a da pesquisa, não a do texto). */
 const itemKey = async (p: P, n: number): Promise<string> => (await state(p)).items.find((i: any) => i.description === ITEMS[n - 1].description).key;
+/** Muda a quantidade de um item pela rota da tela. */
+async function setQty(p: P, n: number, quantity: number): Promise<void> {
+  const ws: any = await itemsApi(p.org).workspace({ processId: p.processId } as any);
+  const it = ws.items.find((i: any) => i.description === ITEMS[n - 1].description);
+  await itemsApi(p.org).setQuantities({ processId: p.processId, reason: "Ajuste sintético", idempotencyKey: key("qty"), changes: [{ itemId: it.id, expectedRevision: it.revision, mode: "informed", quantity }] } as any);
+}
+const rawRecord = (p: P) => readGovernedRecord(p.org, "PROCESS", p.processId, BLL.catalog as any) as Promise<any>;
+/** Registro como o build ANTERIOR gravava: marcações do certame e regime, sem a conferência do servidor. */
+async function recordLegacy(p: P, marks: Record<string, unknown>, participation: Record<string, unknown>): Promise<void> {
+  const cur = await rawRecord(p);
+  const { [PARTICIPATION_CHECK_PATH]: _check, ...items } = cur.raw.sections?.ITEMS ?? {};
+  const { evidence } = encodeGovernedPayload(GOVERNED_FIELDS_SCHEMA, { ...cur.raw, sections: { ...cur.raw.sections, ITEMS: { ...items, ...marks } }, participation } as any);
+  await recordHumanDecision(ctxOf(p.org), {
+    subjectType: GOVERNED_SUBJECT_TYPE.PROCESS, decisionType: GOVERNED_DECISION_TYPE.PROCESS, outcome: GOVERNED_OUTCOME.PROCESS, mode: "revision",
+    subjectId: p.processId, evidence, act: { confirm: true, idempotencyKey: key("leg"), decision: decision() } as any, expectedRevision: cur.revision,
+  } as any);
+}
 const flat = (s: string) => s.replace(/\*\*/g, "").replace(/\s+/g, " ");
 
 const BLL = getModelPackageVersion("EDITAL_PREGAO_ELETRONICO_BLL", "1.0.1-draft.mei1")!;
@@ -251,7 +271,7 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
     const revision = (await state(a)).revision, idem = key("once");
     const first = await record(a, choice, { note: WHY, revision, idem });
     expect((await record(a, choice, { note: WHY, revision, idem })).decision.id).toBe(first.decision.id);
-    await expect(record(a, { default: MEEPP }, { note: WHY, revision })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(record(a, { ...choice, byItem: { [k1]: MEEPP, [k2]: MEEPP } }, { revision })).rejects.toMatchObject({ code: "CONFLICT" });
     const st = await state(a);
     expect(st.revision).toBe(revision + 1);
     expect(st.mei.state).toBe("OK");
@@ -260,21 +280,16 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
     expect(JSON.stringify(first.decision)).toContain(WHY);
   }, 120_000);
 
-  it("Edital: quadro por item, cláusula de MEI e cobrança da cláusula de ME/EPP que faltava; depois, minuta atual", async () => {
-    await generate(a);
-    const pending = await review(a);
-    expect(pending.status).toBe("BLOCKED");
-    expect(pending.issues.map((i: any) => i.code)).toEqual(["PARTICIPATION_CLAUSE_MISMATCH"]);
-    expect(await emit(a)).toMatch(/PRECONDITION_FAILED.*PARTICIPATION_CLAUSE_MISMATCH.*exclusividade de ME\/EPP/);
-    // A cláusula de ME/EPP segue com decisão própria do certame (contrato anterior): a pessoa a corrige onde ela vive.
-    await setField(a, "decisao.exclusivoMeEpp", true);
-    await certame(a, { "decisao.exclusivoMeEpp": true });   // abrangência da exclusividade, pedida pelo próprio Edital
+  it("Edital: quadro por item e as duas cláusulas de exclusividade saem da mesma decisão, sem segunda marcação no certame", async () => {
+    const st = await preparation(a);
+    expect(JSON.stringify(st.sections), "nenhum campo editável repete a decisão de Itens").not.toMatch(/"name":"(decisao\.exclusivoMeEpp|decisao\.cotaReservada|participacao\.abrangenciaExclusividadeMeEpp)"/);
     const g = await generate(a);
     expect(g.generationMode).toBe("INSTITUTIONAL_TEMPLATE");
     const t = flat(await draft(a));
     expect(t).toContain(MEI01_CLAUSE_TITLE);
     expect(t).toContain("art. 48, inciso IV, da Lei Complementar nº 123/2006, incluído pela Lei Complementar nº 238/2026");
     for (const r of [MEI, MEEPP, OPEN]) expect(t).toContain(r);
+    expect(t).toContain(`nos itens identificados no quadro de itens como "${MEEPP}"`);
     expect(await review(a)).toMatchObject({ status: "PASSED", issues: [] });
   }, 180_000);
 
@@ -373,7 +388,7 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
       ["EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "eletronico", platform: "compras_gov" }],
       ["EDITAL_CONCORRENCIA_PRESENCIAL", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "presencial" }],
       ["EDITAL_CONCORRENCIA_PRESENCIAL", "1.0.1-draft.dr01.port04.mei1", { modality: "concorrencia", form: "presencial" }, true]] as [string, string, P["ws"], true?][]) {
-      const p = await prepare(`mei-${k.slice(-6).toLowerCase()}${obra ? "-pb" : ""}`, getModelPackageVersion(k, version)!, ws, { items: [ITEMS[0]] });
+      const p = await prepare(`mei-${k.slice(-6).toLowerCase()}${obra ? "-pb" : ""}`, getModelPackageVersion(k, version)!, ws);
       if (obra) p.pb = await seedOfficialPb(p);
       await certame(p, k.startsWith("EDITAL_CONCORRENCIA") ? { ...CONCORRENCIA, ...(obra ? { "processo.naturezaObjeto": "obra", "controle.documentoDefinicaoObjeto": "Projeto Básico" } : {}) } : {});
       // Nas Concorrências as datas de publicação são opcionais na minuta: sem elas a MEI é recusada; com a data prevista, é aceita.
@@ -385,14 +400,116 @@ describe.skipIf(!DB)("MEI-DOC-JOURNEY-01 — decisão única em Itens até o Edi
           IDENTITY: { agenteContratacaoNome: "Agente Sintético Lima" }, ...(obra ? { POLICY: { prazoPlanilhasReadequadas: { amount: "2", unit: "businessDay" } } } : {}),   // prazo próprio de obra, do Perfil do órgão
         });
       }
-      await record(p, { default: MEI }, { note: WHY });
+      await record(p, { default: OPEN, byItem: { [await itemKey(p, 1)]: MEI, [await itemKey(p, 2)]: MEEPP } }, { note: WHY });
       await generate(p);
       const t = flat(await draft(p));
       expect(t, k).toContain(MEI01_CLAUSE_TITLE);
-      expect(t, k).toContain(MEI);
+      for (const r of [MEI, MEEPP, OPEN]) expect(t, `${k}: ${r}`).toContain(r);
+      expect(t, k).toContain(`nos itens identificados no quadro de itens como "${MEEPP}"`);   // alcance derivado de Itens
       if (k.startsWith("EDITAL_CONCORRENCIA")) expect(t, k).toContain(`ANEXO I — ${obra ? "PROJETO BÁSICO" : "TERMO DE REFERÊNCIA"}`);   // Anexo I da PORT-04 intacto
       const out = await emit(p);   // decisão vigente, quadro e cláusula coerentes: a emissão estrita passa neste banco sintético
       expect(out, `${k} ${((await draft(p)).match(/\[REVISAR[^\]]*\]/g) ?? []).join(" | ")}`).toBe("EMITIDO");
     }
   }, 240_000);
+
+  // ── PARTICIPATION-GOVERNANCE-CLOSURE-01 ────────────────────────────────────────────────────────────────────────────────────────────────
+  let d: P;
+  it("modelo BLL distribuído (1.0.1): sem marcação no certame, regime só de Itens, emissão estrita passa", async () => {
+    d = await prepare("gov-d", getModelPackageVersion("EDITAL_PREGAO_ELETRONICO_BLL", "1.0.1-draft")!, WS_BLL);
+    await certame(d);
+    await record(d, { default: OPEN, byItem: { [await itemKey(d, 1)]: MEEPP, [await itemKey(d, 2)]: MEEPP } });   // item 3 acima do limite: aberta não pede texto
+    await generate(d);
+    const t = flat(await draft(d));
+    expect(t).toContain(`nos itens identificados no quadro de itens como "${MEEPP}"`);
+    expect(t).not.toMatch(/\[REVISAR: (?!narrativa)/);   // só os trechos redigidos pela pessoa, como antes
+    expect(await review(d)).toMatchObject({ status: "PASSED", issues: [] });
+    expect(await emit(d)).toBe("EMITIDO");
+  }, 180_000);
+
+  it("resíduo (a): item aberto que passou a caber no limite pede o fundamento; a mesma opção é aceita de novo e nada se perde", async () => {
+    const p = await prepare("gov-a", getModelPackageVersion("EDITAL_PREGAO_ELETRONICO_BLL", "1.0.1-draft")!, WS_BLL);
+    await certame(p);
+    await setQty(p, 3, 2);
+    const choice = { default: OPEN, byItem: { [await itemKey(p, 1)]: MEEPP, [await itemKey(p, 2)]: MEEPP } };
+    await record(p, choice);
+    await generate(p);
+    await setQty(p, 3, 3);   // continua acima do limite: mudança que não altera a decisão
+    expect((await state(p)).review).toMatchObject({ issues: [], warnings: [] });
+    // Dentro do limite: preço de 137.634,37 não cabe; o item 2 (850,00 × 100) aberto é que passa a caber.
+    await setQty(p, 2, 200);   // 170.000,00: exclusiva acima do limite — resíduo (b)
+    const over = await state(p);
+    expect(over.review.issues.join(" ")).toMatch(/170\.000,00 acima do limite de R\$ 137\.634,36/);
+    expect(over.participation).toMatchObject(choice);   // a decisão anterior não é apagada nem trocada
+    expect(await emit(p)).toMatch(/PRECONDITION_FAILED.*regimeParticipacao/);
+    await expect(record(p, choice)).rejects.toThrow(/acima do limite/);
+    await expect(record(p, { default: OPEN, byItem: { [await itemKey(p, 1)]: MEEPP } })).resolves.toBeTruthy();   // aberta acima do limite: sem texto
+    expect((await state(p)).review.issues).toEqual([]);
+    await setQty(p, 2, 100);   // voltou a caber
+    const st = await state(p);
+    expect(st.review.issues).toHaveLength(1);
+    expect(st.review.issues[0]).toMatch(/85\.000,00 está dentro do limite.*art\. 49/);
+    await generate(p);   // pendência não impede a minuta nem a exportação
+    expect(flat(await draft(p))).toContain("[REVISAR: Regime de participação (derivado) não informado]");
+    await proc(p.org).exportDocument({ processId: p.processId, kind: "edital", format: "docx" } as any);
+    expect(await emit(p)).toMatch(/PRECONDITION_FAILED/);
+    const same = { default: OPEN, byItem: { [await itemKey(p, 1)]: MEEPP } };
+    await expect(record(p, same)).rejects.toThrow(/art\. 49/);
+    await expect(record(p, same, { extra: { note: "Observação comum com mais de vinte caracteres." } })).rejects.toThrow(/art\. 49/);
+    await expect(record(p, same, { extra: { decision: decision({ reason: "Registro conforme despacho administrativo sintético." }) } })).rejects.toThrow(/art\. 49/);
+    await record(p, same, { note: WHY });
+    const ok = await state(p);
+    expect(ok.review).toMatchObject({ issues: [], rationale: WHY });
+    await generate(p);
+    expect(await review(p)).toMatchObject({ status: "PASSED", issues: [] });
+    expect(await emit(p)).toBe("EMITIDO");
+  }, 240_000);
+
+  it("resíduo (c): modelo forjado, antigo ou inexistente, rota comum, campo derivado e conferência forjada são recusados; duas gravações simultâneas, uma vale", async () => {
+    const p = await prepare("gov-c", getModelPackageVersion("EDITAL_PREGAO_ELETRONICO_BLL", "1.0.1-draft")!, WS_BLL);
+    await certame(p);
+    const st = await state(p), before = (await rawRecord(p)).revision;
+    const base = () => ({ confirm: true as const, idempotencyKey: key("forja"), expectedRevision: before, processId: p.processId, note: WHY });
+    for (const v of [BLL.catalog.version, "catalogo-inexistente"]) {
+      await expect(tpl(p.org).governed.recordItemsParticipation({ ...base(), catalogVersion: v, participation: { default: OPEN }, rationale: WHY } as any), v).rejects.toThrow(/EDITAL_MODEL_MISMATCH/);
+    }
+    const generic = (extra: object) => tpl(p.org).governed.recordProcessFields({ ...base(), catalogVersion: st.catalogVersion, decision: decision(), source: "ITEMS", fields: {}, ...extra } as any);
+    await expect(generic({ participation: { default: OPEN } })).rejects.toThrow();
+    for (const f of ["decisoes.exclusivoMeEpp", "decisoes.cotaReservada", PARTICIPATION_CHECK_PATH]) await expect(generic({ fields: { [f]: true } }), f).rejects.toThrow();
+    for (const role of ["operator", "viewer"]) await expect(record(p, { default: OPEN }, { note: WHY, role })).rejects.toThrow();
+    expect((await rawRecord(p)).revision).toBe(before);
+    const both = await Promise.allSettled([record(p, { default: OPEN }, { note: WHY, revision: before }), record(p, { default: OPEN, byItem: { [await itemKey(p, 1)]: MEEPP } }, { note: WHY, revision: before })]);
+    expect(both.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((await rawRecord(p)).revision).toBe(before + 1);
+  }, 180_000);
+
+  it("registro antigo com marcações divergentes: nada é escolhido, minuta sai, emissão espera; decidir em Itens resolve e o antigo fica no histórico", async () => {
+    const p = await prepare("gov-l", getModelPackageVersion("EDITAL_PREGAO_ELETRONICO_BLL", "1.0.1-draft")!, WS_BLL);
+    await certame(p);
+    const choice = { default: OPEN, byItem: { [await itemKey(p, 1)]: MEEPP, [await itemKey(p, 2)]: MEEPP } };
+    await recordLegacy(p, { "decisoes.exclusivoMeEpp": false, "decisoes.cotaReservada": false }, choice);
+    const st = await state(p);
+    expect(st.review.issues).toEqual([expect.stringMatching(/decisões antigas do certame diziam que não/)]);
+    await generate(p);
+    expect(flat(await draft(p))).toContain("[REVISAR: Regime de participação (derivado) não informado]");
+    expect(await emit(p)).toMatch(/PRECONDITION_FAILED/);
+    await record(p, choice);
+    expect((await state(p)).review.issues).toEqual([]);
+    expect((await rawRecord(p)).raw.sections.ITEMS).toMatchObject({ "decisoes.exclusivoMeEpp": false });   // dado antigo preservado, sem efeito
+    await generate(p);
+    expect(await emit(p)).toBe("EMITIDO");
+    // Antigo e coerente: segue valendo sem pedir nada.
+    const q = await prepare("gov-k", getModelPackageVersion("EDITAL_PREGAO_ELETRONICO_BLL", "1.0.1-draft")!, WS_BLL);
+    await certame(q);
+    await recordLegacy(q, { "decisoes.exclusivoMeEpp": true, "decisoes.cotaReservada": false }, { default: OPEN, byItem: { [await itemKey(q, 1)]: MEEPP, [await itemKey(q, 2)]: MEEPP } });
+    expect((await state(q)).review.issues).toEqual([]);
+    await generate(q);
+    expect(await emit(q)).toBe("EMITIDO");
+  }, 240_000);
+
+  it("cota reservada escolhida em Itens acende a própria cláusula e mantém a trava de divisibilidade que o modelo já tinha", async () => {
+    const p = await prepare("gov-q", getModelPackageVersion("EDITAL_PREGAO_ELETRONICO_BLL", "1.0.1-draft")!, WS_BLL);
+    await record(p, { default: RESERVED_QUOTA_REGIME }, { note: WHY });
+    const st = await preparation(p);
+    expect(JSON.stringify(st)).toMatch(/percentualCotaReservada|divis[ií]vel/i);
+  }, 120_000);
 });

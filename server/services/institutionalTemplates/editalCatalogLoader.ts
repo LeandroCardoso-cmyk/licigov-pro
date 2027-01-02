@@ -21,6 +21,17 @@ export type TrParamCatalogResult =
   | { readonly status: "OK"; readonly catalog: VariableCatalog2; readonly via: "BOUND_REVISION" | "SINGLE_CATALOG" | "TR_MODEL"; readonly revisionId?: string }
   | { readonly status: "UNAVAILABLE"; readonly reason: string };
 
+/** Catálogos das revisões de Edital com vínculo vigente no órgão. */
+async function activeEditalCatalogVersions(ports: NonNullable<BridgeDeps["ports"]>, organizationId: OrgId): Promise<Set<string>> {
+  const versions = new Set<string>();
+  for (const b of await ports.repository.listBindings(organizationId, { documentKind: "edital", activeOnly: true })) {
+    if (!b.pinnedRevisionId) continue;
+    const revision = await ports.repository.getRevision(organizationId, b.pinnedRevisionId);
+    if (revision && revision.organizationId === organizationId) versions.add(revision.variableCatalogVersion);
+  }
+  return versions;
+}
+
 export async function loadEditalCatalog(deps: BridgeDeps, organizationId: OrgId, params: EditalBoundaryParams): Promise<EditalCatalogResult> {
   if (!deps.ports) return { status: "UNAVAILABLE", reason: "módulo de modelos institucionais não integrado nesta instalação" };
   if (!(await deps.ports.enablement.isEnabled(organizationId))) return { status: "UNAVAILABLE", reason: "modelos institucionais não habilitados para esta organização" };
@@ -35,18 +46,23 @@ export async function loadEditalCatalog(deps: BridgeDeps, organizationId: OrgId,
   if (resolution.status === "CONFLICT" || resolution.status === "INVALID") return { status: "UNAVAILABLE", reason: "vínculo do modelo do Edital em conflito ou inválido" };
 
   // Sem binding exato: só aceita quando os vínculos vigentes concordam em UM catálogo v2.
-  const bindings = await deps.ports.repository.listBindings(organizationId, { documentKind: "edital", activeOnly: true });
-  const versions = new Set<string>();
-  for (const b of bindings) {
-    if (!b.pinnedRevisionId) continue;
-    const revision = await deps.ports.repository.getRevision(organizationId, b.pinnedRevisionId);
-    if (revision && revision.organizationId === organizationId) versions.add(revision.variableCatalogVersion);
-  }
+  const versions = await activeEditalCatalogVersions(deps.ports, organizationId);
   if (versions.size === 0) return { status: "UNAVAILABLE", reason: "nenhum modelo institucional de Edital vigente para esta organização", noEditalModel: true };
   if (versions.size > 1) return { status: "UNAVAILABLE", reason: "há modelos de Edital com catálogos diferentes: informe os parâmetros do Edital para escolher o modelo" };
   const catalog = deps.ports.catalog.byVersion([...versions][0]);
   if (!catalog || !isCatalogV2(catalog)) return { status: "UNAVAILABLE", reason: "catálogo tpl-catalog/2 indisponível" };
   return { status: "OK", catalog, via: "SINGLE_CATALOG" };
+}
+
+/**
+ * PARTICIPATION-GOVERNANCE-CLOSURE-01 — a versão do modelo que o cliente informa ao registrar o regime tem de ser a do Edital vinculado DESTE
+ * processo (ou, sem parâmetros que o definam, a de um vínculo vigente do órgão). Modelo antigo, de outro órgão ou inexistente ⇒ recusa.
+ */
+export async function assertBoundEditalCatalog(deps: BridgeDeps, organizationId: OrgId, params: EditalBoundaryParams, catalogVersion: string): Promise<void> {
+  const refuse = () => { throw new TRPCError({ code: "PRECONDITION_FAILED", message: "EDITAL_MODEL_MISMATCH: o modelo de Edital informado não é o vinculado a este processo; recarregue os Itens da contratação" }); };
+  const loaded = await loadEditalCatalog(deps, organizationId, params);
+  if (loaded.status === "OK") { if (loaded.catalog.version !== catalogVersion) refuse(); return; }
+  if (loaded.noEditalModel || !deps.ports || !(await activeEditalCatalogVersions(deps.ports, organizationId)).has(catalogVersion)) refuse();
 }
 
 /**

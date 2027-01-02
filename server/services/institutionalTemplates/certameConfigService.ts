@@ -22,6 +22,7 @@ import { loadContextReuse } from "./editalContextReuse";
 import { describeVariable } from "./editalPreparationService";
 import { isDeferredPublication } from "../../domain/institutionalTemplates/variableCatalog2";
 import { budgetAllocationView, equivalentBudgetDigests, renderBudgetAllocationBlock, type BudgetAllocationView } from "../../domain/institutionalTemplates/budgetAllocation";
+import { legacyMarksOf, readParticipationCheck, reviewParticipation } from "../../domain/institutionalTemplates/participationGovernance";
 import { brasiliaDateIso } from "../../domain/brazilianDateTime";
 import { assessLc123ForProcessItems, type ProcessLc123State } from "../lc123ExclusivityService";
 import { projectPublicationSchedule, type PublicationReadiness, type PublicationScheduleProjection } from "../../domain/institutionalTemplates/publicationSchedule";
@@ -111,6 +112,11 @@ export type ItemsParticipationState =
     /** MEI-DOC-JOURNEY-01 — opção facultativa do art. 48, IV: o modelo em uso tem a cláusula? a opção registrada continua válida? */
     readonly mei: { readonly regime: string | null; readonly state: "NOT_USED" | "OK" | "BLOCKED"; readonly issues: readonly string[] };
     /**
+     * PARTICIPATION-GOVERNANCE-CLOSURE-01 — conferência da decisão registrada com os fatos atuais (inclui a opção por MEI). `issues` impedem a
+     * emissão; `warnings` só informam. `rationale` é o fundamento já escrito pela pessoa, para consulta e reuso na reconferência.
+     */
+    readonly review: { readonly issues: readonly string[]; readonly warnings: readonly string[]; readonly rationale: string | null };
+    /**
      * LC 123, arts. 48/49 (redação da LC 147 ou da LC 238, pela data do cronograma) por item — APOIO à decisão: nada é decidido nem
      * gravado; a exclusividade facultativa de MEI nunca é escolhida pelo sistema. null = avaliação indisponível (nunca bloqueia).
      */
@@ -149,6 +155,10 @@ export async function getItemsParticipationState(deps: BridgeDeps, organizationI
   const participation = processRec?.payload.participation ?? null;
   const facts = await loadParticipationFacts({ organizationId, processId, sections: processRec?.raw.sections, context: ctx });
   const mei = facts ? assessMeiParticipation(participation, facts, participation?.meiBasis ?? null) : ({ state: "NOT_USED" } as const);
+  const itemsSection = processRec?.raw.sections?.ITEMS;
+  const check = readParticipationCheck(itemsSection);
+  const governed = facts ? reviewParticipation(participation, facts, check, legacyMarksOf(itemsSection)) : { blocking: [], warnings: [] };
+  const issues = [...(mei.state === "BLOCKED" ? mei.issues : []), ...governed.blocking].map((i) => i.message);
   const lc123 = await processLc123(deps, organizationId, processId, params, ctx).catch(() => null);
   return {
     status: "READY", catalogVersion: catalog.version, revision: processRec?.revision ?? 0, participation: processRec?.payload.participation ?? null,
@@ -156,9 +166,10 @@ export async function getItemsParticipationState(deps: BridgeDeps, organizationI
     items: ctx.items.map((it, i) => ({ key: it.key, ordinal: it.ordinal, description: it.description.value ?? null, lotCode: items[i].lotCode, regime: effectiveRegime(participation, items[i]) })),
     dispute: facts?.dispute.state === "OK" ? { unit: facts.dispute.unit, reason: null } : { unit: null, reason: facts?.dispute.reason ?? null },
     mei: { regime: regimes.includes(MEI_EXCLUSIVE_REGIME) ? MEI_EXCLUSIVE_REGIME : null, state: mei.state, issues: mei.state === "BLOCKED" ? mei.issues.map((i) => i.message) : [] },
+    review: { issues, warnings: governed.warnings.map((i) => i.message), rationale: check?.rationale ?? null },
     derived: {
       formaJulgamento: forma.state === "OK" ? { state: "OK", value: forma.value } : forma.state === "AMBIGUOUS" ? { state: "AMBIGUOUS", reason: forma.reason } : { state: "EMPTY" },
-      regime: mei.state === "BLOCKED" ? { state: "INVALID", reason: mei.issues.map((i) => i.message).join(" ") } : reg.state === "OK" ? { state: "OK", value: reg.value, combined: reg.combined } : { state: reg.state, reason: reg.reason },
+      regime: issues.length ? { state: "INVALID", reason: issues.join(" ") } : reg.state === "OK" ? { state: "OK", value: reg.value, combined: reg.combined } : { state: reg.state, reason: reg.reason },
     },
   };
 }
