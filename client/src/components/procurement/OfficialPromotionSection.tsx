@@ -11,6 +11,7 @@ import { promotionErrorPlan } from "./generationFollowUp";
 import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { canOfferEmission, isOtherWrite, summaryDescribesReview } from "./emissionGate";
 import ProcessLegalOpinionPanel from "./ProcessLegalOpinionPanel";
+import EditalAnnexPackagePanel from "./EditalAnnexPackagePanel";
 
 /**
  * C.4B.1/C.4B.2 — OfficialPromotionSection (DFD/ETP/TR/Edital — DFD desde o PROMPT 15.2).
@@ -38,7 +39,7 @@ export type ReviewSnapshot = {
 
 export type OfficialPromotionSectionProps = {
   processId?: string;
-  kind: "dfd" | "etp" | "tr" | "edital";
+  kind: "dfd" | "etp" | "tr" | "projeto_basico" | "edital";
   /** PROMPT 15.2 — rascunho de origem IMPORTADA: emitir cria uma versão oficial NOVA, datada agora (nunca retroativa). */
   importedDraft?: boolean;
   /** C.4B.2 — conteúdo+hash EXATOS do rascunho persistido (query reviewableDraft), carregado na workspace. */
@@ -49,7 +50,7 @@ export type OfficialPromotionSectionProps = {
   templateReviewBlockers?: readonly string[];
 };
 
-const KIND_LABEL: Record<string, string> = { dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital" };
+const KIND_LABEL: Record<string, string> = { dfd: "DFD", etp: "ETP", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital" };
 
 export default function OfficialPromotionSection({ processId = "", kind, reviewSnapshot, hasUnsavedEdits = false, templateReviewBlockers = [], importedDraft = false }: OfficialPromotionSectionProps) {
   const utils = trpc.useUtils();
@@ -372,6 +373,8 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
         documentType={kind}
         consolidatedEdital={kind === "edital"}
       />
+      {/* PB-DOC-JOURNEY-01 — documento do Anexo I e peças técnicas do Edital emitido, baixados ao lado. */}
+      {enabled && kind === "edital" && businessDomain === "processo_licitatorio" && <EditalAnnexPackagePanel processId={processId} />}
 
       {/* INTEGRATION-FINAL-02 — parecer sobre a versão emitida (só processo licitatório; a Direta tem o próprio painel). */}
       {enabled && businessDomain === "processo_licitatorio" && <ProcessLegalOpinionPanel processId={processId} kind={kind} kindLabel={KIND_LABEL[kind] ?? kind} />}

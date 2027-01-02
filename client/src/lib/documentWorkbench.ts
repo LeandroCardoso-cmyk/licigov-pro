@@ -4,7 +4,7 @@
  */
 import type { ProcessReviewData, ReviewRowView } from "@/components/procurement/ProcessReviewPanel";
 
-export type WorkbenchKind = "dfd" | "etp" | "pesquisa_precos" | "tr" | "edital";
+export type WorkbenchKind = "dfd" | "etp" | "pesquisa_precos" | "tr" | "projeto_basico" | "edital";
 export interface CurrencyChangeView { readonly key: string; readonly label: string }
 export interface DocumentCurrencyView {
   readonly kind: WorkbenchKind; readonly label: string;
@@ -18,9 +18,9 @@ export interface DocumentCurrencyView {
   readonly notes?: ReadonlyArray<{ readonly code: string; readonly text: string; readonly excerpt: string | null; readonly document: WorkbenchKind | null }>;
 }
 
-export const SHORT_LABEL: Readonly<Record<WorkbenchKind, string>> = { dfd: "DFD", etp: "ETP", pesquisa_precos: "Pesquisa de Preços", tr: "TR", edital: "Edital" };
-export type WorkbenchStage = "dfd" | "etp" | "price" | "tr" | "edital";
-export const STAGE_OF: Readonly<Record<WorkbenchKind, WorkbenchStage>> = { dfd: "dfd", etp: "etp", pesquisa_precos: "price", tr: "tr", edital: "edital" };
+export const SHORT_LABEL: Readonly<Record<WorkbenchKind, string>> = { dfd: "DFD", etp: "ETP", pesquisa_precos: "Pesquisa de Preços", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital" };
+export type WorkbenchStage = "dfd" | "etp" | "price" | "tr" | "projeto_basico" | "edital";
+export const STAGE_OF: Readonly<Record<WorkbenchKind, WorkbenchStage>> = { dfd: "dfd", etp: "etp", pesquisa_precos: "price", tr: "tr", projeto_basico: "projeto_basico", edital: "edital" };
 
 /** Situação do rascunho em linguagem do servidor; minuta nunca é apresentada como documento emitido. */
 export const DRAFT_STATUS_LABEL: Readonly<Record<string, string>> = { rascunho: "Minuta", em_revisao: "Minuta em revisão", aprovado: "Minuta revisada", rejeitado: "Minuta devolvida" };

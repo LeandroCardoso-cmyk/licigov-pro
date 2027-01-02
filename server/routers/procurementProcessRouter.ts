@@ -79,7 +79,13 @@ import { currencyFileNotices } from "../domain/documentCurrency";
 import { withSuggestionTrail } from "../domain/suggestionTrail";
 import { listSuggestionTrail } from "../services/suggestionTrailService";
 import { getPriceResearchReview } from "../services/institutionalTemplates/priceResearchSourcesService";
-import { REVIEW_DOCUMENTS } from "../domain/processReview";
+import { PROCESS_DOCUMENTS, timelineDocumentName } from "../domain/processReview";
+import { documentsInJourney } from "../domain/definitionDocument";
+import { getDefinitionDocumentCapture, getDefinitionDocumentState } from "../services/definitionDocumentService";
+import { getEditalAnnexPackage } from "../services/editalAnnexPackageService";
+import { listTechnicalPieces, registerTechnicalPiece, technicalPieceDownload, withdrawTechnicalPiece } from "../services/technicalPieceService";
+import { TECHNICAL_PIECE_ID, technicalPieceDeclaration } from "../domain/technicalPieces";
+import { ALLOWED_TASK_ATTACHMENT_MIME_TYPES, MAX_TASK_ATTACHMENT_BASE64_CHARS } from "../domain/taskAttachmentPolicy";
 import { ADJUDICATION_FORMS } from "../domain/adjudicationFormSelection";
 import { getOrganizationById, getOrganizationMemberNames } from "../db/organizations";
 import { getLatestOfficialPromotion, listLatestOfficialEmissions, officialEmissionsOf, officialVersionsOf } from "../db/officialDocumentPromotions";
@@ -191,10 +197,11 @@ async function resolveExistingProcurementCreate(p: {
 }
 
 // Acabamento institucional das exportações (PR #188).
-const DOC_TITLES: Record<"dfd" | "etp" | "tr" | "edital", string> = {
+const DOC_TITLES: Record<"dfd" | "etp" | "tr" | "projeto_basico" | "edital", string> = {
   dfd: "DFD — Documento de Formalização da Demanda",
   etp: "ETP — Estudo Técnico Preliminar",
   tr: "TR — Termo de Referência",
+  projeto_basico: "Projeto Básico",
   edital: "Edital",
 };
 const STATUS_LABELS: Record<string, string> = {
@@ -208,9 +215,14 @@ const STATUS_SLUGS: Record<string, string> = {
 const bridgeDeps = (): BridgeDeps => ({ ports: templateCompositionPortsConfigured() ? getTemplateCompositionPorts() : null, now: () => new Date().toISOString() });
 /** Atualidade da minuta exportada (só a jornada da Licitação); tipo sem comparação ⇒ `null`, e o arquivo sai como antes. */
 async function currencyForExport(subjectKind: string | undefined, organizationId: number, processId: string, kind: string, correlationId: string) {
-  const document = REVIEW_DOCUMENTS.find((k) => k === kind);
+  const document = PROCESS_DOCUMENTS.find((k) => k === kind);
   return !document || subjectKind === "direta" ? null : getDocumentCurrency(bridgeDeps().ports ?? null, { organizationId, processId, kind: document, correlationId });
 }
+
+/** Pessoa autenticada como ela é no órgão; o acesso técnico da plataforma nunca aparece como função do órgão. */
+const pieceActor = (ctx: { user: { id: number; name?: string | null; email?: string | null }; orgMembership?: { role: string } | null; platformAdminAccess?: boolean }) => ({
+  userId: ctx.user.id, userName: ctx.user.name, userEmail: ctx.user.email, orgRole: ctx.platformAdminAccess ? null : ctx.orgMembership?.role ?? null, platformTechnicalAccess: ctx.platformAdminAccess === true,
+});
 
 const EDITAL_DEFINITION_KIND = z.enum(["TR", "PROJETO_BASICO"]).default("TR");
 
@@ -451,7 +463,7 @@ export const procurementProcessRouter = router({
   exportDocument: tenantProcedure
     .input(z.object({
       processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT,
-      kind: z.enum(["dfd", "etp", "tr", "edital"]),
+      kind: z.enum(["dfd", "etp", "tr", "projeto_basico", "edital"]),
       format: z.enum(["docx", "pdf"]),
       // LICIGOV-FAST PR-1 — "inline" abre o PDF no navegador (Visualizar/Imprimir na etapa); default: baixar. Só o
       // Content-Disposition da URL assinada muda — conteúdo, marcação, RBAC e evento são os mesmos.
@@ -477,7 +489,7 @@ export const procurementProcessRouter = router({
           });
           await recordProcessEvent({
             organizationId: orgId, processId: input.processId, eventType: "change", actor: String(ctx.user!.id),
-            summary: timelineSummaryForAccess(`Documento ${input.kind.toUpperCase()} exportado (${input.format.toUpperCase()}) — versão oficial emitida.`, ctx.platformAdminAccess),
+            summary: timelineSummaryForAccess(`Documento ${timelineDocumentName(input.kind)} exportado (${input.format.toUpperCase()}) — versão oficial emitida.`, ctx.platformAdminAccess),
             refId: emitted.officialDocumentId, correlationId: ctx.correlationId,
           });
           return { url: official.url, format: official.format, fileName: official.fileName };
@@ -527,7 +539,7 @@ export const procurementProcessRouter = router({
       await recordProcessEvent({
         organizationId: orgId, processId: input.processId, eventType: "change",
         actor: String(ctx.user!.id),
-        summary: timelineSummaryForAccess(`Documento ${input.kind.toUpperCase()} exportado (${input.format.toUpperCase()}).`, ctx.platformAdminAccess),
+        summary: timelineSummaryForAccess(`Documento ${timelineDocumentName(input.kind)} exportado (${input.format.toUpperCase()}).`, ctx.platformAdminAccess),
         refId: document.id, correlationId: ctx.correlationId,
       });
       return { url: exported.url, format: exported.format, fileName: exported.fileName };
@@ -589,7 +601,7 @@ export const procurementProcessRouter = router({
       const m = result.manifest;
       await recordProcessEvent({
         organizationId: orgId, processId: input.processId, eventType: "change", actor: String(ctx.user!.id),
-        summary: timelineSummaryForAccess(`Minuta ${input.kind.toUpperCase()} (revisão ${m.principal.revision}) exportada — ${input.mode === "ZIP" ? "pacote ZIP" : input.mode === "CONSOLIDATED" ? "consolidada" : "individual"}, ${m.completeness === "COMPLETE" ? "completa" : "com pendências"}.`, ctx.platformAdminAccess),
+        summary: timelineSummaryForAccess(`Minuta ${timelineDocumentName(input.kind)} (revisão ${m.principal.revision}) exportada — ${input.mode === "ZIP" ? "pacote ZIP" : input.mode === "CONSOLIDATED" ? "consolidada" : "individual"}, ${m.completeness === "COMPLETE" ? "completa" : "com pendências"}.`, ctx.platformAdminAccess),
         refId: m.principal.draftId, correlationId: ctx.correlationId,
       });
       await logActivity({
@@ -1307,12 +1319,78 @@ export const procurementProcessRouter = router({
     }),
 
   /**
-   * LICIGOV-FAST-DOC-JOURNEY-01 — atualidade das cinco minutas (fontes mudaram depois da elaboração?), pela revalidação canônica já existente.
+   * LICIGOV-FAST-DOC-JOURNEY-01 — atualidade das minutas da jornada (fontes mudaram depois da elaboração?), pela revalidação canônica já existente.
    * Somente leitura, sem IA; não recompõe nem altera nada.
    */
   documentCurrency: tenantProcedure
     .input(z.object({ processId: z.string().min(1).max(20) }))
     .query(async ({ input, ctx }) => getProcessCurrency(bridgeDeps().ports ?? null, { organizationId: ctx.organizationId!, processId: input.processId, correlationId: ctx.correlationId })),
+
+  /**
+   * PB-DOC-JOURNEY-01 — documento que define o objeto (TR ou Projeto Básico): decisão registrada, documentos existentes e a entrada governada para
+   * registrá-la nesta etapa (`institutionalTemplates.governed.recordProcessFields`: gestor, revisão esperada, histórico). Somente leitura.
+   */
+  definitionDocument: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireProcess(input.processId, orgId);
+      const [state, capture] = await Promise.all([
+        getDefinitionDocumentState(orgId, input.processId), getDefinitionDocumentCapture(bridgeDeps().ports ?? null, orgId, input.processId),
+      ]);
+      return { ...state, journey: documentsInJourney(state), capture };
+    }),
+
+  /** PB-DOC-JOURNEY-01 — peças técnicas feitas fora do sistema, com versões e situação declarada. Somente leitura; a chave do arquivo nunca sai do servidor. */
+  technicalPieces: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => {
+      await requireProcess(input.processId, ctx.organizationId!);
+      return { pieces: await listTechnicalPieces(ctx.organizationId!, input.processId) };
+    }),
+
+  /** Registra uma peça técnica ou uma nova versão dela. Operador registra preliminares; declarar oficial exige gestor com vínculo real (conferido no serviço). */
+  registerTechnicalPiece: orgRoleProcedure("operator")
+    .input(z.object({
+      processId: z.string().min(1).max(20), pieceId: z.string().regex(TECHNICAL_PIECE_ID).optional(), expectedRevision: z.number().int().min(0).max(100_000),
+      idempotencyKey: z.string().trim().min(8).max(128), declaration: technicalPieceDeclaration,
+      file: z.object({
+        fileName: z.string().min(1).max(255).regex(/^[^\\/]+$/, "Nome de arquivo inválido"), fileBase64: z.string().min(1).max(MAX_TASK_ATTACHMENT_BASE64_CHARS),
+        mimeType: z.string().refine((m) => ALLOWED_TASK_ATTACHMENT_MIME_TYPES.includes(m), "Formato não aceito. Envie PDF, Word, Excel, imagem ou texto (desenhos em PDF)."),
+      }).strict(),
+    }).strict())
+    .mutation(async ({ input, ctx }) => registerTechnicalPiece({
+      organizationId: ctx.organizationId!, processId: input.processId, correlationId: ctx.correlationId, actor: pieceActor(ctx), pieceId: input.pieceId,
+      expectedRevision: input.expectedRevision, idempotencyKey: input.idempotencyKey, declaration: input.declaration,
+      file: { fileName: input.file.fileName, mimeType: input.file.mimeType, content: Buffer.from(input.file.fileBase64, "base64") },
+    })),
+
+  /** Retira a peça do Projeto Básico (gestor). O arquivo e as versões continuam no histórico. */
+  withdrawTechnicalPiece: institutionalProcedure("manager")
+    .input(z.object({
+      processId: z.string().min(1).max(20), pieceId: z.string().regex(TECHNICAL_PIECE_ID), expectedRevision: z.number().int().min(1).max(100_000),
+      idempotencyKey: z.string().trim().min(8).max(128), reason: z.string().trim().min(10).max(1000),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      await requireProcess(input.processId, ctx.organizationId!);
+      return withdrawTechnicalPiece({ ...input, organizationId: ctx.organizationId!, correlationId: ctx.correlationId, actor: pieceActor(ctx) });
+    }),
+
+  /** Arquivo de uma versão exata da peça, conferido pelo SHA-256 na própria entrega; cada pedido fica na linha do tempo. Peça retirada: só gestor, salvo se integra versão oficial. */
+  technicalPieceDownload: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20), pieceId: z.string().regex(TECHNICAL_PIECE_ID), revision: z.number().int().min(1).max(100_000) }).strict())
+    .mutation(async ({ input, ctx }) => {
+      await requireProcess(input.processId, ctx.organizationId!);
+      return technicalPieceDownload({ ...input, organizationId: ctx.organizationId!, correlationId: ctx.correlationId, userId: ctx.user!.id, platformTechnicalAccess: ctx.platformAdminAccess });
+    }),
+
+  /** PB-DOC-JOURNEY-01 — pacote do Edital emitido: documento oficial exato do Anexo I e as peças técnicas que ele relaciona (arquivos ao lado). Leitura. */
+  editalAnnexPackage: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20), documentId: z.string().min(1).max(40).optional() }).strict())
+    .query(async ({ input, ctx }) => {
+      await requireProcess(input.processId, ctx.organizationId!);
+      return getEditalAnnexPackage({ organizationId: ctx.organizationId!, processId: input.processId, documentId: input.documentId });
+    }),
 
   /** LICIGOV-FAST-DOC-JOURNEY-01 — cotações que entraram ou ficaram de fora do relatório, preços discrepantes e amostra pequena. Somente leitura. */
   priceResearchReview: tenantProcedure
@@ -1497,7 +1575,7 @@ export const procurementProcessRouter = router({
     }),
 
   reviewableDraft: tenantProcedure
-    .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, kind: z.enum(["etp", "tr", "edital"]) }))
+    .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, kind: z.enum(["etp", "tr", "projeto_basico", "edital"]) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireContractingSubject(input.processId, orgId, input.subjectKind);
@@ -1574,7 +1652,7 @@ export const procurementProcessRouter = router({
       // DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — a minuta da instrução da Direta usa a MESMA edição governada (CAS, idempotência, ledger,
       // guarda da instrução protegida); `assertDocumentKindForSubject` recusa `instrucao_direta` fora do workspace da Direta.
       // HOM-MODEL-JOURNEY-01 — o Relatório de Pesquisa composto pelo modelo usa a MESMA edição governada.
-      kind: z.enum(["etp", "tr", "edital", "instrucao_direta", "pesquisa_precos"]),
+      kind: z.enum(["etp", "tr", "projeto_basico", "edital", "instrucao_direta", "pesquisa_precos"]),
       content: z.string().min(1),
       expectedContentHash: z.string().trim().min(1),
       idempotencyKey: z.string().trim().min(1),
@@ -1676,9 +1754,10 @@ export const procurementProcessRouter = router({
       const officialByKind = {
         etp: await getLatestOfficialPromotion(orgId, process.id, "etp"),
         tr: await getLatestOfficialPromotion(orgId, process.id, "tr"),
+        projeto_basico: await getLatestOfficialPromotion(orgId, process.id, "projeto_basico"),
         edital: await getLatestOfficialPromotion(orgId, process.id, "edital"),
       };
-      const refusal = processIssueRefusalMessage(missingOfficialKinds(officialByKind));
+      const refusal = processIssueRefusalMessage(missingOfficialKinds(officialByKind, (await getDefinitionDocumentState(orgId, process.id)).decision));
       if (refusal) throw new TRPCError({ code: "PRECONDITION_FAILED", message: refusal });
       const official = officialByKind.edital!;
       const issued = setStage(process, "ISSUED");

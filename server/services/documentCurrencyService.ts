@@ -15,7 +15,9 @@ import { resolveDraftSnapshot } from "../domain/draftSnapshotPackage";
 import { draftContentHash } from "../domain/generatedDocument";
 import { assessDraftHistory } from "../domain/institutionalTemplates/preliminaryReference";
 import { catalogNote, draftReadingNotes, type DraftReadingNote } from "../domain/draftReadingNotes";
-import { REVIEW_DOCUMENTS, type ReviewDocument } from "../domain/processReview";
+import type { ProcessDocument } from "../domain/processReview";
+import { documentsInJourney } from "../domain/definitionDocument";
+import { getDefinitionDocumentState } from "./definitionDocumentService";
 import { loadApprovedContextItems } from "./authoring/authoringContext";
 import { describeAssistedDraft } from "./authoring/assistedDraftService";
 import type { TemplatePorts } from "./institutionalTemplates/ports";
@@ -26,10 +28,10 @@ import { getAuthoringSourceState, getEditalSourceState } from "./procurementProc
 const log = serviceLogger("DocumentCurrency");
 const humanEdited = (d: { readonly sources?: readonly string[] | null }): boolean => (d.sources ?? []).some((s) => s === "edicao_humana" || s === "edicao_manual");
 /** Nasceu do modelo? A edição manual do DFD regrava as marcas de origem: nesse caso o registro de composição (M1) é quem responde. */
-const fromTemplate = (kind: ReviewDocument, d: { readonly sources?: readonly string[] | null }): boolean =>
+const fromTemplate = (kind: ProcessDocument, d: { readonly sources?: readonly string[] | null }): boolean =>
   (d.sources ?? []).includes("origem:template") || (kind === "dfd" && humanEdited(d));
 const DOMAIN = "processo_licitatorio";
-const BASE_DOCUMENT: Readonly<Record<string, ReviewDocument>> = { TR: "tr", ETP: "etp", DFD: "dfd", PESQUISA: "pesquisa_precos" };
+const BASE_DOCUMENT: Readonly<Record<string, ProcessDocument>> = { TR: "tr", ETP: "etp", DFD: "dfd", PESQUISA: "pesquisa_precos", PROJETO_BASICO: "projeto_basico" };
 type Scope = { readonly organizationId: number; readonly processId: string; readonly correlationId: string };
 type DraftRow = NonNullable<Awaited<ReturnType<typeof getGeneratedDocumentByKind>>>;
 
@@ -67,7 +69,7 @@ function changesOf(state: TemplateReviewState): CurrencyChange[] {
   return distinctChanges(out);
 }
 
-async function templateCurrency(ports: TemplatePorts, p: Scope, kind: ReviewDocument, draft: DraftRow, object: string, base: DocumentCurrency): Promise<DocumentCurrency> {
+async function templateCurrency(ports: TemplatePorts, p: Scope, kind: ProcessDocument, draft: DraftRow, object: string, base: DocumentCurrency): Promise<DocumentCurrency> {
   const state = await inspectTemplateReview(ports, { organizationId: p.organizationId, processId: p.processId, draftId: draft.id, content: draft.content });
   if (!state.composedByTemplate) return generatedCurrency(p, kind, draft, object, base);
   const found = changesOf(state);
@@ -87,10 +89,10 @@ async function templateCurrency(ports: TemplatePorts, p: Scope, kind: ReviewDocu
   };
 }
 
-async function generatedCurrency(p: Scope, kind: ReviewDocument, draft: DraftRow, object: string, base: DocumentCurrency): Promise<DocumentCurrency> {
+async function generatedCurrency(p: Scope, kind: ProcessDocument, draft: DraftRow, object: string, base: DocumentCurrency): Promise<DocumentCurrency> {
   const unknown = (reason: string): DocumentCurrency => ({ ...base, state: "NOT_VERIFIABLE", reason });
   if ((draft.sources ?? []).includes("origem:import")) return unknown("Documento importado: compare com a origem ao revisar.");
-  if (kind === "dfd" || kind === "pesquisa_precos") return unknown("Minuta sem modelo institucional: a comparação com os dados atuais é feita na leitura.");
+  if (kind === "dfd" || kind === "pesquisa_precos" || kind === "projeto_basico") return unknown("Minuta sem modelo institucional: a comparação com os dados atuais é feita na leitura.");
   const s = kind === "edital"
     ? await getEditalSourceState({ organizationId: p.organizationId, processId: p.processId, object })
     : await getAuthoringSourceState({ organizationId: p.organizationId, processId: p.processId, kind, object });
@@ -102,10 +104,10 @@ async function generatedCurrency(p: Scope, kind: ReviewDocument, draft: DraftRow
 }
 
 /** Observações de leitura: falha aqui não muda a situação da minuta. */
-async function readingNotes(p: Scope, kind: ReviewDocument, content: string): Promise<DraftReadingNote[]> {
+async function readingNotes(p: Scope, kind: ProcessDocument, content: string): Promise<DraftReadingNote[]> {
   try {
     const own = draftReadingNotes(kind, content, kind === "tr" ? { etp: (await getGeneratedDocumentByKind(p.processId, p.organizationId, "etp"))?.content ?? null } : {});
-    if (kind !== "tr" && kind !== "edital") return own;
+    if (kind !== "tr" && kind !== "projeto_basico" && kind !== "edital") return own;
     const { approvedItems } = await loadApprovedContextItems({ organizationId: p.organizationId, processId: p.processId });
     const open = approvedItems.filter((i) => !i.confirmedCatalogCode);
     const suggested = open.filter((i) => i.suggestedCatalogCode).length;
@@ -116,7 +118,7 @@ async function readingNotes(p: Scope, kind: ReviewDocument, content: string): Pr
   }
 }
 
-export async function getDocumentCurrency(ports: TemplatePorts | null, p: Scope & { readonly kind: ReviewDocument }, known?: { readonly object: string }): Promise<DocumentCurrency> {
+export async function getDocumentCurrency(ports: TemplatePorts | null, p: Scope & { readonly kind: ProcessDocument }, known?: { readonly object: string }): Promise<DocumentCurrency> {
   const object = known?.object ?? (await getProcess(p.processId, p.organizationId))?.object;
   if (object === undefined) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
   const draft = await getGeneratedDocumentByKind(p.processId, p.organizationId, p.kind);
@@ -141,11 +143,12 @@ export async function getDocumentCurrency(ports: TemplatePorts | null, p: Scope 
   }
 }
 
-/** As cinco minutas, com a ordem de atualização: quem usa outra minuta como base só se atualiza depois dela. */
+/** As minutas da jornada que o processo adota (o Projeto Básico só quando pertinente), com a ordem de atualização: quem usa outra minuta como base só se atualiza depois dela. */
 export async function getProcessCurrency(ports: TemplatePorts | null, p: Scope): Promise<DocumentCurrency[]> {
   const process = await getProcess(p.processId, p.organizationId);
   if (!process) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
-  const all = await Promise.all(REVIEW_DOCUMENTS.map((kind) => getDocumentCurrency(ports, { ...p, kind }, { object: process.object })));
+  const kinds = documentsInJourney(await getDefinitionDocumentState(p.organizationId, p.processId));
+  const all = await Promise.all(kinds.map((kind) => getDocumentCurrency(ports, { ...p, kind }, { object: process.object })));
   return all.map((c) => {
     const upstream = c.state === "OUTDATED" && c.base ? all.find((o) => o.kind === c.base!.document) : undefined;
     return upstream?.state === "OUTDATED" ? { ...c, updateFirst: upstream.kind } : c;

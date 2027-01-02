@@ -275,7 +275,7 @@ export const pendingItems = (state: PreparationStateView): PendingItem[] => bySe
 export const orgProfilePending = (state: PreparationStateView): UpstreamView["profilePending"] => state.upstream?.profilePending ?? [];
 /** Parâmetros estruturados do TR ainda não confirmados (informar no TR, não na preparação do Edital). */
 export const trParamsPending = (state: PreparationStateView): UpstreamView["trPending"] => state.upstream?.trPending ?? [];
-export type StageTarget = "dfd" | "price" | "contract_items" | "tr";
+export type StageTarget = "dfd" | "price" | "contract_items" | "tr" | "projeto_basico";
 export interface FixAction { label: string; href?: string; stage?: StageTarget }
 /** Ação (deep-link) para resolver um dado NA ORIGEM da autoridade — o Edital nunca recebe a digitação. */
 export function fixAction(entry: EntryPoint | undefined): FixAction | null {
@@ -291,6 +291,10 @@ export function fixAction(entry: EntryPoint | undefined): FixAction | null {
     default: return null;
   }
 }
+
+/** O dado que os modelos tratam como "do TR" é resolvido na etapa do documento que o processo adotou. */
+export const actionForDefinition = (action: FixAction, kind: "TR" | "PROJETO_BASICO" | null | undefined): FixAction =>
+  action.stage === "tr" && kind === "PROJETO_BASICO" ? { label: "Abrir o Projeto Básico", stage: "projeto_basico" } : action;
 
 /** Todos os dados a resolver NA ORIGEM: derivados sem dado + autoridades canônicas incompletas (cadastro, unidade requisitante…). */
 export function sourceIssues(state: PreparationStateView): { key: string; label: string; reason: string; entry: EntryPoint }[] {

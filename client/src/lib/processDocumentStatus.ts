@@ -32,7 +32,7 @@ export const MODALITY_LABELS: Readonly<Record<string, string>> = {
 };
 
 export const DOCUMENT_KIND_LABELS: Readonly<Record<string, string>> = {
-  dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital",
+  dfd: "DFD", etp: "ETP", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital",
 };
 
 const DRAFT_STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -40,7 +40,7 @@ const DRAFT_STATUS_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** Ordem do fluxo documental (do mais avançado para o menos). */
-const FLOW_DESC = ["edital", "tr", "etp"] as const;
+const FLOW_DESC = ["edital", "projeto_basico", "tr", "etp"] as const;
 
 export type OfficialVersions = Readonly<Partial<Record<string, number>>>;
 

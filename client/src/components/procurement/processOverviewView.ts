@@ -3,7 +3,7 @@
  * canonicalContext, listItems); não cria workflow paralelo: a "etapa registrada" continua sendo o marco administrativo formal,
  * e o progresso aqui é só OPERACIONAL (minutas elaboradas/emitidas).
  */
-export const DOCUMENT_SEQUENCE = ["dfd", "etp", "tr", "edital"] as const;
+export const DOCUMENT_SEQUENCE = ["dfd", "etp", "tr", "projeto_basico", "edital"] as const;
 export type SequenceKind = (typeof DOCUMENT_SEQUENCE)[number];
 
 export interface OverviewDocInput { kind: string; status: string }
@@ -40,8 +40,10 @@ export function operationalSummary(p: {
   emittedKinds: ReadonlySet<string>;
   items: readonly OverviewItemInput[];
   price: OverviewPriceInput | null;
+  /** Documentos da jornada deste processo (decisão TR ou Projeto Básico). Sem a leitura, a sequência de sempre. */
+  journey?: readonly string[] | null;
 }): OperationalSummary {
-  const docs = DOCUMENT_SEQUENCE.map((kind) => ({
+  const docs = DOCUMENT_SEQUENCE.filter((k) => (p.journey?.length ? p.journey.includes(k) : k !== "projeto_basico")).map((kind) => ({
     kind,
     situation: (p.emittedKinds.has(kind) ? "emitido" : p.documents.some((d) => d.kind === kind) ? "minuta" : "sem_minuta") as DocSituation,
   }));
@@ -81,6 +83,6 @@ export function operationalSummary(p: {
   };
 }
 
-const LABEL: Record<SequenceKind, string> = { dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital" };
+const LABEL: Record<SequenceKind, string> = { dfd: "DFD", etp: "ETP", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital" };
 export const SEQUENCE_LABELS = LABEL;
 export const DOC_SITUATION_LABELS: Record<DocSituation, string> = { sem_minuta: "Sem minuta", minuta: "Minuta em elaboração", emitido: "Emitido" };

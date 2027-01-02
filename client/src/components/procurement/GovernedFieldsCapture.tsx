@@ -50,9 +50,9 @@ export function TableEditor({ field, value, onChange, disabled }: { field: Block
   return (
     <div className="mt-1 space-y-2" data-field={field.name}>
       {field.suggestionNote && <p className="text-2xs text-muted-foreground">{field.suggestionNote}</p>}
-      {!fixedStructure && field.suggestedRows && !Array.isArray(field.currentValue) && (
+      {!fixedStructure && !!field.suggestedRows?.length && (field.suggestionReplaces || !Array.isArray(field.currentValue)) && (
         <button type="button" disabled={disabled} data-testid="table-use-suggestion" onClick={() => set(field.suggestedRows!.map((r) => rowToEditable(cols, r)))}
-          className="rounded-md border border-border px-2 py-1 text-xs">Usar as cotações cadastradas ({field.suggestedRows.length})</button>
+          className="rounded-md border border-border px-2 py-1 text-xs">{field.suggestionAction ?? "Usar as cotações cadastradas"} ({field.suggestedRows.length})</button>
       )}
       {rows.map((r, i) => (
         <div key={i} className="space-y-1 rounded-md border border-input p-2" data-row={i + 1}>

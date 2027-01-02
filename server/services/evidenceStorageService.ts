@@ -5,7 +5,7 @@
  * Contratação Direta). Os domínios nunca importam o Storage Service diretamente (RC-3.5.2): chamam este serviço,
  * que valida a disponibilidade do storage e devolve só a referência (chave) — nunca binário em banco.
  */
-import { assertStorageUsable, storageDelete, storagePut, storageSignedUrl } from "../storage";
+import { assertStorageUsable, storageDelete, storageGetBytes, storagePut, storageSignedUrl } from "../storage";
 import { structuredLog } from "./observabilityService";
 
 export async function storeEvidenceFile(params: { key: string; content: Buffer; mimeType: string }): Promise<{ key: string }> {
@@ -38,6 +38,12 @@ export async function compensateStoredObject(
   }
   structuredLog({ level: "warn", service: "storage", operation: "storage_orphan_candidate", key, reason: "ambiguous_commit", ...opts.context });
   return "preserved";
+}
+
+/** PB-DOC-JOURNEY-01 — bytes guardados, para o chamador conferir o hash registrado antes de liberar o arquivo. */
+export async function readEvidenceFile(key: string): Promise<Buffer> {
+  assertStorageUsable();
+  return storageGetBytes(key);
 }
 
 /** PROMPT 13 — URL assinada e de curta duração para baixar uma evidência (o chamador valida tenant/workspace antes). */

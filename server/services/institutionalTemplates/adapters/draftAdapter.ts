@@ -18,6 +18,7 @@ import { getDb } from "../../../db/connection";
 import { applyDraftContentMutationTx, recordProcessEvent, type ProcurementExecutor } from "../../../db/procurement";
 import { TemplatePersistenceError } from "../../../db/institutionalTemplates";
 import { toDbDatetime } from "../../../db/institutionalConsultations";
+import { timelineDocumentName } from "../../../domain/processReview";
 import { draftContentHash, type DocumentKind, type GeneratedDocument } from "../../../domain/generatedDocument";
 import { classifyTemplateDraftHumanState, humanEditRefusalMessage, officialRegenerationBlock, officialRegenerationRefusalMessage } from "../../../domain/draftRegeneration";
 import { getLatestOfficialPromotion, type PromotionExecutor } from "../../../db/officialDocumentPromotions";
@@ -142,8 +143,8 @@ async function relinkIdenticalDraft(
   }).where(and(eq(generatedDocumentsTable.id, existing.id), eq(generatedDocumentsTable.organizationId, draft.organizationId)));
   await recordProcessEvent({
     organizationId: draft.organizationId, processId: draft.subjectId, eventType: "change", actor: String(draft.actorUserId),
-    summary: sameLink ? `Minuta ${kind.toUpperCase()} mantida; passa a se apoiar nos parâmetros da contratação confirmados agora — revise antes de emitir.`
-      : `Minuta ${kind.toUpperCase()} recomposta pelo modelo com texto idêntico; passa a se apoiar na composição vigente (${previous} → ${draft.generationManifestId}): fontes ou documentos oficiais referenciados mudaram — revise antes de emitir.`,
+    summary: sameLink ? `Minuta ${timelineDocumentName(kind)} mantida; passa a se apoiar nos parâmetros da contratação confirmados agora — revise antes de emitir.`
+      : `Minuta ${timelineDocumentName(kind)} recomposta pelo modelo com texto idêntico; passa a se apoiar na composição vigente (${previous} → ${draft.generationManifestId}): fontes ou documentos oficiais referenciados mudaram — revise antes de emitir.`,
     // único POR REVINCULAÇÃO (X → Y → X → Y pode revincular ao MESMO M1 mais de uma vez); o retry da mesma transação converge.
     refId: existing.id, correlationId: draft.correlationId, idempotencyKey: `tpl-relink:${previous}>${draft.generationManifestId}@${String(existing.updatedAt)}`,
   }, tx);
@@ -205,7 +206,7 @@ async function recomposeExisting(
     // Rastreabilidade da TRANSIÇÃO de origem (legado → modelo), na MESMA transação; o retry da mesma composição converge (chave por M1 + ledger).
     await recordProcessEvent({
       organizationId: draft.organizationId, processId: draft.subjectId, eventType: "change", actor: String(draft.actorUserId),
-      summary: `Minuta ${kind.toUpperCase()} passou a ser composta pelo modelo institucional (${draft.generationManifestId}); a minuta anterior, do gerador sem modelo, permanece no histórico — revise antes de emitir.`,
+      summary: `Minuta ${timelineDocumentName(kind)} passou a ser composta pelo modelo institucional (${draft.generationManifestId}); a minuta anterior, do gerador sem modelo, permanece no histórico — revise antes de emitir.`,
       refId: existing.id, correlationId: draft.correlationId, idempotencyKey: `tpl-adopt:${draft.generationManifestId}@e${last?.id ?? 0}`,
     }, tx);
   }

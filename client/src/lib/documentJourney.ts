@@ -11,15 +11,25 @@
 import { officialVersionLabel, type OfficialEmissions, type OfficialVersions } from "./processDocumentStatus";
 import { UNISSUED_DRAFT_MARKING } from "@shared/documentMarkers";
 
-export const JOURNEY_KINDS = ["dfd", "etp", "tr", "edital"] as const;
+export const JOURNEY_KINDS = ["dfd", "etp", "tr", "projeto_basico", "edital"] as const;
+/** Sem leitura da decisão do processo, a jornada é a de sempre; o Projeto Básico só entra quando o servidor o indica (ou quando a etapa está aberta). */
+export const DEFAULT_JOURNEY: readonly JourneyKind[] = ["dfd", "etp", "tr", "edital"];
 export type JourneyKind = (typeof JOURNEY_KINDS)[number];
 
 export const JOURNEY_LABELS: Readonly<Record<JourneyKind, { short: string; long: string }>> = {
   dfd: { short: "DFD", long: "Documento de Formalização da Demanda" },
   etp: { short: "ETP", long: "Estudo Técnico Preliminar" },
   tr: { short: "TR", long: "Termo de Referência" },
+  projeto_basico: { short: "Projeto Básico", long: "Projeto Básico" },
   edital: { short: "Edital", long: "Edital" },
 };
+
+/** Documentos da jornada deste processo, na ordem do fluxo. A etapa aberta nunca some da barra. */
+export function journeyKindsOf(documents: readonly string[] | null | undefined, open?: JourneyKind | null): JourneyKind[] {
+  const set = new Set<string>(documents?.length ? documents : DEFAULT_JOURNEY);
+  if (open) set.add(open);
+  return JOURNEY_KINDS.filter((k) => set.has(k));
+}
 
 export function isJourneyKind(value: string): value is JourneyKind {
   return (JOURNEY_KINDS as readonly string[]).includes(value);
@@ -90,14 +100,15 @@ export function journeyStates(
   documents: ReadonlyArray<{ kind: string; status: string }> | null | undefined,
   officialVersions?: OfficialVersions | null,
   officialEmissions?: OfficialEmissions | null,
+  kinds: readonly JourneyKind[] = DEFAULT_JOURNEY,
 ): JourneyDocState[] {
-  return JOURNEY_KINDS.map((k) => journeyDocState(k, documents, officialVersions, officialEmissions));
+  return kinds.map((k) => journeyDocState(k, documents, officialVersions, officialEmissions));
 }
 
 /** Próximo documento do fluxo (null no Edital). Sem bloqueio: o próximo é sempre acessível. */
-export function nextJourneyKind(current: JourneyKind): JourneyKind | null {
-  const i = JOURNEY_KINDS.indexOf(current);
-  return i >= 0 && i < JOURNEY_KINDS.length - 1 ? JOURNEY_KINDS[i + 1] : null;
+export function nextJourneyKind(current: JourneyKind, kinds: readonly JourneyKind[] = DEFAULT_JOURNEY): JourneyKind | null {
+  const i = kinds.indexOf(current);
+  return i >= 0 && i < kinds.length - 1 ? kinds[i + 1] : null;
 }
 
 /** Texto da ação contextual para o próximo documento, com o estado real dele. */
@@ -125,7 +136,8 @@ export function exportRequestFor(action: JourneyExportAction): ExportRequest {
 
 /** Texto mostrado na aba aberta enquanto o PDF é preparado (diz exatamente o que será aberto). */
 export function exportPlaceholderText(kind: JourneyKind, action: JourneyExportAction): string {
-  const doc = `${JOURNEY_LABELS[kind].short} — ${JOURNEY_LABELS[kind].long}`;
+  const { short, long } = JOURNEY_LABELS[kind];
+  const doc = short === long ? short : `${short} — ${long}`;
   return action === "print"
     ? `Preparando o PDF de ${doc} para impressão. Quando abrir, use o botão Imprimir do visualizador (ou Ctrl+P): só este documento será impresso.`
     : `Preparando o PDF de ${doc} para visualização…`;

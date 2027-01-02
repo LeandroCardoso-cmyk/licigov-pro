@@ -6,7 +6,7 @@
  * conteúdo, hash, versão ou regra de emissão. Puro.
  */
 import { ACTS_FILE_NOTICE, type DraftReadingNote } from "./draftReadingNotes";
-import type { ReviewDocument } from "./processReview";
+import type { ProcessDocument } from "./processReview";
 
 export type DocumentCurrencyState =
   /** Não há minuta. */
@@ -24,7 +24,7 @@ export interface CurrencyChange { readonly key: string; readonly label: string; 
 
 /** Minuta de outro documento usada como base (ex.: TR do Edital): versão usada × vigente. */
 export interface CurrencyBase {
-  readonly document: ReviewDocument; readonly label: string; readonly usedRevision: number; readonly currentRevision: number | null; readonly stale: boolean;
+  readonly document: ProcessDocument; readonly label: string; readonly usedRevision: number; readonly currentRevision: number | null; readonly stale: boolean;
   /** Trechos da versão vigente que não estavam na versão usada (amostra curta, para a pessoa reconhecer a mudança). */
   readonly changedExcerpts: readonly string[];
 }
@@ -36,7 +36,7 @@ export interface CurrencySuggestions {
 }
 
 export interface DocumentCurrency {
-  readonly kind: ReviewDocument; readonly label: string;
+  readonly kind: ProcessDocument; readonly label: string;
   readonly state: DocumentCurrencyState;
   readonly revision: number | null; readonly contentHash: string | null; readonly updatedAt: string | null;
   readonly composedByTemplate: boolean;
@@ -50,14 +50,14 @@ export interface DocumentCurrency {
   readonly base: CurrencyBase | null;
   readonly suggestions: CurrencySuggestions | null;
   /** Documento anterior que precisa ser atualizado primeiro. */
-  readonly updateFirst: ReviewDocument | null;
+  readonly updateFirst: ProcessDocument | null;
   readonly reason: string | null;
   /** O que o texto do modelo diz e ainda não aconteceu ou não está demonstrado (informação de leitura, não pendência de emissão). */
   readonly notes: readonly DraftReadingNote[];
 }
 
-export const CURRENCY_DOCUMENT_LABEL: Readonly<Record<ReviewDocument, string>> = {
-  dfd: "DFD", etp: "ETP", pesquisa_precos: "Relatório de Pesquisa de Preços", tr: "Termo de Referência", edital: "Edital",
+export const CURRENCY_DOCUMENT_LABEL: Readonly<Record<ProcessDocument, string>> = {
+  dfd: "DFD", etp: "ETP", pesquisa_precos: "Relatório de Pesquisa de Preços", tr: "Termo de Referência", projeto_basico: "Projeto Básico", edital: "Edital",
 };
 
 /** Chaves de fonte do registro de composição (`ManifestSource`) em linguagem do servidor. */

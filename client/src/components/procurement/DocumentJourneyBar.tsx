@@ -51,7 +51,7 @@ export default function DocumentJourneyBar({
   current, states, onNavigate, onExport, pendingAction = null, exportBusy = false, hasUnsavedEdits = false, loading = false, outdatedKinds = [], currencyNote = null,
 }: DocumentJourneyBarProps) {
   const currentState = states.find((s) => s.kind === current);
-  const nextKind = nextJourneyKind(current);
+  const nextKind = nextJourneyKind(current, states.map((s) => s.kind));
   const nextState = nextKind ? states.find((s) => s.kind === nextKind) : undefined;
   const canExport = !loading && !!currentState?.exportable;
 

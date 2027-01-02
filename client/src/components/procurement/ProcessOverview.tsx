@@ -38,7 +38,8 @@ export type ProcessOverviewProps = {
   onOpenStage?: (stage: ReviewStage) => void;
 };
 
-const EXPORTABLE_KINDS = new Set(["dfd", "etp", "tr", "edital"]);
+type ExportableKind = "dfd" | "etp" | "tr" | "projeto_basico" | "edital";
+const EXPORTABLE_KINDS = new Set<string>(["dfd", "etp", "tr", "projeto_basico", "edital"] satisfies ExportableKind[]);
 
 export default function ProcessOverview({
   processId = "",
@@ -52,12 +53,13 @@ export default function ProcessOverview({
   const scopeQuery = trpc.procurementProcess.editalScopeSelection.useQuery({ processId }, { enabled: !!processId });
   // PROMPT 11 / Frente F — situação OPERACIONAL a partir das MESMAS fontes da elaboração (contexto canônico e Itens Inteligentes).
   const ctxQuery = trpc.procurementProcess.canonicalContext.useQuery({ processId }, { enabled: !!processId, retry: false });
+  const definitionQuery = trpc.procurementProcess.definitionDocument.useQuery({ processId }, { enabled: !!processId, retry: false });
   const itemsQuery = trpc.procurementProcess.listItems.useQuery({ processId }, { enabled: !!processId, retry: false });
 
   // Exportação DOCX/PDF via o núcleo comum (documentExportService) — abre a URL
   // assinada retornada. Reutilizável por outros módulos pelo mesmo padrão.
   // DOC-EXCELLENCE-01 — exportação EXATA (revisão escolhida, consolidado com anexos, pacote ZIP).
-  const [snapshotKind, setSnapshotKind] = React.useState<"dfd" | "etp" | "tr" | "edital" | null>(null);
+  const [snapshotKind, setSnapshotKind] = React.useState<ExportableKind | null>(null);
   const exportDoc = trpc.procurementProcess.exportDocument.useMutation({
     onSuccess: (r) => window.open(r.url, "_blank", "noopener,noreferrer"),
     onError: (e) => toast.error("Falha ao exportar: " + e.message),
@@ -99,6 +101,7 @@ export default function ProcessOverview({
   }
   const canon = ctxQuery.data?.context ?? null;
   const summary = operationalSummary({
+    journey: definitionQuery.data?.journey,
     documents,
     emittedKinds: new Set(Object.keys(officialVersions).filter((k) => (officialVersions as Record<string, number>)[k] > 0)),
     items: (itemsQuery.data?.items ?? []).map((i) => ({ status: i.status, suggestedCATMAT: i.suggestedCATMAT, quoteCount: i.quoteCount })),
@@ -258,7 +261,7 @@ export default function ProcessOverview({
                           key={fmt}
                           type="button"
                           onClick={() =>
-                            exportDoc.mutate({ processId, kind: d.kind as "dfd" | "etp" | "tr" | "edital", format: fmt })
+                            exportDoc.mutate({ processId, kind: d.kind as ExportableKind, format: fmt })
                           }
                           disabled={exportDoc.isPending}
                           className="rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
@@ -269,7 +272,7 @@ export default function ProcessOverview({
                     {exportable && (
                       <button
                         type="button"
-                        onClick={() => setSnapshotKind(d.kind as "dfd" | "etp" | "tr" | "edital")}
+                        onClick={() => setSnapshotKind(d.kind as ExportableKind)}
                         title="Exportar uma revisão exata, o documento consolidado com anexos ou o pacote ZIP"
                         className="rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >

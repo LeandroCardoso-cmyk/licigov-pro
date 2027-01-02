@@ -15,8 +15,8 @@ tratamento diferenciado (`decisao.beneficioAfastado`), este com aviso quando con
 ## 2. Limites e conferência
 
 - Limite e data vêm da referência normativa vigente na data do edital (divulgação prevista ou sessão). Sem data, valor ou referência, o limite fica
-  **não verificado**; valor de outro ano nunca é usado. Comparação em centavos, inclusiva, sobre o mesmo total do quadro
-  de itens (preço × quantidade, arredondado uma vez ao centavo); por lote, a soma do lote.
+  **não verificado**; valor de outro ano nunca é usado. Comparação em centavos, inclusiva, sobre preço × quantidade
+  em aritmética exata, arredondado uma vez ao centavo (com quantidade fracionada, o total impresso no quadro pode diferir em um centavo); por lote, a soma do lote.
 - No registro, o servidor confere valor, limite, unidade e fundamento e guarda o que conferiu junto da decisão (`conferenciaParticipacao`, seção ITEMS
   do registro do processo). Nenhum modelo declara esse caminho, então nenhum cliente o escreve e ele não aparece em documentos.
 - O fundamento tem campo próprio. Observação do registro e justificativa de ato formal não valem como fundamento do art. 49.
@@ -30,6 +30,9 @@ tratamento diferenciado (`decisao.beneficioAfastado`), este com aviso quando con
 | Aberta (ou com cota) dentro do limite, sem fundamento | Recusado | Saem com a lacuna marcada | Barrada |
 | Aberta com limite não verificado | Aceito; o fundamento pode ser adiantado | Normal, com aviso em Itens | Permitida |
 | Aberta acima do limite | Aceito | Normal | Permitida |
+
+**Cota reservada:** os Editais que declaram a regra de divisibilidade do objeto não são compostos com cota (nem como minuta), porque falta esse dado nos Itens (PART-05). A trava é do
+modelo e já valia para quem marcava a cota no certame; agora ela acompanha a escolha feita em Itens.
 
 ## 3. O que pede nova conferência
 

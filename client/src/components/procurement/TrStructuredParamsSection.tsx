@@ -15,6 +15,8 @@ export interface TrStructuredParamsSectionProps {
   onChanged?: () => void;
   /** Com o modelo do TR vinculado, a tela já conta e indica estas pendências: a seção começa recolhida. */
   startCollapsed?: boolean;
+  /** Documento da etapa em que a seção aparece. */
+  documentName?: "TR" | "Projeto Básico";
 }
 
 const ORIGIN_LABEL: Record<string, string> = { tr: "Confirmado no TR" };
@@ -36,7 +38,7 @@ function OriginLine({ f }: { f: TrParamViewModel }) {
  * "Parâmetros estruturados da contratação" — camada estruturada do MESMO fluxo do TR. Orientada por exceção: só pede o que o sistema
  * ainda não sabe; padrões institucionais aparecem como PROPOSTA (nunca aplicados sem confirmação); o Edital consome os mesmos fatos.
  */
-export default function TrStructuredParamsSection({ processId, onChanged, startCollapsed = false }: TrStructuredParamsSectionProps) {
+export default function TrStructuredParamsSection({ processId, onChanged, startCollapsed = false, documentName = "TR" }: TrStructuredParamsSectionProps) {
   const utils = trpc.useUtils();
   const query = trpc.procurementProcess.trStructuredParams.useQuery({ processId }, { enabled: !!processId });
   const record = trpc.procurementProcess.recordTrStructuredParams.useMutation();
@@ -109,7 +111,7 @@ export default function TrStructuredParamsSection({ processId, onChanged, startC
       </summary>
       <div className="space-y-4 px-5 pb-5">
         <p className="text-xs text-muted-foreground">
-          Informe aqui, uma vez: o TR e o Edital usam exatamente estes dados (prazos, local de entrega, pagamento, garantias, qualificação, vigência…).
+          Informe aqui, uma vez: o {documentName} e o Edital usam exatamente estes dados (prazos, local de entrega, pagamento, garantias, qualificação, vigência…).
           O sistema não preenche nada por você — só propõe o que o órgão definiu como padrão institucional.
         </p>
 

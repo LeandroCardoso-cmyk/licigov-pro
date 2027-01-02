@@ -31,7 +31,10 @@ import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../db/connection";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
-import { draftDescendsFromImport, getGeneratedDocumentByKind, getProcess, listIntelligentItems, lockedFictitiousPriceItemCount } from "../db/procurement";
+import { draftDescendsFromImport, getGeneratedDocumentByKind, getProcess, listIntelligentItems, lockActiveProcessTx, lockedFictitiousPriceItemCount, type ProcurementExecutor } from "../db/procurement";
+import { TECHNICAL_PIECE_PINS, pieceEmissionIssues, technicalPiecePins, type TechnicalPiecePin } from "../domain/technicalPieces";
+import { getDefinitionDocumentState } from "./definitionDocumentService";
+import { listTechnicalPieces } from "./technicalPieceService";
 import { listProcurementItems } from "../db/procurementItems";
 import { resolveProcurementContext } from "./canonicalContextService";
 import { demonstrativePricesAllowed, fictitiousPriceBlocker } from "./priceGovernanceService";
@@ -43,7 +46,7 @@ import { requireInstitutionalAuthority } from "./institutionalAuthorityService";
 import { draftContentHash } from "../domain/generatedDocument";
 import { snapshotInstitutionalIdentity } from "./institutionalIdentityService";
 import type { OrgRole } from "../../drizzle/schema";
-import { getLatestEmittedByOrigin } from "../db/officialDocuments";
+import { getLatestEmittedByOrigin, getOfficialDocument } from "../db/officialDocuments";
 import { getManifest } from "../db/institutionalTemplates";
 import { getOrganizationMemberNames } from "../db/organizations";
 import { getAuthoringSourceState, getEditalSourceState } from "./procurementProcessService";
@@ -123,19 +126,38 @@ async function fictitiousPriceItemCount(organizationId: number, processId: strin
  * PORT-04 — Edital de obra: o documento que define o objeto é o Projeto Básico. Só conta o Projeto Básico EMITIDO que a própria minuta do Edital
  * referencia como oficial (registro de composição M1 do rascunho); a existência de um Projeto Básico qualquer no processo não dispensa o TR.
  */
-async function emittedProjetoBasicoOf(organizationId: number, domain: EmissionSubject["businessDomain"], processId: string) {
+async function emittedProjetoBasicoOf(organizationId: number, domain: EmissionSubject["businessDomain"], processId: string, draftSources: readonly string[] | null | undefined) {
   const pb = await getLatestEmittedByOrigin(organizationId, domain, processId, "projeto_basico");
-  if (!pb) return null;
-  const m1Id = (await getGeneratedDocumentByKind(processId, organizationId, "edital"))?.sources?.find((s) => s.startsWith("tpl-m1:"))?.slice("tpl-m1:".length);
+  return pb && (await draftReferences(organizationId, draftSources)).includes(pb.id) ? pb : null;
+}
+/** Documentos oficiais fixados na composição (M1) da minuta que se vai emitir: a já lida, nunca uma releitura que outra pessoa pode ter recomposto. */
+async function draftReferences(organizationId: number, draftSources: readonly string[] | null | undefined): Promise<string[]> {
+  const m1Id = draftSources?.find((s) => s.startsWith("tpl-m1:"))?.slice("tpl-m1:".length);
   const m1 = m1Id ? (await getManifest(organizationId, m1Id))?.manifest : null;
-  return m1?.officialDocRefs.some((r) => r.documentId === pb.id) ? pb : null;
+  return m1?.officialDocRefs.map((r) => r.documentId) ?? [];
+}
+
+/** Texto do Projeto Básico oficial que a minuta do Edital traz no Anexo I, quando é esse o caso. */
+async function editalProjetoBasicoContent(organizationId: number, draftSources: readonly string[] | null | undefined): Promise<string | undefined> {
+  const docs = await Promise.all((await draftReferences(organizationId, draftSources)).map((id) => getOfficialDocument(id, organizationId)));
+  return docs.find((d) => d?.documentType === "projeto_basico")?.content;
+}
+
+/**
+ * PB-DOC-JOURNEY-01 — divergências entre as peças técnicas registradas e o que se vai emitir na Licitação: o próprio Projeto Básico ou o Edital cujo Anexo I
+ * é um Projeto Básico já emitido. Peça trocada, retirada ou com ART/RRT corrigida depois dele não vira um pacote oficial novo que contradiz o registro.
+ */
+async function pieceIssuesOf(p: { readonly organizationId: number; readonly processId: string; readonly kind: PromotableKind; readonly content: string; readonly draftSources: readonly string[] | null | undefined }, exec?: ProcurementExecutor): Promise<string[]> {
+  if (p.kind !== "projeto_basico" && p.kind !== "edital") return [];
+  const content = p.kind === "edital" ? await editalProjetoBasicoContent(p.organizationId, p.draftSources) : p.content;
+  return content === undefined ? [] : pieceEmissionIssues(content, await listTechnicalPieces(p.organizationId, p.processId, exec), { onlyCited: p.kind === "edital" });
 }
 
 /**
  * R9 / SEM-057 — reúne as entradas das pré-condições semânticas da emissão (leituras tenant-scoped, sem efeito).
  */
 async function resolveEmissionPreconditions(params: {
-  organizationId: number; processId: string; kind: PromotableKind; content: string; contentHash: string; subject?: EmissionSubject;
+  organizationId: number; processId: string; kind: PromotableKind; content: string; contentHash: string; draftSources: readonly string[] | null | undefined; subject?: EmissionSubject;
 }): Promise<{ blockers: EmissionBlocker[]; lastEmittedContent: string | null }> {
   const domain = domainOf(params.subject);
   const object = params.subject ? params.subject.object : ((await getProcess(params.processId, params.organizationId))?.object ?? "");
@@ -150,7 +172,7 @@ async function resolveEmissionPreconditions(params: {
         : getAuthoringSourceState({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, object }),
     getLatestOfficialPromotion(params.organizationId, params.processId, params.kind),
     getLatestEmittedByOrigin(params.organizationId, domain, params.processId, params.kind),
-    params.kind === "edital" ? getLatestEmittedByOrigin(params.organizationId, domain, params.processId, "tr").then((tr) => tr ?? emittedProjetoBasicoOf(params.organizationId, domain, params.processId)) : Promise.resolve(null),
+    params.kind === "edital" ? getLatestEmittedByOrigin(params.organizationId, domain, params.processId, "tr").then((tr) => tr ?? emittedProjetoBasicoOf(params.organizationId, domain, params.processId, params.draftSources)) : Promise.resolve(null),
     fictitiousPriceItemCount(params.organizationId, params.processId),
   ]);
   // Sem objeto AUTORITATIVO no processo (legado/ausente), a autoria usou o objeto informado na geração, que não é
@@ -158,13 +180,17 @@ async function resolveEmissionPreconditions(params: {
   const noAuthoritativeObject = !object.trim();
   const changed = (source.changedSources ?? []).filter((c) => !(noAuthoritativeObject && c.key === "processo"));
   const sourceState = noAuthoritativeObject && source.state === "source_changed" && changed.length === 0 ? "not_comparable" : source.state;
+  // PB-DOC-JOURNEY-01 — só na Licitação: é nela que a decisão TR ou Projeto Básico e as peças técnicas são registradas.
+  const ownPb = params.kind === "projeto_basico" && domain === BUSINESS_DOMAIN;
+  const technicalPieceIssues = domain === BUSINESS_DOMAIN ? await pieceIssuesOf(params) : [];
+  const projetoBasicoNotAdopted = ownPb && (await getDefinitionDocumentState(params.organizationId, params.processId)).decision !== "PROJETO_BASICO";
   return {
     blockers: emissionBlockers({
       kind: params.kind, content: params.content, contentHash: params.contentHash,
       sourceState, changedSourceLabels: changed.map((c) => c.label),
       trEmitted: trEmitted !== null,
       lastEmittedContentHash: lastPromotion?.contentHash ?? null, lastEmittedVersion: lastPromotion?.version ?? null,
-      fictitiousPriceItemCount: fictitiousItems,
+      fictitiousPriceItemCount: fictitiousItems, technicalPieceIssues, projetoBasicoNotAdopted,
     }),
     lastEmittedContent: lastEmitted?.content ?? null,
   };
@@ -275,7 +301,7 @@ export async function promoteOfficialDocument(params: {
     // R9 / SEM-057 — pré-condições SEMÂNTICAS (depois da governança, antes de qualquer escrita): sem [REVISAR],
     // fontes atuais, Edital só após TR emitido, e nunca uma nova versão idêntica à última emitida.
     const { blockers } = await resolveEmissionPreconditions({
-      organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content, contentHash,
+      organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content, contentHash, draftSources: draft.sources,
       subject: params.subject,
     });
     if (blockers.length) {
@@ -343,6 +369,16 @@ export async function promoteOfficialDocument(params: {
         });
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: ${b.message} (${b.code})` });
       }
+      let piecePins: TechnicalPiecePin[] = [];
+      // PB-DOC-JOURNEY-01 — as peças citadas são reconferidas sob a trava do processo (a mesma do registro das peças): troca concorrente não passa.
+      // Edital sem Projeto Básico no Anexo I não tem peça a conferir e segue sem esta trava.
+      if (domainOf(params.subject) === BUSINESS_DOMAIN && (params.kind === "projeto_basico"
+        || (params.kind === "edital" && (await editalProjetoBasicoContent(params.organizationId, draft.sources)) !== undefined))) {
+        if (!(await lockActiveProcessTx(tx as unknown as ProcurementExecutor, params.organizationId, params.processId))) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
+        const issues = await pieceIssuesOf({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content, draftSources: draft.sources }, tx as unknown as ProcurementExecutor);
+        if (issues.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: as peças técnicas mudaram durante a emissão: ${issues.join("; ")} (EMISSION_TECHNICAL_PIECES_PENDING)` });
+        if (params.kind === "projeto_basico") piecePins = technicalPiecePins(draft.content, await listTechnicalPieces(params.organizationId, params.processId, tx as unknown as ProcurementExecutor));
+      }
       const officialIssuanceAt = templated ? templated.clock.now() : null;
       // Conteúdo OFICIAL final: o revisado + os campos de sistema do ciclo de vida materializados NESTE instante (ex.: data de emissão).
       // Sem modelo/sem campo late-bound é exatamente o rascunho revisado. O ledger e a idempotência seguem no hash do RASCUNHO revisado.
@@ -373,6 +409,8 @@ export async function promoteOfficialDocument(params: {
           object: process?.object ?? null,
           // CONTEXT_REUSE 2.0 — snapshot lógico dos Parâmetros estruturados do TR que participaram DESTA versão (marcador do rascunho). PORT-04: idem no Projeto Básico.
           ...((params.kind === "tr" || params.kind === "projeto_basico") && trParamsMarker(draft.sources) ? { structuredParamsDigest: trParamsMarker(draft.sources) } : {}),
+          // Registro exato de cada peça técnica citada: o pacote do Edital resolve por ele, nunca pelo registro mais recente.
+          ...(piecePins.length ? { [TECHNICAL_PIECE_PINS]: piecePins } : {}),
           ...(materialized ? {
             templateGenerationManifestId: materialized.issuanceManifest.derivedFromManifestId,
             templateIssuanceManifestId: materialized.issuanceManifest.id,
@@ -439,7 +477,7 @@ export async function getOfficialPromotionSummary(params: {
   const draftHash = draft && draft.content.trim() ? draftContentHash(draft.content) : null;
   const exists = !!(draft && draft.content.trim());
   const pre = exists && draftHash
-    ? await resolveEmissionPreconditions({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft!.content, contentHash: draftHash, subject: params.subject })
+    ? await resolveEmissionPreconditions({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft!.content, contentHash: draftHash, draftSources: draft!.sources, subject: params.subject })
     : null;
   const emitterName = latest ? (await getOrganizationMemberNames(params.organizationId, [latest.actorUserId])).get(latest.actorUserId) ?? null : null;
   // Ledger append-only: a última emissão é a de número igual ao total (nunca menor que 1 quando há emissão).

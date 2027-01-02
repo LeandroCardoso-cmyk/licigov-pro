@@ -22,7 +22,7 @@ import { editorSyncAction, savedBase, type EditorBase } from "./editorSync";
  */
 export type DraftEditorProps = {
   processId: string;
-  kind: "etp" | "tr" | "edital";
+  kind: "etp" | "tr" | "projeto_basico" | "edital";
   /** Conteúdo + hash do snapshot persistido (reviewableDraft) — par inseparável. */
   content: string;
   contentHash: string;

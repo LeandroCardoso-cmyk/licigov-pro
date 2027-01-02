@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import PrepFieldControl from "./PrepFieldControl";
 import Disclosure from "./Disclosure";
-import { type FixAction, type StageTarget } from "@/lib/editalPreparation";
+import { actionForDefinition, type FixAction, type StageTarget } from "@/lib/editalPreparation";
 import { LICITACOES_PROFILE_PATH } from "@/utils/orgPermissions";
 import {
   BLOCKING_LEVEL_LABEL, READINESS_ANCHOR, TR_OFFICIAL_EXACT_MESSAGE, TR_SELECTION_ANCHOR, buildEditalReadiness, isCertameDecision, isDecisionsOpen, isLargeOriginGroup, readinessHeadline,
@@ -111,8 +111,9 @@ function AutoOpenDetails({ autoOpen, children, ...rest }: { autoOpen: boolean; c
 }
 
 /** Um grupo de origem: pequeno ⇒ lista direta; GRANDE (> LARGE_ORIGIN_GROUP_THRESHOLD) ⇒ contagem + ação visíveis e a lista recolhida (Disclosure). */
-function OriginGroupBlock({ group, onOpenStage, initialOpen }: { group: OriginGroup; onOpenStage?: (s: StageTarget) => void; initialOpen: boolean }) {
+function OriginGroupBlock({ group: source, projetoBasico, onOpenStage, initialOpen }: { group: OriginGroup; projetoBasico: boolean; onOpenStage?: (s: StageTarget) => void; initialOpen: boolean }) {
   const [open, setOpen] = useState(initialOpen);
+  const group = source.action ? { ...source, action: actionForDefinition(source.action, projetoBasico ? "PROJETO_BASICO" : "TR") } : source;
   const n = group.items.length;
   const isTr = group.entry === "TR_SECTION";
   const list = <ul className="list-disc pl-5 text-xs">{group.items.map((b) => <li key={b.key}>{b.label} — {b.reason}</li>)}</ul>;
@@ -121,7 +122,7 @@ function OriginGroupBlock({ group, onOpenStage, initialOpen }: { group: OriginGr
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.origin}</p>
       {isLargeOriginGroup(group) ? (
         <>
-          <p className="text-xs text-foreground" data-count={n}>{isTr ? `${n} parâmetros precisam ser confirmados no TR` : `${n} informações precisam ser corrigidas em ${group.origin}`}</p>
+          <p className="text-xs text-foreground" data-count={n}>{isTr ? `${n} parâmetros precisam ser confirmados no ${projetoBasico ? "Projeto Básico" : "TR"}` : `${n} informações precisam ser corrigidas em ${group.origin}`}</p>
           {group.action && <FixButton action={group.action} onOpenStage={onOpenStage} />}
           <Disclosure id={`edital-origem-${group.entry}`} open={open} onToggle={setOpen} title={isTr ? `Ver ${n} parâmetros` : `Ver ${n} itens`}>{list}</Disclosure>
         </>
@@ -298,13 +299,15 @@ export default function EditalPreparationView(p: PreparationViewProps) {
           <h3 className="font-semibold text-destructive">Dados a resolver na origem</h3>
           <p className="text-xs text-muted-foreground">Estas informações têm autoridade própria (plataforma, itens, pesquisa de preços, cadastro, TR) e NÃO são digitadas no Edital. Resolva-as na origem; esta tela atualiza em seguida.</p>
           <ul className="space-y-4">
-            {readiness.originGroups.map((g) => <OriginGroupBlock key={g.entry} group={g} onOpenStage={p.onOpenStage} initialOpen={p.initialOpenOriginGroups?.includes(g.entry) ?? false} />)}
+            {readiness.originGroups.map((g) => <OriginGroupBlock key={g.entry} group={g} projetoBasico={state.definitionDocument?.kind === "PROJETO_BASICO"} onOpenStage={p.onOpenStage} initialOpen={p.initialOpenOriginGroups?.includes(g.entry) ?? false} />)}
           </ul>
           {p.onRefresh && <button type="button" onClick={p.onRefresh} className="w-full rounded-lg border border-input px-3 py-2 text-xs sm:w-auto">Já corrigi — atualizar</button>}
         </div>
       )}
       {p.onOpenTr && details.trParametersToConfirm > 0 && !readiness.originGroups.some((g) => g.entry === "TR_SECTION" && g.action) && (
-        <button type="button" onClick={p.onOpenTr} className={BTN}>Abrir o TR</button>
+        state.definitionDocument?.kind === "PROJETO_BASICO" && p.onOpenStage
+          ? <button type="button" onClick={() => p.onOpenStage!("projeto_basico")} className={BTN}>Abrir o Projeto Básico</button>
+          : <button type="button" onClick={p.onOpenTr} className={BTN}>Abrir o TR</button>
       )}
 
       {p.notice && (

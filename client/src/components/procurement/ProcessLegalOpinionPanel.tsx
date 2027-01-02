@@ -15,7 +15,7 @@ const BIND_CLASS: Record<string, string> = {
   corresponde: "text-green-700 dark:text-green-300", outra_versao: "text-amber-700 dark:text-amber-300", sem_vinculo: "text-amber-700 dark:text-amber-300",
 };
 
-export default function ProcessLegalOpinionPanel({ processId, kind, kindLabel }: { processId: string; kind: "dfd" | "etp" | "tr" | "edital"; kindLabel: string }) {
+export default function ProcessLegalOpinionPanel({ processId, kind, kindLabel }: { processId: string; kind: "dfd" | "etp" | "tr" | "projeto_basico" | "edital"; kindLabel: string }) {
   const utils = trpc.useUtils();
   const tracking = trpc.procurementProcess.legalOpinionTracking.useQuery({ processId }, { enabled: processId.trim().length > 0 });
   const legalModule = trpc.businessDomain.getDomainStatus.useQuery({ code: "parecer_juridico" });

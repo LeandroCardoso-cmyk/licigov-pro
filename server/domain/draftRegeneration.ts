@@ -96,7 +96,7 @@ export function classifyTemplateDraftHumanState(
   return classifyDraftHumanState(draft, asSystem);
 }
 
-const KIND_LABELS: Record<"dfd" | "etp" | "tr" | "edital", string> = { dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital" };
+const KIND_LABELS: Record<"dfd" | "etp" | "tr" | "projeto_basico" | "edital", string> = { dfd: "DFD", etp: "ETP", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital" };
 const REASON_LABELS: Record<DraftHumanReason, string> = {
   human_edit: "edição humana",
   import: "documento importado",
