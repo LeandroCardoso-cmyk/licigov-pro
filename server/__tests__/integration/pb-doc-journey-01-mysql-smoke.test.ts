@@ -480,9 +480,16 @@ describe.skipIf(!DB)("PB-DOC-JOURNEY-01 — jornada do Projeto Básico (MySQL re
     expect((await err(emit(pid, "edital")))?.message).toMatch(/EMISSION_TECHNICAL_PIECES_PENDING/);
     await unchanged("ART retirada do registro");
     // Troca durante a emissão do Edital: reconferida sob a trava do processo.
+    const draftSources = async (to?: string): Promise<string> => {
+      const [row] = await rows<{ sources: string }>("SELECT sources FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'edital'", [ORG, pid]);
+      if (to) await conn.execute("UPDATE generated_documents SET sources = ? WHERE organization_id = ? AND process_id = ? AND kind = 'edital'", [to, ORG, pid]);
+      return row.sources;
+    };
     await asOfficial(6, declared.artRrt);
-    __setEmissionHookForTests(async (stage) => { if (stage === "after_preconditions") { __setEmissionHookForTests(null); await asOfficial(7, "ART-SINTÉTICA-555"); } });
+    __setEmissionHookForTests(async (stage) => { if (stage === "after_preconditions") { __setEmissionHookForTests(null); await asOfficial(7, "ART-SINTÉTICA-555"); await draftSources("[]"); } });
+    const composed = await draftSources(); // e a minuta recomposta no mesmo intervalo: vale a que se está emitindo
     expect((await err(emit(pid, "edital")))?.message).toMatch(/mudaram durante a emissão/);
+    await draftSources(composed);
     // Registro de volta ao que a relação diz: a emissão segue, com a versão nova do Projeto Básico e sem tocar nas anteriores.
     await asOfficial(8, declared.artRrt);
     const edital2 = await emit(pid, "edital");
