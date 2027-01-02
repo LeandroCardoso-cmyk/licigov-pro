@@ -548,6 +548,10 @@ export async function getEditalPreparationState(
         const reason = pb?.reason ?? "Ainda não informada — pendência informativa (não impede gerar nem emitir o documento).";
         canonicalFields.push({ name: v.name, source: v.source, path: v.path, type: v.type, description: descriptor.description, status: "CONTENT_PENDING", origin: { label: originLabelOf(c.entry) }, authority: c.authority, entry: pb?.fix ?? c.entry, reason });
         contentPending.push({ name: v.name, description: descriptor.description, reason, fix: pb?.fix ?? c.entry, providedBy: spec.providedBy, neededBefore: spec.neededBefore });
+      } else if (inactive.has(v.name)) {
+        // Condicional derivada com a condição inativa (ex.: alcance da exclusividade de ME/EPP sem item exclusivo): fica no inventário, sem pendência.
+        canonicalFields.push({ name: v.name, source: v.source, path: v.path, type: v.type, description: descriptor.description, status: "NOT_APPLICABLE", origin: { label: originLabelOf(c.entry) }, authority: c.authority, entry: c.entry });
+        m.CH++;
       } else {
         const reason = pb?.reason ?? "dado ainda não disponível na origem";
         canonicalFields.push({ name: v.name, source: v.source, path: v.path, type: v.type, description: descriptor.description, status: "PENDING_SOURCE", origin: { label: originLabelOf(c.entry) }, authority: c.authority, entry: pb?.fix ?? c.entry, reason });

@@ -133,7 +133,7 @@ export async function setItemsParticipation(h: ReuseHarness, regime = "Ampla par
   expect(st.status).toBe("READY");
   await h.tpl().governed.recordItemsParticipation({
     confirm: true, idempotencyKey: h.key("participation"), decision: decision(), expectedRevision: st.revision, catalogVersion: st.catalogVersion, processId: h.processId,
-    participation: { default: regime, ...extra },
+    participation: { default: regime, ...extra }, rationale: "Fundamento sintético do art. 49 (fixture de teste).",
   });
 }
 

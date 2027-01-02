@@ -3,7 +3,7 @@ import { trpc } from "../../lib/trpc";
 import DecisionFieldset from "./DecisionFieldset";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
-import { MIN_RATIONALE, canReconfirmMei, meiAllowedAsDefault, participationPayload, participationUnits, rationaleCopy, rationaleNeed, type Participation } from "@/lib/itemsParticipationView";
+import { EARLY_RATIONALE_COPY, ME_EPP_EXCLUSIVE, MIN_RATIONALE, canAnticipateRationale, canReconfirm, meEppAllowedAsDefault, meiAllowedAsDefault, participationPayload, participationUnits, rationaleCopy, rationaleNeed, type Participation } from "@/lib/itemsParticipationView";
 import { brlFromCents, lc123DateLabel, lc123LimitsLabel, lc123MeEppLabel, lc123MeiLabel, lc123RegimeLabel } from "@/lib/lc123View";
 import { decisionPayload, emptyDecisionForm, formalDecisionUsed, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
 
@@ -46,12 +46,17 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
   const units = participationUnits(data, current);
   const own = units.filter((u) => u.own !== null).length;
   const need = rationaleNeed(data, units);
-  // Mudou valor, quantidade ou limite e a MEI ainda cabe: a pessoa pode confirmar a MESMA escolha, com nova conferência no servidor.
-  const reconfirm = !dirty && canReconfirmMei(data, units);
-  const rationaleMissing = need !== null && rationale.trim().length < MIN_RATIONALE;
+  // Mudou valor, quantidade ou limite e a escolha ainda cabe: a pessoa pode confirmar a MESMA opção, com nova conferência no servidor.
+  const reconfirm = !dirty && canReconfirm(data, units);
+  const previous = data.review.rationale;
+  const early = canAnticipateRationale(data, units);
+  const copy = need ? rationaleCopy(need) : early ? EARLY_RATIONALE_COPY : null;
+  const rationaleMissing = rationale.trim().length < MIN_RATIONALE && (need !== null || (early && rationale.trim() !== ""));
   const meiRegime = data.mei.regime;
-  const options = (allowMei: boolean, reason: string) => data.regimes.map((r) => (
-    <option key={r} value={r} disabled={r === meiRegime && !allowMei}>{r}{r === meiRegime && !allowMei ? ` — indisponível: ${reason}` : ""}</option>));
+  const options = (allowMei: boolean, reason: string, allowMeEpp: boolean) => data.regimes.map((r) => {
+    const why = r === meiRegime && !allowMei ? reason : r === ME_EPP_EXCLUSIVE && !allowMeEpp ? "valor acima do limite" : null;
+    return <option key={r} value={r} disabled={why !== null}>{r}{why ? ` — indisponível: ${why}` : ""}</option>;
+  });
   const save = async () => {
     setShowErrors(true);
     if (!validateDecisionForm(decision).valid || rationaleMissing || (!dirty && !reconfirm)) return;
@@ -59,12 +64,11 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
     try {
       key.current ??= crypto.randomUUID();
       const act = decisionPayload(decision);
-      const note = need ? rationale.trim() : "";
+      const reason = copy ? rationale.trim() : "";
       await record.mutateAsync({
         confirm: true, idempotencyKey: key.current, expectedRevision: data.revision, catalogVersion: data.catalogVersion, processId, participation: participationPayload(data, current),
-        // O fundamento vai no MESMO registro: na observação ou, havendo ato formal, na justificativa do ato.
-        ...(act.decision && note ? { decision: { ...act.decision, reason: `${note}\n${act.decision.reason}` } } : act),
-        ...(note && !formalDecisionUsed(decision) ? { note } : {}),
+        // O fundamento tem campo próprio; sem ato formal, aparece também como motivo no histórico do registro.
+        ...act, ...(reason ? { rationale: reason } : {}), ...(reason && !formalDecisionUsed(decision) ? { note: reason } : {}),
       });
       key.current = null; setDraft(null); setReviewing(false); setDecision((d) => ({ ...d, confirmed: false })); setRationale("");
       setNotice({ kind: "ok", text: "Regime de participação registrado. O Edital passa a derivá-lo daqui." });
@@ -83,18 +87,20 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
   return (
     <section className="space-y-3 rounded-xl border border-border bg-card p-4" aria-label="Regime de participação dos itens" data-card="participacao">
       <h2 className="font-medium text-foreground">Regime de participação (para o Edital)</h2>
-      <p className="text-sm text-muted-foreground">Defina aqui, uma vez. O Edital deriva o regime de participação desta configuração — sem pedir de novo.</p>
-      {data.mei.state === "BLOCKED" && (
-        <p role="alert" className="rounded-lg border border-amber-500/50 p-3 text-sm text-amber-800 dark:text-amber-200" data-testid="mei-reconferir">
-          O regime exclusivo de MEI precisa de nova conferência: {data.mei.issues.slice(0, 3).join(" ")}{data.mei.issues.length > 3 ? ` E mais ${data.mei.issues.length - 3}.` : ""}
-        </p>)}
+      <p className="text-sm text-muted-foreground">Defina aqui, uma vez. O quadro de itens e as cláusulas do Edital acompanham esta decisão.</p>
+      {data.review.issues.length > 0 && (
+        <div role="alert" className="rounded-lg border border-amber-500/50 p-3 text-sm text-amber-800 dark:text-amber-200" data-testid="participacao-reconferir">
+          <p className="font-medium">O regime registrado precisa de nova conferência antes da emissão do Edital. A minuta pode ser gerada.</p>
+          <ul className="mt-1 list-disc space-y-1 pl-4">{data.review.issues.slice(0, 5).map((i) => <li key={i}>{i}</li>)}{data.review.issues.length > 5 && <li>E mais {data.review.issues.length - 5}.</li>}</ul>
+        </div>)}
+      {data.review.issues.length === 0 && data.review.warnings.length > 0 && !dirty && <p className="text-xs text-muted-foreground" data-testid="participacao-aviso">{data.review.warnings[0]}{data.review.warnings.length > 1 ? ` E mais ${data.review.warnings.length - 1}.` : ""}</p>}
       {data.dispute.unit === null && data.dispute.reason && data.itemCount > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">Defina se a disputa é por item ou por lote: {data.dispute.reason}</p>}
       {data.lc123 && data.lc123.status !== "SEM_DATA" && <p className="text-xs text-muted-foreground" data-testid="lc123-limites"><strong>Limites na data considerada:</strong> {lc123LimitsLabel(data.lc123.parameters)}</p>}
       {canRegister ? (
         <>
           <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Regime padrão {data.dispute.unit === "lote" ? "dos lotes" : "dos itens"}</span>
             <select className={SELECT} value={current.default ?? ""} disabled={busy} onChange={(e) => set({ default: e.target.value || undefined })}>
-              <option value="">Não definido</option>{options(meiAllowedAsDefault(units), `não cabe em todos os ${data.dispute.unit === "lote" ? "lotes" : "itens"}`)}</select></label>
+              <option value="">Não definido</option>{options(meiAllowedAsDefault(units), `não cabe em todos os ${data.dispute.unit === "lote" ? "lotes" : "itens"}`, meEppAllowedAsDefault(units))}</select></label>
           {units.length > 0 && (
             <details open={unitsOpen ?? own > 0} onToggle={(e) => setUnitsOpen(e.currentTarget.open)} className="rounded-lg border border-border p-3 text-sm" data-testid="regime-por-unidade">
               <summary className="cursor-pointer font-medium">{units[0].kind === "lote" ? "Regime diferente por lote" : "Regime diferente por item"} (opcional){own > 0 ? ` · ${own} definido${own > 1 ? "s" : ""}` : ""}</summary>
@@ -103,7 +109,7 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
                   <li key={`${u.kind}:${u.ref}`}>
                     <label className="flex flex-col"><span className="mb-1 break-words">{u.label} · {u.value}</span>
                       <select className={`${SELECT} w-full`} value={u.own ?? ""} disabled={busy} onChange={(e) => setUnit(u.kind, u.ref, e.target.value)}>
-                        <option value="">Usar o padrão{current.default ? ` (${current.default})` : ""}</option>{options(u.meiAllowed, u.meiReason)}</select></label>
+                        <option value="">Usar o padrão{current.default ? ` (${current.default})` : ""}</option>{options(u.meiAllowed, u.meiReason, !u.meEppOver)}</select></label>
                     <p className="mt-1 text-xs text-muted-foreground">{u.hint}</p>
                   </li>
                 ))}
@@ -120,7 +126,7 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
       )}
       <ul className="space-y-1 text-xs text-muted-foreground" aria-label="O que o Edital deriva">
         <li>Estrutura dos itens (sugestão; a forma de adjudicação é confirmada no quadro próprio): {d.formaJulgamento.state === "OK" ? <strong>{d.formaJulgamento.value}</strong> : d.formaJulgamento.state === "AMBIGUOUS" ? <span className="text-destructive">ambíguo — {d.formaJulgamento.reason}</span> : "sem itens"}</li>
-        <li>Regime {dirty ? "já registrado" : "de participação"}: {d.regime.state === "OK" ? <strong>{d.regime.value}{d.regime.combined ? " (regimes diferentes por item/lote)" : ""}</strong> : <span className="text-amber-700 dark:text-amber-300">{d.regime.reason}</span>}</li>
+        <li>Regime {dirty ? "já registrado" : "de participação"}: {d.regime.state === "OK" ? <strong>{d.regime.value}{d.regime.combined ? " (regimes diferentes por item/lote)" : ""}</strong> : <span className="text-amber-700 dark:text-amber-300">{data.review.issues.length > 0 ? "aguarda a conferência acima" : d.regime.reason}</span>}</li>
       </ul>
       {data.lc123 && (
         <details className="rounded-lg border border-border p-3 text-sm" aria-label="Tratamento diferenciado ME/EPP/MEI (LC 123)">
@@ -162,10 +168,11 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
       {canRegister && (dirty || reconfirm) && !reviewing && <button type="button" className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onClick={() => setReviewing(true)}>{dirty ? "Salvar regime de participação" : "Conferir e registrar de novo"}</button>}
       {canRegister && reviewing && (
         <div className="space-y-3 rounded-lg border border-primary/40 p-3" role="dialog" aria-label="Registrar regime de participação">
-          {need && (
-            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">{rationaleCopy(need).question}</span>
+          {copy && (
+            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">{copy.question}</span>
               <textarea rows={3} className={SELECT} value={rationale} maxLength={1500} disabled={busy} onChange={(e) => setRationale(e.target.value)} />
-              <span className="mt-1 text-xs text-muted-foreground">{rationaleCopy(need).help} Este fundamento fica no registro da decisão.</span>
+              <span className="mt-1 text-xs text-muted-foreground">{copy.help} Este fundamento fica no registro da decisão.</span>
+              {previous && rationale !== previous && <button type="button" disabled={busy} className="mt-1 self-start text-xs text-primary underline" onClick={() => setRationale(previous)}>Usar o fundamento já registrado</button>}
               {showErrors && rationaleMissing && <span role="alert" className="text-xs text-destructive">Escreva o fundamento com ao menos {MIN_RATIONALE} caracteres.</span>}
             </label>
           )}

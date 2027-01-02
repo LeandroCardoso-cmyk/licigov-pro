@@ -13,6 +13,7 @@
  *  - O resultado é APOIO à decisão: a aplicação (e as exceções do art. 49) é decisão humana registrada no processo.
  */
 
+import { multiplyQuantityCents, numberToDecimalString } from "../money";
 import { annualValueIssue, lastDayOfWindow } from "./readiness";
 
 export type Lc123Regime = "LC123_REDACAO_LC147_2014" | "LC123_REDACAO_LC238_2026";
@@ -166,10 +167,14 @@ export const LC123_REVIEW_POINTS: readonly string[] = Object.freeze([
   "Faculdades da Administração: exigir subcontratação de ME/EPP em obras e serviços (art. 48, II) e, com justificativa, dar prioridade às sediadas local ou regionalmente, até 10% do melhor preço válido (art. 48, § 3º).",
 ]);
 
-/** Valor estimado do item em centavos INTEIROS (preço unitário de referência × quantidade inteira); qualquer outra forma ⇒ null. */
+/**
+ * Valor estimado do item em centavos: o MESMO total do quadro de itens (`multiplyQuantityCents`, aritmética exata, arredondado uma vez ao centavo).
+ * Quantidade do processo tem até 3 casas; preço não inteiro, quantidade fora desse formato ou total fora da faixa segura ⇒ null.
+ */
 export function itemEstimatedCents(unitPriceCents: number | null, quantity: number | null): number | null {
   if (unitPriceCents == null || quantity == null) return null;
   if (!Number.isSafeInteger(unitPriceCents) || !Number.isFinite(quantity)) return null;
-  const total = unitPriceCents * quantity;
+  if (unitPriceCents < 0 || quantity < 0 || (numberToDecimalString(quantity)?.split(".")[1] ?? "").length > 3) return null;
+  const total = multiplyQuantityCents(quantity, unitPriceCents);
   return Number.isSafeInteger(total) ? total : null;
 }
