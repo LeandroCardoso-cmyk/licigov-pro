@@ -46,7 +46,7 @@ import { requireInstitutionalAuthority } from "./institutionalAuthorityService";
 import { draftContentHash } from "../domain/generatedDocument";
 import { snapshotInstitutionalIdentity } from "./institutionalIdentityService";
 import type { OrgRole } from "../../drizzle/schema";
-import { getLatestEmittedByOrigin } from "../db/officialDocuments";
+import { getLatestEmittedByOrigin, getOfficialDocument } from "../db/officialDocuments";
 import { getManifest } from "../db/institutionalTemplates";
 import { getOrganizationMemberNames } from "../db/organizations";
 import { getAuthoringSourceState, getEditalSourceState } from "./procurementProcessService";
@@ -128,10 +128,27 @@ async function fictitiousPriceItemCount(organizationId: number, processId: strin
  */
 async function emittedProjetoBasicoOf(organizationId: number, domain: EmissionSubject["businessDomain"], processId: string) {
   const pb = await getLatestEmittedByOrigin(organizationId, domain, processId, "projeto_basico");
-  if (!pb) return null;
+  return pb && (await editalDraftReferences(organizationId, processId)).includes(pb.id) ? pb : null;
+}
+/** Documentos oficiais fixados na composição (M1) da minuta atual do Edital. */
+async function editalDraftReferences(organizationId: number, processId: string): Promise<string[]> {
   const m1Id = (await getGeneratedDocumentByKind(processId, organizationId, "edital"))?.sources?.find((s) => s.startsWith("tpl-m1:"))?.slice("tpl-m1:".length);
   const m1 = m1Id ? (await getManifest(organizationId, m1Id))?.manifest : null;
-  return m1?.officialDocRefs.some((r) => r.documentId === pb.id) ? pb : null;
+  return m1?.officialDocRefs.map((r) => r.documentId) ?? [];
+}
+
+/**
+ * PB-DOC-JOURNEY-01 — divergências entre as peças técnicas registradas e o que se vai emitir na Licitação: o próprio Projeto Básico ou o Edital cujo Anexo I
+ * é um Projeto Básico já emitido. Peça trocada, retirada ou com ART/RRT corrigida depois dele não vira um pacote oficial novo que contradiz o registro.
+ */
+async function pieceIssuesOf(p: { readonly organizationId: number; readonly processId: string; readonly kind: PromotableKind; readonly content: string }, exec?: ProcurementExecutor): Promise<string[]> {
+  if (p.kind !== "projeto_basico" && p.kind !== "edital") return [];
+  let content: string | undefined = p.content;
+  if (p.kind === "edital") {
+    const docs = await Promise.all((await editalDraftReferences(p.organizationId, p.processId)).map((id) => getOfficialDocument(id, p.organizationId)));
+    content = docs.find((d) => d?.documentType === "projeto_basico")?.content;
+  }
+  return content === undefined ? [] : pieceEmissionIssues(content, await listTechnicalPieces(p.organizationId, p.processId, exec), { onlyCited: p.kind === "edital" });
 }
 
 /**
@@ -163,7 +180,7 @@ async function resolveEmissionPreconditions(params: {
   const sourceState = noAuthoritativeObject && source.state === "source_changed" && changed.length === 0 ? "not_comparable" : source.state;
   // PB-DOC-JOURNEY-01 — só na Licitação: é nela que a decisão TR ou Projeto Básico e as peças técnicas são registradas.
   const ownPb = params.kind === "projeto_basico" && domain === BUSINESS_DOMAIN;
-  const technicalPieceIssues = ownPb ? pieceEmissionIssues(params.content, await listTechnicalPieces(params.organizationId, params.processId), { firstEmission: !lastEmitted }) : [];
+  const technicalPieceIssues = domain === BUSINESS_DOMAIN ? await pieceIssuesOf(params) : [];
   const projetoBasicoNotAdopted = ownPb && (await getDefinitionDocumentState(params.organizationId, params.processId)).decision !== "PROJETO_BASICO";
   return {
     blockers: emissionBlockers({
@@ -281,7 +298,7 @@ export async function promoteOfficialDocument(params: {
 
     // R9 / SEM-057 — pré-condições SEMÂNTICAS (depois da governança, antes de qualquer escrita): sem [REVISAR],
     // fontes atuais, Edital só após TR emitido, e nunca uma nova versão idêntica à última emitida.
-    const { blockers, lastEmittedContent } = await resolveEmissionPreconditions({
+    const { blockers } = await resolveEmissionPreconditions({
       organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content, contentHash,
       subject: params.subject,
     });
@@ -351,9 +368,9 @@ export async function promoteOfficialDocument(params: {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: ${b.message} (${b.code})` });
       }
       // PB-DOC-JOURNEY-01 — as peças citadas são reconferidas sob a trava do processo (a mesma do registro das peças): troca concorrente não passa.
-      if (params.kind === "projeto_basico" && domainOf(params.subject) === BUSINESS_DOMAIN) {
+      if ((params.kind === "projeto_basico" || params.kind === "edital") && domainOf(params.subject) === BUSINESS_DOMAIN) {
         if (!(await lockActiveProcessTx(tx as unknown as ProcurementExecutor, params.organizationId, params.processId))) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
-        const issues = pieceEmissionIssues(draft.content, await listTechnicalPieces(params.organizationId, params.processId, tx as unknown as ProcurementExecutor), { firstEmission: lastEmittedContent === null });
+        const issues = await pieceIssuesOf({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content }, tx as unknown as ProcurementExecutor);
         if (issues.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: as peças técnicas mudaram durante a emissão: ${issues.join("; ")} (EMISSION_TECHNICAL_PIECES_PENDING)` });
       }
       const officialIssuanceAt = templated ? templated.clock.now() : null;

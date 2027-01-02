@@ -16,7 +16,7 @@ const version = (sha256: string, over: Partial<TechnicalPieceVersion> = {}, decl
   recordedAt: "2027-01-01", recordedBy: "Pessoa", reason: "Registro", ...over,
 });
 const piece = (current: TechnicalPieceVersion, history: TechnicalPieceVersion[] = []): TechnicalPiece => ({ pieceId: current.pieceId, current, history });
-const FIRST = { firstEmission: true }, LATER = { firstEmission: false };
+const IN_EDITAL = { onlyCited: true };
 const cite = (h: string) => `| 1 | Memorial | memorial.pdf, versão R01, SHA-256 ${groupedHash(h)} |`;
 
 describe("documento de definição na jornada", () => {
@@ -53,26 +53,39 @@ describe("peças técnicas", () => {
     expect(relationMatchesPieces(undefined, [piece(version(H1))])).toBe(false);
   });
   it("preliminar, trocada, retirada ou desconhecida impede a emissão; oficial vigente não", () => {
-    expect(pieceEmissionIssues(cite(H1), [piece(version(H1))], FIRST)).toEqual([]);
-    expect(pieceEmissionIssues(cite(H1), [piece(version(H1, {}, { situation: "PRELIMINAR" }))], FIRST)[0]).toContain("preliminar");
-    expect(pieceEmissionIssues(cite(H1), [piece(version(H2), [version(H1)])], FIRST)[0]).toContain("substituída");
-    expect(pieceEmissionIssues(cite(H1), [piece(version(H1, { outcome: "retirada" }))], FIRST)[0]).toContain("retirada");
-    expect(pieceEmissionIssues(cite(H2), [piece(version(H1))], FIRST)[0]).toContain("não está registrado");
+    expect(pieceEmissionIssues(cite(H1), [piece(version(H1))])).toEqual([]);
+    expect(pieceEmissionIssues(cite(H1), [piece(version(H1, {}, { situation: "PRELIMINAR" }))])[0]).toContain("preliminar");
+    expect(pieceEmissionIssues(cite(H1), [piece(version(H2), [version(H1)])])[0]).toContain("substituída");
+    expect(pieceEmissionIssues(cite(H1), [piece(version(H1, { outcome: "retirada" }))])[0]).toContain("retirada");
+    expect(pieceEmissionIssues(cite(H2), [piece(version(H1))])[0]).toContain("não está registrado");
     const base = { kind: "projeto_basico", content: "texto", contentHash: "c", lastEmittedContentHash: null, lastEmittedVersion: null } as never as Parameters<typeof emissionBlockers>[0];
     expect(emissionBlockers({ ...base, technicalPieceIssues: ["x"] }).map((b) => b.code)).toContain("EMISSION_TECHNICAL_PIECES_PENDING");
-    expect(emissionBlockers({ ...base, kind: "tr", technicalPieceIssues: ["x"] }).map((b) => b.code)).not.toContain("EMISSION_TECHNICAL_PIECES_PENDING");
+    expect(emissionBlockers({ ...base, kind: "edital", technicalPieceIssues: ["x"] }).find((b) => b.code === "EMISSION_TECHNICAL_PIECES_PENDING")?.message).toContain("Anexo I");
+    for (const kind of ["dfd", "etp", "tr", "pesquisa_precos"] as const) expect(emissionBlockers({ ...base, kind, technicalPieceIssues: ["x"] }).map((b) => b.code), kind).not.toContain("EMISSION_TECHNICAL_PIECES_PENDING");
   });
-  it("relação com dados antigos, peça fora da relação e campo que aponta versão trocada impedem a primeira emissão, e só ela", () => {
+  it("relação com dados antigos, peça fora da relação e campo que aponta versão trocada impedem toda emissão do Projeto Básico", () => {
     const now = piece(version(H1, { revision: 2 }, { externalVersion: "R02", artRrt: "ART-2" }), [version(H1)]);
     expect(relationMatchesPieces([{ identificacao: cite(H1) }], [now])).toBe(false);
-    expect(pieceEmissionIssues(cite(H1), [now], FIRST).join()).toMatch(/diferente do que está registrado/);
-    expect(pieceEmissionIssues(cite(H1), [now], LATER)).toEqual([]);
-    expect(pieceEmissionIssues(cite(H1), [piece(version(H1)), piece(version(H2, { pieceId: "1".repeat(16) }))], FIRST)[0]).toContain("não consta da relação");
-    expect(pieceEmissionIssues(cite(H1).replace("a1a1a1a1 |", "a1a1a1aX |"), [piece(version(H1))], FIRST)[0]).toContain("não consta da relação");
+    expect(pieceEmissionIssues(cite(H1), [now]).join()).toMatch(/diferente do que está registrado/);
+    expect(pieceEmissionIssues(cite(H1), [now], IN_EDITAL).join()).toMatch(/diferente do que está registrado/);   // o Edital novo também não leva ART vencida
+    expect(pieceEmissionIssues(cite(H1), [piece(version(H1)), piece(version(H2, { pieceId: "1".repeat(16) }))], IN_EDITAL)).toEqual([]);   // peça nova não contradiz o Anexo I
+    expect(pieceEmissionIssues(cite(H1), [piece(version(H1)), piece(version(H2, { pieceId: "1".repeat(16) }))])[0]).toContain("não consta da relação");
+    expect(pieceEmissionIssues(cite(H1).replace("a1a1a1a1 |", "a1a1a1aX |"), [piece(version(H1))])[0]).toContain("não consta da relação");
     const swapped = piece(version(H2, { revision: 2, file: { ...version(H2).file, name: "memorial_novo.pdf" } }), [version(H1)]);
     const body = `Conforme memorial.pdf, versão R01.\n${cite(H2).replace("memorial.pdf", "memorial novo.pdf")}`;
-    expect(pieceEmissionIssues(body, [swapped], FIRST)).toEqual([expect.stringContaining("ainda cita “memorial.pdf, versão R01”")]);
+    expect(pieceEmissionIssues(body, [swapped])).toEqual([expect.stringContaining("ainda cita “memorial.pdf, versão R01”")]);
     expect(outdatedPieceReferences({ "pb.referenciaMemorialDescritivo": "memorial.pdf, versão R01", "pb.referenciaCronograma": "cronograma.pdf, versão R01" }, [swapped])).toEqual(["pb.referenciaMemorialDescritivo"]);
+  });
+  it("ART ou responsável retirado numa correção não continua valendo na relação", () => {
+    const old = version(H1, {}, { artRrt: "ART 10", technicalResponsible: "Ana Souza" });
+    const line = cite(H1).replace("| Memorial |", "| Memorial | Ana Souza | ART 10 |");
+    expect(pieceEmissionIssues(line, [piece(old)])).toEqual([]);
+    const noArt = version(H1, { revision: 2 }, { technicalResponsible: "Ana Souza" });
+    expect(pieceEmissionIssues(line, [piece(noArt, [old])]).join()).toMatch(/diferente do que está registrado/);
+    expect(pieceAsCited(line, [piece(noArt, [old])], H1)).toMatchObject({ changed: "SUBSTITUIDA", version: { revision: 1 } });
+    // Nome completado depois contém o antigo: não é contradição quando a linha já traz o novo.
+    const fuller = version(H1, { revision: 2 }, { artRrt: "ART 10", technicalResponsible: "Ana Souza Lima" });
+    expect(pieceEmissionIssues(line.replace("Ana Souza", "Ana Souza Lima"), [piece(fuller, [old])])).toEqual([]);
   });
   it("o pacote mostra a versão da peça que o texto emitido descreve, não a declaração corrigida depois", () => {
     const now = piece(version(H1, { revision: 2 }, { externalVersion: "R02" }), [version(H1)]);
@@ -80,6 +93,8 @@ describe("peças técnicas", () => {
     expect(pieceAsCited(cite(H1), [piece(version(H1))], H1)).toMatchObject({ changed: "NENHUMA" });
     expect(pieceAsCited(cite(H1), [piece(version(H1, { revision: 2, outcome: "retirada" }), [version(H1)])], H1)).toMatchObject({ changed: "RETIRADA", version: { revision: 1 } });
     expect(pieceAsCited(cite(H1), [], H1)).toBeNull();
+    // Mesmos dados registrados de novo depois: a versão mostrada continua a primeira, e nada mudou.
+    expect(pieceAsCited(cite(H1), [piece(version(H1, { revision: 3 }), [version(H1, { revision: 2 }, { artRrt: "ART-9" }), version(H1)])], H1)).toMatchObject({ changed: "NENHUMA", version: { revision: 1 } });
   });
   it("sem a decisão pelo Projeto Básico ele não vira oficial; os demais documentos não mudam", () => {
     const base = { kind: "projeto_basico", content: "texto", contentHash: "c", lastEmittedContentHash: null, lastEmittedVersion: null, projetoBasicoNotAdopted: true } as never as Parameters<typeof emissionBlockers>[0];

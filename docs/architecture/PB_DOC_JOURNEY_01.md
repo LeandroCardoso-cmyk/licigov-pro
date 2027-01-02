@@ -18,11 +18,12 @@ Assunto `procurement.technical_piece` em `institutional_decisions` (`<processo>:
 |---|---|
 | Versão, origem, responsável técnico, ART ou RRT são **declarados**; o sistema confere só formato, tamanho e SHA-256 | `server/domain/technicalPieces.ts` |
 | Operador registra preliminar; oficial, troca de oficial, retirada e retorno de peça retirada exigem gestor com vínculo no órgão | `server/services/technicalPieceService.ts` |
-| O download relê o arquivo e recusa se o SHA-256 não confere | `technicalPieceDownload` |
+| O download relê o arquivo, recusa se o SHA-256 não confere e entrega os mesmos bytes conferidos, sem link para o armazenamento | `technicalPieceDownload` |
 | Peça retirada só é baixada por gestor, salvo se integra uma versão oficial | `officialPieceCitations.ts` |
 
-As peças viram linhas sugeridas da relação do modelo (Parte III); só entram no documento quando a pessoa confere e registra. Na primeira emissão, a relação precisa trazer
-todas as peças registradas, oficiais e com os dados atuais (`EMISSION_TECHNICAL_PIECES_PENDING`), reconferidas sob a trava do processo.
+As peças viram linhas sugeridas da relação do modelo (Parte III); só entram no documento quando a pessoa confere e registra. Em toda emissão do Projeto Básico, a relação
+precisa trazer todas as peças registradas, oficiais e com os dados atuais (`EMISSION_TECHNICAL_PIECES_PENDING`), reconferidas sob a trava do processo. O Edital com Projeto Básico no Anexo I
+só é emitido se as peças que o Projeto Básico oficial cita ainda valem como ele as descreve (peça acrescentada depois não impede).
 
 ## 3. Edital e pacote
 
@@ -32,8 +33,8 @@ e a tela diz isso, com download de cada uma. Emissão mais nova do Projeto Bási
 ## 4. Limites conhecidos
 
 - **Novo ciclo de versão oficial:** documento já emitido não pode ser recomposto com dados novos (`OFFICIAL_DOCUMENT_REQUIRES_NEW_VERSION_CYCLE`), regra de todos os documentos. Depois da
-  emissão, o texto pode ser ajustado e reemitido, mas a relação de peças não pode ser trocada. Depende de decisão do Owner.
-- Entre a conferência do SHA-256 e o uso do link (até 5 minutos) o arquivo vem direto do armazenamento.
+  emissão, o texto pode ser ajustado e reemitido enquanto as peças registradas forem as da relação. Peça trocada ou ART corrigida impede nova versão e novo Edital até o registro voltar
+  a conferir; não há recomposição da relação. Depende de decisão do Owner.
 - As candidatas `.port04` e `.mei1` continuam fora de distribuição; a redação depende de Jurídico e Engenharia.
 
 Testes: `pb-doc-journey-01-mysql-smoke.test.ts` (MySQL), `pb-doc-journey-01-domain.test.ts` e `projetoBasicoView.test.ts`.

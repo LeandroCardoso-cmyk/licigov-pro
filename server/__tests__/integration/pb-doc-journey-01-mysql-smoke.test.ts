@@ -152,6 +152,8 @@ const emit = async (processId: string, kind: string): Promise<Pin> => {
 };
 const exported = (ex: any): Buffer => STORED.get(String(ex.url).replace(/^memory:\/\//, ""))!;
 const textOf = async (fmt: "docx" | "pdf", buf: Buffer) => flat(fmt === "docx" ? (await mammoth.extractRawText({ buffer: buf })).value : await pdfText(buf));
+/** Peça baixada: os bytes vêm na própria resposta, sem link para o armazenamento. */
+const pieceBytes = (d: any): Buffer => Buffer.from(d.contentBase64, "base64");
 const keep = (name: string, buf: Buffer) => { const dir = process.env.PBJ_ARTIFACT_DIR; if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/${name}`, buf); } };
 const pieceDecisions = async () => Number((await rows("SELECT COUNT(*) n FROM institutional_decisions WHERE organization_id IN (?, ?) AND subject_type = 'procurement.technical_piece'", [ORG, ORG_X]))[0].n);
 
@@ -263,8 +265,9 @@ describe.skipIf(!DB)("PB-DOC-JOURNEY-01 — jornada do Projeto Básico (MySQL re
     // Download: versão exata, quem lê o processo; outro órgão ou processo não enxerga a peça.
     const get = (c: any, over: object = {}) => c.procurementProcess.technicalPieceDownload({ processId: pid, pieceId: first.pieceId, revision: 1, ...over });
     const old = await get(view);
-    expect(createHash("sha256").update(exported(old)).digest("hex")).toBe(sha(memorial));
-    expect(exported(await get(view, { revision: 3 })).equals(Buffer.from(final.fileBase64, "base64"))).toBe(true);
+    expect(createHash("sha256").update(pieceBytes(old)).digest("hex")).toBe(sha(memorial));
+    expect(JSON.stringify(old)).not.toMatch(/memory:|https?:|projeto_basico\//);      // nenhum link ou chave do armazenamento
+    expect(pieceBytes(await get(view, { revision: 3 })).equals(Buffer.from(final.fileBase64, "base64"))).toBe(true);
     for (const e of [await err(get(view, { revision: 99 })), await err(get(view, { processId: other.processId })), await err(get(await caller("manager", ORG_X)))]) expect(e?.code).toBe("NOT_FOUND");
 
     // Retirada: gestor, com motivo; o histórico fica; quem só lê deixa de baixar.
@@ -286,7 +289,8 @@ describe.skipIf(!DB)("PB-DOC-JOURNEY-01 — jornada do Projeto Básico (MySQL re
 
     // Arquivo trocado ou sumido no armazenamento: sem link e sem registro de download.
     const downloads = async () => Number((await rows("SELECT COUNT(*) n FROM process_timeline WHERE organization_id = ? AND process_id = ? AND summary LIKE 'Peça técnica baixada%'", [ORG, pid]))[0].n);
-    const storedKey = String((await get(mgr, { pieceId: d.pieceId, revision: 3 })).url).replace("memory://", ""), original = STORED.get(storedKey)!, count = await downloads();
+    await get(mgr, { pieceId: d.pieceId, revision: 3 });
+    const storedKey = [...STORED].filter(([k, v]) => k.startsWith(`projeto_basico/${pid}/`) && createHash("sha256").update(v).digest("hex") === sha(sketch)).at(-1)![0], original = STORED.get(storedKey)!, count = await downloads();
     STORED.set(storedKey, Buffer.from(original.toString().replace("planta", "plantX")));
     expect((await err(get(view, { pieceId: d.pieceId, revision: 3 })))?.message).toMatch(/SHA-256 não confere/);
     STORED.delete(storedKey);
@@ -414,7 +418,7 @@ describe.skipIf(!DB)("PB-DOC-JOURNEY-01 — jornada do Projeto Básico (MySQL re
       expect(pack.pieces.map((p: any) => [p.sha256, p.laterChange]).sort()).toEqual([[sha(projeto), "NENHUMA"], [sha(planilha), "NENHUMA"]].sort());
       for (const p of pack.pieces) {
         const d = await view.procurementProcess.technicalPieceDownload({ processId: pid, pieceId: p.piece.pieceId, revision: p.piece.revision });
-        expect(createHash("sha256").update(exported(d)).digest("hex")).toBe(p.sha256);
+        expect(createHash("sha256").update(pieceBytes(d)).digest("hex")).toBe(p.sha256);
       }
       for (const format of ["docx", "pdf"] as const) {
         const buf = exported(await view.procurementProcess.exportConsolidatedEdital({ processId: pid, documentId: edital.documentId, format }));
@@ -435,9 +439,60 @@ describe.skipIf(!DB)("PB-DOC-JOURNEY-01 — jornada do Projeto Básico (MySQL re
     expect((await view.procurementProcess.documentCurrency({ processId: pid })).find((d: any) => d.kind === "edital").state).toBe("OUTDATED");
     expect(await officialText(pb.documentId)).toBe(officialV1);
 
+    // ─── Integridade do que já foi emitido ───────────────────────────────────────────────────────────────────────────────────────────
+    // Retrato das versões oficiais, dos registros de emissão com os seus vínculos e do texto do Edital completo: nada abaixo pode mudá-lo.
+    const emitted = (await rows<{ id: string }>("SELECT id FROM official_documents WHERE tenant_id = ? AND origin = ? AND status = 'emitido' ORDER BY id", [ORG, pid])).map((d) => d.id);
+    const marks = emitted.map(() => "?").join(",");
+    const frozen = async () => JSON.stringify({
+      docs: await rows(`SELECT * FROM official_documents WHERE tenant_id = ? AND id IN (${marks}) ORDER BY id`, [ORG, ...emitted]),
+      manifests: await rows(`SELECT * FROM document_composition_manifests WHERE organization_id = ? AND official_document_id IN (${marks}) ORDER BY id`, [ORG, ...emitted]),
+      refs: await rows(`SELECT r.* FROM document_composition_references r JOIN document_composition_manifests m ON m.id = r.manifest_id AND m.organization_id = r.organization_id WHERE r.organization_id = ? AND m.official_document_id IN (${marks}) ORDER BY r.manifest_id, r.role, r.document_id`, [ORG, ...emitted]),
+      full: await textOf("docx", exported(await view.procurementProcess.exportConsolidatedEdital({ processId: pid, documentId: edital.documentId, format: "docx" }))),
+    });
+    /** Pacote do Edital já emitido, sem os avisos sobre a situação atual: peças, versões declaradas, arquivos e bytes baixados. */
+    const delivered = async () => {
+      const p = await view.procurementProcess.editalAnnexPackage({ processId: pid, documentId: edital.documentId });
+      return JSON.stringify([p.edital, p.annex, await Promise.all(p.pieces.map(async (x: any) => [x.sha256, x.piece, createHash("sha256").update(pieceBytes(await view.procurementProcess.technicalPieceDownload({ processId: pid, pieceId: x.piece.pieceId, revision: x.piece.revision }))).digest("hex")]))]);
+    };
+    const before = { frozen: await frozen(), delivered: await delivered() };
+    expect(JSON.parse(before.frozen).docs).toHaveLength(7);       // Pesquisa, ETP, duas do Projeto Básico e três Editais
+    expect(JSON.parse(before.frozen).manifests).toHaveLength(7);
+    expect(JSON.parse(before.frozen).refs.length).toBeGreaterThan(0);
+    const unchanged = async (label: string) => { expect(await frozen(), label).toBe(before.frozen); expect(await delivered(), label).toBe(before.delivered); };
+    const nextText = async () => { const t = (await draftOf(pid, "projeto_basico")).content; await edit(op, `${t}\nAjuste sintético de texto.\n`, t); };
+    const composeEdital = async () => {
+      for (const t of ["generated_document_edits", "generated_documents"]) await conn.execute(`DELETE FROM ${t} WHERE organization_id = ? AND process_id = ? AND kind = 'edital'`, [ORG, pid]);
+      await op.procurementProcess.generateNotice({ processId: pid, object: OBRA, ...MODELS[2].ws, officialPins: { PROJETO_BASICO: v2 }, idempotencyKey: key("edital") });
+      await resolvePendingSlotsForTest(ORG, pid, U[`${ORG}:operator`], key("slots"));
+      const t = (await draftOf(pid, "edital")).content;       // texto igual ao já emitido não gera versão nova
+      await op.procurementProcess.saveReviewableDraft({ processId: pid, kind: "edital", content: `${t}\n\n${NEUTRAL}\n`, expectedContentHash: draftContentHash(t), idempotencyKey: key("edit-ed") });
+    };
+
+    // ART corrigida depois da emissão, com o MESMO arquivo: nem nova versão do Projeto Básico nem Edital novo saem com a ART antiga.
+    await nextText();
+    await composeEdital();
+    await asOfficial(4, "ART-SINTÉTICA-777");
+    expect((await err(emit(pid, "projeto_basico")))?.message).toMatch(/diferente do que está registrado em “Planilha da praça”.*EMISSION_TECHNICAL_PIECES_PENDING/);
+    expect((await err(emit(pid, "edital")))?.message).toMatch(/Anexo I não confere.*Planilha da praça.*EMISSION_TECHNICAL_PIECES_PENDING/);
+    await unchanged("ART corrigida");
+    // Dado retirado do registro também deixa a relação vencida.
+    await register(mgr, { ...piece("PLANILHA_ORCAMENTARIA", "Planilha da praça", { externalVersion: "R01", situation: "OFICIAL" }) }, planilha, { pieceId: b.pieceId, expectedRevision: 5 });
+    expect((await err(emit(pid, "edital")))?.message).toMatch(/EMISSION_TECHNICAL_PIECES_PENDING/);
+    await unchanged("ART retirada do registro");
+    // Troca durante a emissão do Edital: reconferida sob a trava do processo.
+    await asOfficial(6, declared.artRrt);
+    __setEmissionHookForTests(async (stage) => { if (stage === "after_preconditions") { __setEmissionHookForTests(null); await asOfficial(7, "ART-SINTÉTICA-555"); } });
+    expect((await err(emit(pid, "edital")))?.message).toMatch(/mudaram durante a emissão/);
+    // Registro de volta ao que a relação diz: a emissão segue, com a versão nova do Projeto Básico e sem tocar nas anteriores.
+    await asOfficial(8, declared.artRrt);
+    const edital2 = await emit(pid, "edital");
+    expect(await view.procurementProcess.editalAnnexPackage({ processId: pid })).toMatchObject({ edital: { documentId: edital2.documentId }, annex: v2, newerAnnexVersion: null });
+    await unchanged("nova emissão do Edital");
+
     // Peça trocada depois: o que foi emitido não muda, o pacote avisa, e a emissão do texto que cita a peça antiga é recusada.
     const nova = file("Planilha Orçamentária R02.pdf", "planilha sintética nova");
-    await register(mgr, piece("PLANILHA_ORCAMENTARIA", "Planilha da praça", { externalVersion: "R02", situation: "OFICIAL", ...declared }), nova, { pieceId: b.pieceId, expectedRevision: 4 });
+    await register(mgr, piece("PLANILHA_ORCAMENTARIA", "Planilha da praça", { externalVersion: "R02", situation: "OFICIAL", ...declared }), nova, { pieceId: b.pieceId, expectedRevision: 9 });
+    await unchanged("peça trocada");
     const pack = await view.procurementProcess.editalAnnexPackage({ processId: pid });
     const changed = pack.pieces.find((p: any) => p.sha256 === sha(planilha));
     expect(changed).toMatchObject({ laterChange: "SUBSTITUIDA", piece: { declaration: { externalVersion: "R01" } } });
@@ -450,5 +505,7 @@ describe.skipIf(!DB)("PB-DOC-JOURNEY-01 — jornada do Projeto Básico (MySQL re
     await mgr.procurementProcess.withdrawTechnicalPiece({ processId: pid, pieceId: a.pieceId, expectedRevision: 1, idempotencyKey: key("ret"), reason: "Retirada sintética de teste" });
     expect((await view.procurementProcess.technicalPieceDownload({ processId: pid, pieceId: a.pieceId, revision: 1 })).sha256).toBe(sha(projeto));
     expect((await view.procurementProcess.editalAnnexPackage({ processId: pid })).pieces.find((p: any) => p.sha256 === sha(projeto)).laterChange).toBe("RETIRADA");
+    expect((await err(emit(pid, "projeto_basico")))?.message).toMatch(/foi retirada/);
+    await unchanged("peça retirada");
   }, 420_000);
 });

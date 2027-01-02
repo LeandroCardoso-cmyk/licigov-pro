@@ -23,9 +23,12 @@ export function usePieceDownload(processId: string) {
     setError(null);
     try {
       const r = await download.mutateAsync({ processId, pieceId, revision });
+      // O servidor entrega os bytes que acabou de conferir com o SHA-256 registrado; aqui eles só viram arquivo.
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.contentBase64), (c) => c.charCodeAt(0))], { type: r.mimeType }));
       const a = document.createElement("a");
-      a.href = r.url; a.download = r.fileName; a.rel = "noopener";
+      a.href = url; a.download = r.fileName; a.rel = "noopener";
       document.body.appendChild(a); a.click(); a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) { setError(plainMessage((e as { message?: string }).message) ?? "Não foi possível baixar o arquivo."); }
   };
   return { run, busy: download.isPending, error };
@@ -64,6 +67,7 @@ export default function TechnicalPiecesPanel({ processId, onChanged }: { process
     await utils.procurementProcess.technicalPieces.invalidate({ processId });
     void utils.procurementProcess.boundTemplateComposition.invalidate();
     void utils.procurementProcess.officialSummary.invalidate({ processId, kind: "projeto_basico" });
+    void utils.procurementProcess.officialSummary.invalidate({ processId, kind: "edital" });
     void utils.procurementProcess.processReview.invalidate({ processId });
     await onChanged?.();
   };
@@ -157,7 +161,7 @@ export default function TechnicalPiecesPanel({ processId, onChanged }: { process
         </div>
         {canAuthor && !editing && <button type="button" onClick={() => start({ pieceId: null, expectedRevision: 0 }, EMPTY_PIECE)} className="rounded-md border border-input bg-card px-3 py-1.5 text-sm font-medium hover:bg-accent">Registrar arquivo</button>}
       </div>
-      {definition.data?.projetoBasico.official && <p role="note" className="text-xs text-amber-800 dark:text-amber-200">O Projeto Básico já foi emitido com a relação de peças daquele momento. Trocar ou retirar uma peça agora fica registrado, mas não muda o que foi emitido, e uma nova emissão com outra relação ainda não é possível por aqui.</p>}
+      {definition.data?.projetoBasico.official && <p role="note" className="text-xs text-amber-800 dark:text-amber-200">O Projeto Básico já foi emitido com a relação de peças daquele momento. Trocar, corrigir ou retirar uma peça agora fica registrado, mas não muda o que foi emitido. Enquanto as peças registradas forem diferentes da relação emitida, uma nova versão do Projeto Básico e um novo Edital com ele ficam impedidos.</p>}
       {editing && !editing.pieceId && formEl}
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-destructive" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
       {download.error && <p role="alert" className="text-xs text-destructive">{download.error}</p>}

@@ -1376,7 +1376,7 @@ export const procurementProcessRouter = router({
       return withdrawTechnicalPiece({ ...input, organizationId: ctx.organizationId!, correlationId: ctx.correlationId, actor: pieceActor(ctx) });
     }),
 
-  /** Link de 5 minutos para uma versão exata da peça; cada pedido fica na linha do tempo. Peça retirada: só gestor, salvo se integra versão oficial. */
+  /** Arquivo de uma versão exata da peça, conferido pelo SHA-256 na própria entrega; cada pedido fica na linha do tempo. Peça retirada: só gestor, salvo se integra versão oficial. */
   technicalPieceDownload: tenantProcedure
     .input(z.object({ processId: z.string().min(1).max(20), pieceId: z.string().regex(TECHNICAL_PIECE_ID), revision: z.number().int().min(1).max(100_000) }).strict())
     .mutation(async ({ input, ctx }) => {

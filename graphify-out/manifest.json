@@ -8915,8 +8915,8 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1798857319.7094245,
-    "ast_hash": "2ffdb3c864d85eec51d25ce3380a475e",
+    "mtime": 1798857657.6352005,
+    "ast_hash": "eae1913f9961b1c599c27ae943f2f956",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -9555,8 +9555,8 @@
     "semantic_hash": ""
   },
   "server/services/documentPromotionService.ts": {
-    "mtime": 1798857319.7183504,
-    "ast_hash": "a7b2816cd195f2c4c94aca33e88d8068",
+    "mtime": 1798857784.2986064,
+    "ast_hash": "86c18a581c28c26a4615efca23a8271f",
     "semantic_hash": ""
   },
   "server/services/documentRenderService.ts": {
@@ -13405,8 +13405,8 @@
     "semantic_hash": ""
   },
   "server/domain/emissionPreconditions.ts": {
-    "mtime": 1798857319.6862254,
-    "ast_hash": "7c31e92bf3a824b3127300eedc9d16b7",
+    "mtime": 1798857657.63425,
+    "ast_hash": "dc581198237540a8056a91619c0caae6",
     "semantic_hash": ""
   },
   "server/domain/humanEditMarker.ts": {
@@ -20785,8 +20785,8 @@
     "semantic_hash": ""
   },
   "docs/audits/PARTICIPATION_GOVERNANCE_CLOSURE_01.md": {
-    "mtime": 1798857384.3994126,
-    "ast_hash": "be54c90e21104952a450874ba8d35f03",
+    "mtime": 1798857657.6360035,
+    "ast_hash": "d3f340d00419471ef4d4f4ad8ac19da4",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DefinitionDocumentNotice.tsx": {
@@ -20805,8 +20805,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/TechnicalPiecesPanel.tsx": {
-    "mtime": 1798857317.7857637,
-    "ast_hash": "e3e1eb2c7ee8d1c4e2d2cb39398a46d5",
+    "mtime": 1798857931.7355907,
+    "ast_hash": "70e9d98eba0f04e36a70a60127265ed8",
     "semantic_hash": ""
   },
   "client/src/lib/projetoBasicoView.test.ts": {
@@ -20820,13 +20820,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/pb-doc-journey-01-mysql-smoke.test.ts": {
-    "mtime": 1798857319.6394105,
-    "ast_hash": "c98537c01c89ecbb2b9c3bc97eb2a4a3",
+    "mtime": 1798857858.0433137,
+    "ast_hash": "d5b505ea45198b7032f60049c498df6b",
     "semantic_hash": ""
   },
   "server/__tests__/unit/pb-doc-journey-01-domain.test.ts": {
-    "mtime": 1798857319.6634104,
-    "ast_hash": "e3aeb2c6a8ddec17c5e01a9a603374d7",
+    "mtime": 1798857890.6281788,
+    "ast_hash": "b4a4e7ed2e9f7033f22a811bee2bbda3",
     "semantic_hash": ""
   },
   "server/domain/definitionDocument.ts": {
@@ -20835,8 +20835,8 @@
     "semantic_hash": ""
   },
   "server/domain/technicalPieces.ts": {
-    "mtime": 1798857319.7044702,
-    "ast_hash": "6964396f042dc0f988abb116315e7b00",
+    "mtime": 1798857890.627964,
+    "ast_hash": "ac9efc06f5be9c00f62253f805851a76",
     "semantic_hash": ""
   },
   "server/services/definitionDocumentService.ts": {
@@ -20855,13 +20855,18 @@
     "semantic_hash": ""
   },
   "server/services/technicalPieceService.ts": {
-    "mtime": 1798857319.8096154,
-    "ast_hash": "7b270880bcd08e2e067ff96dd1886bcc",
+    "mtime": 1798857657.6344843,
+    "ast_hash": "eeebc669ebe3e92db4036b58970f4b56",
     "semantic_hash": ""
   },
   "docs/architecture/PB_DOC_JOURNEY_01.md": {
-    "mtime": 1798857319.470559,
-    "ast_hash": "ee55ef8171f612b7d409d3c0ef5dce55",
+    "mtime": 1798857657.6358826,
+    "ast_hash": "1275d9cb7f4206946f9ef9b826bb6d95",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/editalAnnexPackageScope.test.ts": {
+    "mtime": 1798857837.0576198,
+    "ast_hash": "ce998c1a97d322fa24fbfcabd5b18162",
     "semantic_hash": ""
   }
 }

@@ -2,7 +2,7 @@
  * PB-DOC-JOURNEY-01 — peças técnicas do Projeto Básico elaboradas fora do sistema: registrar, substituir, retirar, listar e baixar.
  *
  * REUTILIZA (nada paralelo): livro de decisões só de acréscimo `institutional_decisions` (revisão esperada, idempotência, histórico), armazenamento de
- * evidências (`evidenceStorageService`: chave do servidor, compensação segura, link curto), política de anexos (tipo, assinatura de bytes, 10 MB) e a
+ * evidências (`evidenceStorageService`: chave do servidor, compensação segura), política de anexos (tipo, assinatura de bytes, 10 MB) e a
  * linha do tempo do processo. Nenhuma migration e nenhum motor de documento.
  *
  * O arquivo nunca é alterado nem interpretado. Registrar como OFICIAL, substituir peça OFICIAL e retirar exigem gestor com vínculo real no órgão;
@@ -28,7 +28,7 @@ import {
   type TechnicalPiece, type TechnicalPieceDeclaration, type TechnicalPieceOutcome, type TechnicalPiecePayload, type TechnicalPieceVersion,
 } from "../domain/technicalPieces";
 import { citedInOfficialProjetoBasico } from "./officialPieceCitations";
-import { compensateStoredObject, discardEvidenceFile, evidenceDownloadUrl, readEvidenceFile, storeEvidenceFile } from "./evidenceStorageService";
+import { compensateStoredObject, discardEvidenceFile, readEvidenceFile, storeEvidenceFile } from "./evidenceStorageService";
 import { requireInstitutionalAuthority } from "./institutionalAuthorityService";
 import { electronicAuthority } from "./institutionalTemplates/electronicAuthority";
 import { serviceLogger } from "./observabilityService";
@@ -213,10 +213,11 @@ export async function withdrawTechnicalPiece(p: Scope & { readonly actor: PieceA
 }
 
 /**
- * Link de 5 minutos para UMA versão da peça, conferida neste órgão e processo. Peça retirada só é baixada por gestor com vínculo no órgão, salvo quando
+ * Arquivo de UMA versão da peça, conferida neste órgão e processo. Os bytes entregues são os MESMOS que acabaram de ser conferidos com o SHA-256 registrado
+ * (até 10 MB, como no envio): não há link para o armazenamento, e por isso nenhuma janela entre a conferência e a entrega. Peça retirada só é baixada por gestor com vínculo no órgão, salvo quando
  * integra uma versão oficial do Projeto Básico: nesse caso o arquivo é parte do documento emitido e continua acessível a quem lê o processo.
  */
-export async function technicalPieceDownload(p: Scope & { readonly userId: number; readonly pieceId: string; readonly revision: number; readonly platformTechnicalAccess?: boolean }): Promise<{ url: string; fileName: string; sha256: string }> {
+export async function technicalPieceDownload(p: Scope & { readonly userId: number; readonly pieceId: string; readonly revision: number; readonly platformTechnicalAccess?: boolean }): Promise<{ contentBase64: string; mimeType: string; fileName: string; sha256: string }> {
   if (!TECHNICAL_PIECE_ID.test(p.pieceId)) throw new TRPCError({ code: "NOT_FOUND", message: PIECE_NOT_FOUND });
   const all = await listDecisions(p.organizationId, TECHNICAL_PIECE_SUBJECT, technicalPieceSubject(p.processId, p.pieceId));
   const decision = all.find((d) => d.revision === p.revision);
@@ -225,7 +226,7 @@ export async function technicalPieceDownload(p: Scope & { readonly userId: numbe
   if (all[all.length - 1].outcome === "retirada" && !(await citedInOfficialProjetoBasico(p.organizationId, p.processId, v.file.sha256))) {
     await requireInstitutionalAuthority({ userId: p.userId, organizationId: p.organizationId, minRole: "manager", operation: "technical_piece.withdrawn_download", correlationId: p.correlationId });
   }
-  // O arquivo guardado é relido e comparado com o registro: trocado, corrompido ou ausente ⇒ nenhum link e nenhum evento de download.
+  // O arquivo guardado é relido e comparado com o registro: trocado, corrompido ou ausente ⇒ nenhum arquivo e nenhum evento de download.
   const stored = await readEvidenceFile(v.key).catch((err: unknown) => {
     log.error("technical_piece_unreadable", { organizationId: p.organizationId, processId: p.processId, pieceId: p.pieceId, revision: p.revision, correlationId: p.correlationId, error: err instanceof Error ? err.name : "erro" });
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Não foi possível ler o arquivo guardado desta peça. Tente de novo; se continuar, avise o suporte." });
@@ -234,11 +235,10 @@ export async function technicalPieceDownload(p: Scope & { readonly userId: numbe
     log.error("technical_piece_integrity_mismatch", { organizationId: p.organizationId, processId: p.processId, pieceId: p.pieceId, revision: p.revision, correlationId: p.correlationId });
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "O arquivo guardado não é igual ao que foi registrado (o código SHA-256 não confere). O download foi recusado; avise o suporte." });
   }
-  const { url } = await evidenceDownloadUrl(v.key, sanitizeAttachmentFileName(v.file.name.normalize("NFD").replace(/\p{M}/gu, "")), 300);
   await recordProcessEvent({
     organizationId: p.organizationId, processId: p.processId, eventType: "change", actor: String(p.userId),
     summary: timelineSummaryForAccess(`Peça técnica baixada: “${v.declaration.title}” (versão ${v.revision} no processo; sha256 ${v.file.sha256.slice(0, 12)}…).`, p.platformTechnicalAccess ?? false),
     refId: decision!.id, correlationId: p.correlationId,
   });
-  return { url, fileName: v.file.name, sha256: v.file.sha256 };
+  return { contentBase64: stored.toString("base64"), mimeType: v.file.mimeType, fileName: v.file.name, sha256: v.file.sha256 };
 }
