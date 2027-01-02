@@ -11,6 +11,7 @@ import {
   ListOrdered,
   FileSignature,
   ScrollText,
+  DraftingCompass,
   Gauge,
 } from "lucide-react";
 import ProcessoLicitatorioHome, { INITIAL_PROCESS_FILTERS, type ProcessFilters } from "@/components/procurement/ProcessoLicitatorioHome";
@@ -22,13 +23,14 @@ import ItemIntelligenceWorkspace from "@/components/procurement/ItemIntelligence
 import ProcurementItemsWorkspace from "@/components/procurement/ProcurementItemsWorkspace";
 import ETPWorkspace from "@/components/procurement/ETPWorkspace";
 import TRWorkspace from "@/components/procurement/TRWorkspace";
+import ProjetoBasicoWorkspace from "@/components/procurement/ProjetoBasicoWorkspace";
 import EditalWorkspace from "@/components/procurement/EditalWorkspace";
 import ProcurementItemPanel, { ITEM_PANEL_TITLE_ID } from "@/components/procurement/ProcurementItemPanel";
 import { processIdFromSearch, processRouteSearch, tabFromSearch } from "@shared/operationalCalendar";
 import { startTargetFor } from "@/components/procurement/startOptions";
 import DocumentJourneyBar from "@/components/procurement/DocumentJourneyBar";
 import { useJourneyExport } from "@/components/procurement/useJourneyExport";
-import { canLeaveStage, isJourneyKind, journeyStates, unsavedLeaveMessage } from "@/lib/documentJourney";
+import { canLeaveStage, isJourneyKind, journeyKindsOf, journeyStates, unsavedLeaveMessage } from "@/lib/documentJourney";
 import { useLeaveGuard } from "@/lib/leaveGuard";
 import { useProcessCurrency } from "@/components/procurement/useDocumentCurrency";
 import { exportCurrencyNote } from "@/lib/documentWorkbench";
@@ -58,6 +60,7 @@ type StageTab =
   | "items"
   | "etp"
   | "tr"
+  | "projeto_basico"
   | "edital";
 
 const STAGE_TABS: { key: StageTab; label: string; icon: typeof FileText }[] = [
@@ -69,6 +72,7 @@ const STAGE_TABS: { key: StageTab; label: string; icon: typeof FileText }[] = [
   { key: "items", label: "Itens Inteligentes", icon: ListChecks },
   { key: "etp", label: "ETP", icon: FileSignature },
   { key: "tr", label: "TR", icon: ScrollText },
+  { key: "projeto_basico", label: "Projeto Básico", icon: DraftingCompass },
   { key: "edital", label: "Edital", icon: FileSignature },
 ];
 
@@ -109,6 +113,10 @@ export default function ProcessoLicitatorio() {
   }, [view, activeTab]);
   const journeyKind = view === "process" && isJourneyKind(activeTab) ? activeTab : null;
   const [stageDirty, setStageDirty] = useState(false);
+  // PB-DOC-JOURNEY-01 — TR ou Projeto Básico: a decisão é do processo; a etapa do documento não adotado (e inexistente) não aparece.
+  const definitionQuery = trpc.procurementProcess.definitionDocument.useQuery({ processId: activeProcessId ?? "" }, { enabled: view === "process" && !!activeProcessId, retry: false });
+  const journeyKinds = journeyKindsOf(definitionQuery.data?.journey, journeyKind);
+  const stageTabs = STAGE_TABS.filter((t) => !isJourneyKind(t.key) || journeyKinds.includes(t.key));
   const journeyExport = useJourneyExport(activeProcessId ?? "");
   // LICIGOV-FAST-DOC-JOURNEY-01 — a jornada mostra quais minutas ficaram desatualizadas (mesma leitura da tela da minuta).
   const currency = useProcessCurrency(activeProcessId ?? "", view === "process" && !!journeyKind).documents;
@@ -297,7 +305,7 @@ export default function ProcessoLicitatorio() {
           aria-label="Etapas do processo"
           ref={stageNavRef}
         >
-          {STAGE_TABS.map((tab) => {
+          {stageTabs.map((tab) => {
             const active = tab.key === activeTab;
             return (
               <button
@@ -323,7 +331,7 @@ export default function ProcessoLicitatorio() {
       {activeProcessId && journeyKind && (
         <DocumentJourneyBar
           current={journeyKind}
-          states={journeyStates(processQuery.data?.documents, processQuery.data?.officialVersions, processQuery.data?.officialEmissions)}
+          states={journeyStates(processQuery.data?.documents, processQuery.data?.officialVersions, processQuery.data?.officialEmissions, journeyKinds)}
           loading={processQuery.isLoading}
           onNavigate={navigateTab}
           onExport={(action) => void journeyExport.run(journeyKind, action)}
@@ -394,6 +402,8 @@ function StagePanel({
       return <ETPWorkspace processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
     case "tr":
       return <TRWorkspace processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
+    case "projeto_basico":
+      return <ProjetoBasicoWorkspace processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} onDirtyChange={onDirtyChange} />;
     case "edital":
       return <EditalWorkspace processId={processId} onOpenTr={() => onNavigate?.("tr")} onOpenStage={(stage) => onNavigate?.(stage)} onDirtyChange={onDirtyChange} />;
     default:

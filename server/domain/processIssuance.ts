@@ -9,18 +9,23 @@
  */
 export const PROCESS_ISSUE_REQUIRES_EMITTED_DOCUMENTS = "PROCESS_ISSUE_REQUIRES_EMITTED_DOCUMENTS";
 
-export type IssuableKind = "etp" | "tr" | "edital";
+export type IssuableKind = "etp" | "tr" | "projeto_basico" | "edital";
 export const ISSUE_REQUIRED_KINDS: readonly IssuableKind[] = ["etp", "tr", "edital"];
-const LABEL: Record<IssuableKind, string> = { etp: "ETP", tr: "TR", edital: "Edital" };
+const LABEL: Record<IssuableKind, string> = { etp: "ETP", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital" };
 
-/** Documentos exigidos que ainda NÃO têm versão oficial emitida (ordem da cadeia). */
-export function missingOfficialKinds(official: Readonly<Record<IssuableKind, unknown | null | undefined>>): IssuableKind[] {
-  return ISSUE_REQUIRED_KINDS.filter((k) => !official[k]);
+/**
+ * Documentos exigidos que ainda NÃO têm versão oficial emitida (ordem da cadeia). PB-DOC-JOURNEY-01 — no processo cujo documento de definição
+ * registrado é o Projeto Básico, é ele que precisa estar emitido, no lugar do TR.
+ */
+export function missingOfficialKinds(
+  official: Readonly<Partial<Record<IssuableKind, unknown | null | undefined>>>, definition: "TR" | "PROJETO_BASICO" | null = null,
+): IssuableKind[] {
+  return ISSUE_REQUIRED_KINDS.map((k) => (k === "tr" && definition === "PROJETO_BASICO" ? "projeto_basico" as const : k)).filter((k) => !official[k]);
 }
 
 /** Mensagem de recusa (null = pode projetar a etapa ISSUED). */
 export function processIssueRefusalMessage(missing: readonly IssuableKind[]): string | null {
   if (missing.length === 0) return null;
   const reasons = missing.map((k) => `${LABEL[k]} sem versão OFICIAL emitida`).join("; ");
-  return `${PROCESS_ISSUE_REQUIRES_EMITTED_DOCUMENTS}: o processo só é marcado como emitido depois da emissão OFICIAL do ETP, do TR e do Edital (emissão interna por gestor do órgão) — pendente: ${reasons}.`;
+  return `${PROCESS_ISSUE_REQUIRES_EMITTED_DOCUMENTS}: o processo só é marcado como emitido depois da emissão OFICIAL do ETP, do ${missing.includes("projeto_basico") ? "Projeto Básico" : "TR"} e do Edital (emissão interna por gestor do órgão) — pendente: ${reasons}.`;
 }

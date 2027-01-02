@@ -6,7 +6,7 @@ import BudgetDisclosureCard from "./BudgetDisclosureCard";
 export interface BudgetPendingNoticeProps {
   processId: string;
   /** Documento em que o aviso aparece (o texto do marcador muda só no nome). */
-  documentLabel: "TR" | "Edital";
+  documentLabel: "TR" | "Projeto Básico" | "Edital";
   /** `drafting`: durante a elaboração (discreto, com "Informar agora"). `finalizing`: junto da emissão (contexto único da emissão). */
   variant: "drafting" | "finalizing";
   /** Só TR: digest dos dados orçamentários com que o rascunho foi gerado (marcador `orcamento:`); diferente do atual ⇒ aviso de atualização. */

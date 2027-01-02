@@ -70,6 +70,8 @@ export const DECISION_OUTCOMES = {
   // C3 DOMAIN-OPERATIONAL-CLOSURE-01 — divulgação DECLARADA da Contratação Direta (art. 72, parágrafo único / art. 94; PNCP ou sítio oficial): registro de ato
   // externo praticado por quem divulgou; o sistema não publica nem verifica o portal. Distinto de "documentos gerados" (gerar não é divulgar).
   direct_publicity: ["divulgacao_declarada"],
+  // PB-DOC-JOURNEY-01 — peça técnica do Projeto Básico feita fora do sistema: registro do arquivo recebido e retirada (histórico preservado). Não é aprovação técnica.
+  technical_piece_record: ["registrada", "retirada"],
   // Formalização (registro assinado) do apostilamento (art. 136) — o instrumento anterior permanece intacto.
   apostille_formalization: ["formalizado"],
   // COMMERCIAL-GOVERNANCE-FAST-01 (D2) — recuperação EXCEPCIONAL de acesso de órgão sem administrador institucional ativo, por convite
@@ -96,6 +98,8 @@ export const DECISION_SUBJECT_TYPES = [
   // Assunto = id do PROCESSO (lock da linha do processo) / chave da política (lock da organização) / id EXATO da revisão.
   "procurement.source_fields",
   "procurement.budget_disclosure",
+  // PB-DOC-JOURNEY-01 — assunto = `<processo>:<peça>`; lock da linha do PROCESSO.
+  "procurement.technical_piece",
   "institutional.policy",
   // O assunto é o id EXATO da revisão do modelo (lock da linha da revisão; nenhuma transição de estado).
   "institutional_template.import_provenance",

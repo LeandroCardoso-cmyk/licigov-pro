@@ -31,7 +31,10 @@ import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../db/connection";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
-import { draftDescendsFromImport, getGeneratedDocumentByKind, getProcess, listIntelligentItems, lockedFictitiousPriceItemCount } from "../db/procurement";
+import { draftDescendsFromImport, getGeneratedDocumentByKind, getProcess, listIntelligentItems, lockActiveProcessTx, lockedFictitiousPriceItemCount, type ProcurementExecutor } from "../db/procurement";
+import { pieceEmissionIssues } from "../domain/technicalPieces";
+import { getDefinitionDocumentState } from "./definitionDocumentService";
+import { listTechnicalPieces } from "./technicalPieceService";
 import { listProcurementItems } from "../db/procurementItems";
 import { resolveProcurementContext } from "./canonicalContextService";
 import { demonstrativePricesAllowed, fictitiousPriceBlocker } from "./priceGovernanceService";
@@ -158,13 +161,17 @@ async function resolveEmissionPreconditions(params: {
   const noAuthoritativeObject = !object.trim();
   const changed = (source.changedSources ?? []).filter((c) => !(noAuthoritativeObject && c.key === "processo"));
   const sourceState = noAuthoritativeObject && source.state === "source_changed" && changed.length === 0 ? "not_comparable" : source.state;
+  // PB-DOC-JOURNEY-01 — só na Licitação: é nela que a decisão TR ou Projeto Básico e as peças técnicas são registradas.
+  const ownPb = params.kind === "projeto_basico" && domain === BUSINESS_DOMAIN;
+  const technicalPieceIssues = ownPb ? pieceEmissionIssues(params.content, await listTechnicalPieces(params.organizationId, params.processId), { firstEmission: !lastEmitted }) : [];
+  const projetoBasicoNotAdopted = ownPb && (await getDefinitionDocumentState(params.organizationId, params.processId)).decision !== "PROJETO_BASICO";
   return {
     blockers: emissionBlockers({
       kind: params.kind, content: params.content, contentHash: params.contentHash,
       sourceState, changedSourceLabels: changed.map((c) => c.label),
       trEmitted: trEmitted !== null,
       lastEmittedContentHash: lastPromotion?.contentHash ?? null, lastEmittedVersion: lastPromotion?.version ?? null,
-      fictitiousPriceItemCount: fictitiousItems,
+      fictitiousPriceItemCount: fictitiousItems, technicalPieceIssues, projetoBasicoNotAdopted,
     }),
     lastEmittedContent: lastEmitted?.content ?? null,
   };
@@ -274,7 +281,7 @@ export async function promoteOfficialDocument(params: {
 
     // R9 / SEM-057 — pré-condições SEMÂNTICAS (depois da governança, antes de qualquer escrita): sem [REVISAR],
     // fontes atuais, Edital só após TR emitido, e nunca uma nova versão idêntica à última emitida.
-    const { blockers } = await resolveEmissionPreconditions({
+    const { blockers, lastEmittedContent } = await resolveEmissionPreconditions({
       organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content, contentHash,
       subject: params.subject,
     });
@@ -342,6 +349,12 @@ export async function promoteOfficialDocument(params: {
           lastEmittedContentHash: null, lastEmittedVersion: null, fictitiousPriceItemCount: lockedFictitious,
         });
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: ${b.message} (${b.code})` });
+      }
+      // PB-DOC-JOURNEY-01 — as peças citadas são reconferidas sob a trava do processo (a mesma do registro das peças): troca concorrente não passa.
+      if (params.kind === "projeto_basico" && domainOf(params.subject) === BUSINESS_DOMAIN) {
+        if (!(await lockActiveProcessTx(tx as unknown as ProcurementExecutor, params.organizationId, params.processId))) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
+        const issues = pieceEmissionIssues(draft.content, await listTechnicalPieces(params.organizationId, params.processId, tx as unknown as ProcurementExecutor), { firstEmission: lastEmittedContent === null });
+        if (issues.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: as peças técnicas mudaram durante a emissão: ${issues.join("; ")} (EMISSION_TECHNICAL_PIECES_PENDING)` });
       }
       const officialIssuanceAt = templated ? templated.clock.now() : null;
       // Conteúdo OFICIAL final: o revisado + os campos de sistema do ciclo de vida materializados NESTE instante (ex.: data de emissão).

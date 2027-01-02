@@ -17,12 +17,14 @@ import { labelOfVariable } from "../domain/institutionalTemplates/progressiveDra
 import { slotPolicy } from "../domain/institutionalTemplates/slotResolution";
 import { formatValue2 } from "../domain/institutionalTemplates/valueTypes2";
 import type { VariableDef2, VariableSource2 } from "../domain/institutionalTemplates/variableCatalog2";
-import { buildProcessReview, REVIEW_DOCUMENTS, type ReviewAction, type ReviewDocument, type ReviewDocumentInput, type ReviewRow } from "../domain/processReview";
+import { buildProcessReview, type ReviewAction, type ProcessDocument, type ReviewDocumentInput, type ReviewRow } from "../domain/processReview";
 import { trParamPath } from "../domain/trStructuredParams";
 import { CNPJ_GUIDANCE, IDENTITY_SETTINGS_PLACE, WEBSITE_GUIDANCE } from "@shared/institutionalIdentityRules";
+import { documentsInJourney } from "../domain/definitionDocument";
+import { getDefinitionDocumentState } from "./definitionDocumentService";
 import { supersededConferences } from "./authoring/proposalConferenceService";
 import { recordContextAssertions } from "./canonicalContextService";
-import { ENTRY_LABEL } from "./institutionalTemplates/governedBlockingFields";
+import { ENTRY_LABEL, PB_PARAMS_PLACE } from "./institutionalTemplates/governedBlockingFields";
 import { readGovernedRecord } from "./institutionalTemplates/governedFieldsStore";
 import { TemplateSourceUnavailableError, type TemplatePorts } from "./institutionalTemplates/ports";
 import { inspectDocumentInformation, type DocumentInformation } from "./institutionalTemplates/templateCompositionService";
@@ -31,10 +33,10 @@ import { serviceLogger } from "./observabilityService";
 const log = serviceLogger("ProcessReview");
 const DOMAIN = "processo_licitatorio";
 
-export const REVIEW_DOCUMENT_LABEL: Readonly<Record<ReviewDocument, string>> = { dfd: "DFD", etp: "ETP", pesquisa_precos: "Pesquisa de Preços", tr: "TR", edital: "Edital" };
-const REFERENCE: Readonly<Record<string, { readonly label: string; readonly document?: ReviewDocument }>> = {
+export const REVIEW_DOCUMENT_LABEL: Readonly<Record<ProcessDocument, string>> = { dfd: "DFD", etp: "ETP", pesquisa_precos: "Pesquisa de Preços", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital" };
+const REFERENCE: Readonly<Record<string, { readonly label: string; readonly document?: ProcessDocument }>> = {
   DFD: { label: "DFD oficial", document: "dfd" }, ETP: { label: "ETP oficial", document: "etp" }, PESQUISA: { label: "Relatório oficial de Pesquisa de Preços", document: "pesquisa_precos" },
-  TR: { label: "TR oficial", document: "tr" }, PROJETO_BASICO: { label: "Projeto básico oficial" },
+  TR: { label: "TR oficial", document: "tr" }, PROJETO_BASICO: { label: "Projeto Básico oficial", document: "projeto_basico" },
 };
 const SOURCE_LABEL: Partial<Record<VariableSource2, string>> = {
   IDENTITY: "Cadastro do órgão", POLICY: "Perfil de Licitações do órgão", PROCESS: "Registro do processo", TR: "Registro do processo", ITEMS: "Itens da contratação",
@@ -45,7 +47,7 @@ const short = (s: string): string => { const t = s.replace(/\s+/g, " ").trim(); 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export type ReviewDocumentStatus = "MINUTA" | "PREVIA" | "EMITIDO" | "NAO_ELABORADO" | "INDISPONIVEL";
-export interface ReviewDocumentView { readonly kind: ReviewDocument; readonly label: string; readonly status: ReviewDocumentStatus; readonly occurrences: number; readonly reason?: string }
+export interface ReviewDocumentView { readonly kind: ProcessDocument; readonly label: string; readonly status: ReviewDocumentStatus; readonly occurrences: number; readonly reason?: string }
 export interface ProcessReviewView {
   readonly documents: readonly ReviewDocumentView[];
   readonly rows: readonly ReviewRow[];
@@ -54,7 +56,7 @@ export interface ProcessReviewView {
   readonly processRecordRevision: number;
 }
 
-function informationInput(kind: ReviewDocument, info: DocumentInformation, revision: number): ReviewDocumentInput {
+function informationInput(kind: ProcessDocument, info: DocumentInformation, revision: number, paramsDocument: "tr" | "projeto_basico"): ReviewDocumentInput {
   const vars = isCatalogV2(info.catalog) ? info.catalog.vars : [];
   const defs = new Map<string, VariableDef2>(vars.map((v) => [v.name, v]));
   const facts = new Map(info.draftFacts.map((f) => [f.variable, f]));
@@ -90,7 +92,7 @@ function informationInput(kind: ReviewDocument, info: DocumentInformation, revis
     const proposal = info.proposals.get(fieldSuggestionKey(key)) ?? info.proposals.get(key);
     // Linhas próprias da Pesquisa/Itens têm tela própria; o que não tem é registrado em “Complementar informações”, na etapa do documento.
     const action: ReviewAction = entry && ENTRY_LABEL[entry] && entry !== "REQUESTING_UNIT"
-      ? { kind: proposal ? "conferir" : "registrar", where: ENTRY_LABEL[entry]!, ...(entry === "TR_SECTION" ? { document: "tr" as const } : entry === "CERTAME_CONFIG" ? { document: "edital" as const } : entry === "PRICE_RESEARCH" ? { document: "pesquisa_precos" as const } : {}) }
+      ? { kind: proposal ? "conferir" : "registrar", where: entry === "TR_SECTION" && paramsDocument === "projeto_basico" ? PB_PARAMS_PLACE : ENTRY_LABEL[entry]!, ...(entry === "TR_SECTION" ? { document: paramsDocument } : entry === "CERTAME_CONFIG" ? { document: "edital" as const } : entry === "PRICE_RESEARCH" ? { document: "pesquisa_precos" as const } : {}) }
       : { kind: proposal ? "conferir" : "registrar", where: entry === "REQUESTING_UNIT" ? "Em “Unidade requisitante”" : `Em “Complementar informações”: ${REVIEW_DOCUMENT_LABEL[kind]}`, document: entry === "REQUESTING_UNIT" ? "dfd" : kind };
     return { label, value: proposal ? short(proposal.text) : formatted(def), origin: proposal ? (proposal.kind === "fato_extraido" ? "Documento importado" : "Sugestão da IA") : null, action };
   };
@@ -109,7 +111,8 @@ export async function getProcessReview(ports: TemplatePorts, p: { readonly organ
   const inputs: ReviewDocumentInput[] = [];
   const superseded = new Map<string, string>();
   let processRecordRevision = 0;
-  const documents = await Promise.all(REVIEW_DOCUMENTS.map(async (kind): Promise<ReviewDocumentView & { input?: ReviewDocumentInput }> => {
+  const kinds = documentsInJourney(await getDefinitionDocumentState(p.organizationId, p.processId));
+  const documents = await Promise.all(kinds.map(async (kind): Promise<ReviewDocumentView & { input?: ReviewDocumentInput }> => {
     const base = { kind, label: REVIEW_DOCUMENT_LABEL[kind], occurrences: 0 };
     const [draft, emitted] = await Promise.all([getGeneratedDocumentByKind(p.processId, p.organizationId, kind), getLatestEmittedByOrigin(p.organizationId, DOMAIN, p.processId, kind)]);
     if (emitted) return { ...base, status: "EMITIDO" };
@@ -131,7 +134,7 @@ export async function getProcessReview(ports: TemplatePorts, p: { readonly organ
       for (const c of await supersededConferences({ organizationId: p.organizationId, processId: p.processId, catalog: info.catalog })) {
         if (used.has(c.variable)) superseded.set(c.variable, info.catalog.version);
       }
-      const input = informationInput(kind, info, record?.revision ?? 0);
+      const input = informationInput(kind, info, record?.revision ?? 0, kind === "projeto_basico" || !kinds.includes("tr") ? "projeto_basico" : "tr");
       return { ...base, status: info.fromDraft ? "MINUTA" : "PREVIA", occurrences: input.markers.length, input };
     } catch (err) {
       if (err instanceof TRPCError && err.code === "INTERNAL_SERVER_ERROR") throw err;

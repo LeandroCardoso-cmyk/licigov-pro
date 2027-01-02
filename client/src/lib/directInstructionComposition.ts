@@ -65,6 +65,8 @@ export interface BlockingField {
   /** PP-STRUCTURED-CAPTURE-01 — quadro (`table`) e lista (`list`) do processo. */
   readonly columns?: readonly BlockingColumn[]; readonly itemType?: string; readonly currentValue?: unknown;
   readonly suggestedRows?: ReadonlyArray<Readonly<Record<string, unknown>>>; readonly suggestionNote?: string;
+  /** Texto do botão das linhas sugeridas; `suggestionReplaces` ⇒ oferecido também sobre quadro já registrado. */
+  readonly suggestionAction?: string; readonly suggestionReplaces?: boolean;
   /** Texto que uma pessoa já registrou em documento anterior e serve a este campo; só entra por escolha da pessoa. */
   readonly suggestedValue?: string; readonly suggestedFrom?: string;
 }

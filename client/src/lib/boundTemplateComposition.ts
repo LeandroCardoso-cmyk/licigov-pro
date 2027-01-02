@@ -5,10 +5,10 @@
  */
 import type { OfficialPin, RefKind } from "./directInstructionComposition";
 
-export type BoundKind = "dfd" | "etp" | "tr" | "pesquisa_precos" | "contrato" | "rescisao";
+export type BoundKind = "dfd" | "etp" | "tr" | "projeto_basico" | "pesquisa_precos" | "contrato" | "rescisao";
 
 export const BOUND_KIND_LABEL: Readonly<Record<BoundKind, string>> = {
-  dfd: "DFD", etp: "ETP", tr: "Termo de Referência", pesquisa_precos: "Relatório de Pesquisa de Preços", contrato: "Contrato", rescisao: "Termo de extinção",
+  dfd: "DFD", etp: "ETP", tr: "Termo de Referência", projeto_basico: "Projeto Básico", pesquisa_precos: "Relatório de Pesquisa de Preços", contrato: "Contrato", rescisao: "Termo de extinção",
 };
 
 /** Título estável da minuta (o mesmo pedido gera o mesmo M1 — idempotência do motor). */

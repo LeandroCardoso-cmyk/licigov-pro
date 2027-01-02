@@ -14,7 +14,9 @@ export type EmissionBlockerCode =
   | "EMISSION_TR_NOT_EMITTED"
   | "EMISSION_NO_CHANGES"
   | "EMISSION_FICTITIOUS_PRICES"
-  | "EMISSION_DFD_IDENTIFICATION_PENDING";
+  | "EMISSION_DFD_IDENTIFICATION_PENDING"
+  | "EMISSION_TECHNICAL_PIECES_PENDING"
+  | "EMISSION_DEFINITION_DOCUMENT_PENDING";
 
 export interface EmissionBlocker {
   readonly code: EmissionBlockerCode;
@@ -39,6 +41,10 @@ export interface EmissionPreconditionInput {
    * (inclui a homologação sintética autorizada no backend).
    */
   readonly fictitiousPriceItemCount?: number;
+  /** PB-DOC-JOURNEY-01 — o processo não registrou (ou não deixa ler) a decisão de usar o Projeto Básico. */
+  readonly projetoBasicoNotAdopted?: boolean;
+  /** PB-DOC-JOURNEY-01 — divergências entre o texto do Projeto Básico e as peças técnicas registradas no processo. */
+  readonly technicalPieceIssues?: readonly string[];
 }
 
 const REVIEW_MARKER = /\[REVISAR\b/g;
@@ -87,6 +93,18 @@ export function emissionBlockers(input: EmissionPreconditionInput): EmissionBloc
     out.push({
       code: "EMISSION_DFD_IDENTIFICATION_PENDING",
       message: "A identificação do DFD ainda está \"a preencher\". Informe o número do DFD nos dados do processo (campo \"Número do DFD\", o mesmo citado pela Pesquisa de Preços e pelo ETP) e recomponha a minuta; a data é atribuída automaticamente na emissão. A elaboração e a exportação da minuta continuam disponíveis.",
+    });
+  }
+  if (input.kind === "projeto_basico" && input.projetoBasicoNotAdopted) {
+    out.push({
+      code: "EMISSION_DEFINITION_DOCUMENT_PENDING",
+      message: "O processo ainda não tem registrada a decisão de usar o Projeto Básico para definir o objeto. O gestor ou a gestora registra a decisão no início desta etapa. A elaboração e a exportação da minuta continuam disponíveis.",
+    });
+  }
+  if (input.kind === "projeto_basico" && input.technicalPieceIssues?.length) {
+    out.push({
+      code: "EMISSION_TECHNICAL_PIECES_PENDING",
+      message: `As peças técnicas citadas no texto não conferem com as registradas no processo: ${input.technicalPieceIssues.join("; ")}. Antes da primeira emissão, corrija as peças ou a relação e atualize a minuta. Depois dela, a relação só muda com um novo ciclo de versão do documento oficial, que esta versão do sistema ainda não oferece.`,
     });
   }
   if (input.lastEmittedContentHash !== null && input.lastEmittedContentHash === input.contentHash) {

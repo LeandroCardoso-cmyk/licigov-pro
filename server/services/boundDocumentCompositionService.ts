@@ -33,18 +33,21 @@ import type { RequestedOfficialPin, TemplatePorts } from "./institutionalTemplat
 import {
   TEMPLATE_REVIEW_NOTICE, businessDomainFor, inspectTemplateReview, officialReferenceNeeds, preflightTemplatedDocument, resolveBoundTemplateForSubject,
 } from "./institutionalTemplates/templateCompositionService";
-import { computeGovernedCapture, computeTextDivergences, type GovernedCaptureView } from "./institutionalTemplates/governedBlockingFields";
+import { computeGovernedCapture, computeTextDivergences, PB_PARAMS_PLACE, type GovernedCaptureView } from "./institutionalTemplates/governedBlockingFields";
 import { getDemandQuantityView, type DemandQuantityView } from "./institutionalTemplates/demandQuantityService";
 import type { VariableCatalog2 } from "../domain/institutionalTemplates/variableCatalog2";
 import { composedDraftState } from "./contractComposedTermService";
 import { extinctionTermEligibility } from "../domain/contractWorkspace";
 import { getDraftById } from "../db/draftRevisions";
+import { PIECES_TABLE_VARIABLE, outdatedPieceReferences, relationMatchesPieces } from "../domain/technicalPieces";
+import { listTechnicalPieces } from "./technicalPieceService";
+import { readGovernedRecord } from "./institutionalTemplates/governedFieldsStore";
 import { serviceLogger } from "./observabilityService";
 
 const log = serviceLogger("BoundDocumentCompositionService");
 
 /** Tipos preparatórios desta jornada (mesmos `TemplateDocumentKind` e tipo oficial). */
-export const BOUND_PREPARATORY_KINDS = ["dfd", "etp", "tr", "pesquisa_precos"] as const;
+export const BOUND_PREPARATORY_KINDS = ["dfd", "etp", "tr", "projeto_basico", "pesquisa_precos"] as const;
 export type BoundPreparatoryKind = (typeof BOUND_PREPARATORY_KINDS)[number];
 
 /** Tipo oficial do Document Engine citado por cada `docRef`. */
@@ -169,9 +172,15 @@ async function inspectBound(ports: TemplatePorts, p: {
   return { model, references, preflight, pendingPaths, catalog };
 }
 
+/** Campos do processo já gravados, entre eles o quadro de peças (ilegível ⇒ tratado como ausente; a captura recusa a gravação nesse caso). */
+async function registeredProcessFields(organizationId: number, processId: string, catalog: VariableCatalog2): Promise<Readonly<Record<string, unknown>>> {
+  const record = await readGovernedRecord(organizationId, "PROCESS", processId, catalog).catch(() => null);
+  return (record?.raw.sections as Record<string, Record<string, unknown>> | undefined)?.PROCESS ?? {};
+}
+
 const UNAVAILABLE_ENV = { status: "UNAVAILABLE", code: "TEMPLATES_UNAVAILABLE", reason: "Modelos institucionais indisponíveis neste ambiente." } as const satisfies BoundModelView;
 
-/** DFD / ETP / TR / Relatório de Pesquisa de Preços — Licitação ou Contratação Direta. */
+/** DFD / ETP / TR / Relatório de Pesquisa de Preços — Licitação ou Contratação Direta; Projeto Básico — Licitação. */
 export async function getBoundDocumentComposition(p: {
   readonly organizationId: number; readonly processId: string; readonly documentKind: BoundPreparatoryKind;
   readonly actorUserId: number; readonly correlationId: string; readonly officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>;
@@ -213,8 +222,18 @@ export async function getBoundDocumentComposition(p: {
   const blocked = model.status === "UNAVAILABLE" ? model.reason
     : preflight?.status !== "READY_FOR_COMPOSITION" ? "Pendências impedem a composição: veja os itens indicados."
     : null;
-  const governed = catalog && pendingPaths.length
-    ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.processId, catalog, pendingPaths, guideElsewhere: subject.kind === "licitacao" }) : null;
+  // PB-DOC-JOURNEY-01 — peças técnicas registradas × relação gravada no processo: divergência reabre o quadro, com as peças vigentes como sugestão.
+  // Com versão oficial emitida a minuta não é recomposta: trocar a relação depende do ciclo de nova versão oficial, ainda sem política institucional; reabrir o quadro só levaria a um beco sem saída.
+  const technicalPieces = p.documentKind === "projeto_basico" && subject.kind === "licitacao" && catalog ? await listTechnicalPieces(p.organizationId, p.processId) : undefined;
+  const comparePieces = !!technicalPieces?.length && !(await getLatestEmittedByOrigin(p.organizationId, businessDomainFor("projeto_basico", undefined), p.processId, "projeto_basico"));
+  const registered = comparePieces ? await registeredProcessFields(p.organizationId, p.processId, catalog!) : {};
+  const outdated = comparePieces ? [...(relationMatchesPieces(registered[PIECES_TABLE_VARIABLE], technicalPieces!) ? [] : [PIECES_TABLE_VARIABLE]), ...outdatedPieceReferences(registered, technicalPieces!)] : [];
+  const capturePaths = [...new Set([...pendingPaths, ...outdated.map((name) => `vars.${name}`)])];
+  const governed = catalog && capturePaths.length
+    ? await computeGovernedCapture({
+      organizationId: p.organizationId, processId: p.processId, catalog, pendingPaths: capturePaths, guideElsewhere: subject.kind === "licitacao",
+      ...(technicalPieces ? { technicalPieces } : {}), ...(p.documentKind === "projeto_basico" ? { paramsPlace: PB_PARAMS_PLACE } : {}),
+    }) : null;
   const textDivergences = subject.kind === "licitacao" && catalog && draftRow?.status !== "aprovado" && (p.documentKind === "etp" || p.documentKind === "tr")
     ? await computeTextDivergences({ organizationId: p.organizationId, processId: p.processId, catalog }) : null;
   const itemsQuantity = p.documentKind === "dfd" && catalog
@@ -225,7 +244,8 @@ export async function getBoundDocumentComposition(p: {
   const offered = blocked === null && draftRow?.status !== "aprovado" && (subject.kind === "licitacao" || p.documentKind === "dfd");
   const assist = await describeAssistedDraft(ports, {
     organizationId: p.organizationId, processId: p.processId, documentKind: p.documentKind, aiNarratives: state?.composedByTemplate ? state.aiNarratives : [],
-    available: offered && hasProposableFields(view, p.documentKind),
+    // Projeto Básico: conteúdo de engenharia nunca é proposto pela IA.
+    available: offered && p.documentKind !== "projeto_basico" && hasProposableFields(view, p.documentKind),
   });
   return { ...view, assist };
 }

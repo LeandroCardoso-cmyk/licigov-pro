@@ -152,6 +152,15 @@ export async function lockDecisionSubject(
       .for("update");
     return direct.length === 1;
   }
+  // PB-DOC-JOURNEY-01 — peça técnica: trava a linha do PROCESSO licitatório (todas as peças do processo serializam entre si).
+  if (subjectType === "procurement.technical_piece") {
+    const [processId, pieceId, extra] = subjectId.split(":");
+    if (!processId || !pieceId || extra !== undefined) return false;
+    const rows = await tx.select({ id: procurementProcessesTable.id }).from(procurementProcessesTable)
+      .where(and(eq(procurementProcessesTable.id, processId), eq(procurementProcessesTable.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
+  }
   if (subjectType === "institutional.policy") {
     // A política é do ÓRGÃO: serializa as decisões do órgão pelo lock da linha da própria organização.
     const rows = await tx.select({ id: organizations.id }).from(organizations)
@@ -241,17 +250,20 @@ export async function insertDecision(tx: ProcurementExecutor, d: InstitutionalDe
  */
 export async function listDecisionsBySubjectPrefix(
   organizationId: number, subjectType: DecisionSubjectType, prefix: string, exec?: ProcurementExecutor,
+  /** Último commit, e não o retrato da transação (para reconferir sob a trava do assunto). */
+  opts: { locking?: boolean } = {},
 ): Promise<InstitutionalDecision[]> {
   const db = exec ?? await getDb();
   if (!db) return [];
   const escaped = prefix.replace(/[\\%_]/g, (c) => `\\${c}`);
-  const rows = await db.select().from(institutionalDecisionsTable)
+  const q = db.select().from(institutionalDecisionsTable)
     .where(and(
       eq(institutionalDecisionsTable.organizationId, organizationId),
       eq(institutionalDecisionsTable.subjectType, subjectType),
       like(institutionalDecisionsTable.subjectId, `${escaped}%`),
     ))
     .orderBy(asc(institutionalDecisionsTable.subjectId), asc(institutionalDecisionsTable.revision));
+  const rows = opts.locking ? await q.for("share") : await q;
   return rows.map(fromRow).filter((d) => d.subjectId.startsWith(prefix));
 }
 

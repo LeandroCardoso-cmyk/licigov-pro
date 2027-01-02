@@ -11,6 +11,7 @@ import OfficialPromotionSection from "./OfficialPromotionSection";
 import DemonstrativePriceNotice from "./DemonstrativePriceNotice";
 import TrStructuredParamsSection from "./TrStructuredParamsSection";
 import { BudgetPendingNotice } from "./BudgetPendingNotice";
+import DefinitionDocumentNotice from "./DefinitionDocumentNotice";
 import Disclosure from "./Disclosure";
 import DraftEditor from "./DraftEditor";
 import DocumentWorkbench from "./DocumentWorkbench";
@@ -247,7 +248,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
         <DocumentWorkbench
           kind="tr" processId={processId} title="TR — Termo de Referência" basis="Art. 6º, XXIII da Lei 14.133/2021" status={draft ? DRAFT_STATUS_LABEL[draft.status] ?? draft.status : null}
           draftHash={draft?.contentHash ?? null} update={api.update} onOpenStage={onOpenStage} editorFor={api.editorFor} onOpenDetails={api.openDetails} railTop={api.notices}
-          alerts={<>{api.alerts}{modelBound && readOnly && <ReadOnlyNotice />}</>} minuta={editor}
+          alerts={<>{api.alerts}<DefinitionDocumentNotice processId={processId} screen="TR" onOpenStage={onOpenStage} onRecorded={refreshDraft} />{modelBound && readOnly && <ReadOnlyNotice />}</>} minuta={editor}
         >
           {draftNotices}
           {api.details}

@@ -6,6 +6,11 @@ import type { DraftMarkerKind, DraftMarkerRef } from "./institutionalTemplates/d
 
 export const REVIEW_DOCUMENTS = ["dfd", "etp", "pesquisa_precos", "tr", "edital"] as const;
 export type ReviewDocument = (typeof REVIEW_DOCUMENTS)[number];
+/** PB-DOC-JOURNEY-01 — a jornada comum mais o Projeto Básico, que só aparece quando o processo o adota (decisão registrada, minuta ou versão oficial). */
+export const PROCESS_DOCUMENTS = ["dfd", "etp", "pesquisa_precos", "tr", "projeto_basico", "edital"] as const;
+export type ProcessDocument = (typeof PROCESS_DOCUMENTS)[number];
+/** Nome do documento na linha do tempo (o Projeto Básico não tem sigla; os demais seguem como sempre foram gravados). */
+export const timelineDocumentName = (kind: string): string => (kind === "projeto_basico" ? "Projeto Básico" : kind.toUpperCase());
 
 /** Os quatro estados do texto: redação fixa do modelo, dado recuperado de fonte, sugestão da IA e pendência. */
 export type InformationState = "TEXTO_DO_MODELO" | "RECUPERADO" | "SUGESTAO_IA" | "PENDENCIA";
@@ -13,7 +18,7 @@ export type InformationState = "TEXTO_DO_MODELO" | "RECUPERADO" | "SUGESTAO_IA" 
 export interface ReviewAction {
   readonly where: string;
   /** Documento em cuja etapa se resolve, quando é o caso. */
-  readonly document?: ReviewDocument;
+  readonly document?: ProcessDocument;
   /** Catálogo que lê o dado, quando a ação é mantê-lo depois de conferir o documento atual. */
   readonly catalogVersion?: string;
   readonly kind: "registrar" | "conferir" | "confirmar_perfil" | "corrigir_cadastro" | "emitir_documento" | "conferir_texto" | "conferir_fonte";
@@ -23,14 +28,14 @@ export interface ReviewRow {
   /** Aparece no texto como `[REVISAR: …]` ou depende de nova conferência. */
   readonly open: boolean;
   readonly value: string | null; readonly origin: string | null;
-  readonly documents: readonly { readonly kind: ReviewDocument; readonly occurrences: number }[];
+  readonly documents: readonly { readonly kind: ProcessDocument; readonly occurrences: number }[];
   readonly action: ReviewAction | null;
   /** Outras decisões que condicionam o mesmo trecho. */
   readonly dependsOn?: readonly string[];
 }
 
 export interface ReviewDocumentInput {
-  readonly kind: ReviewDocument;
+  readonly kind: ProcessDocument;
   readonly markers: readonly DraftMarkerRef[];
   /** Descrição de cada informação neste documento; a primeira disponível vale para a linha. */
   readonly describe: (key: string, kinds: ReadonlySet<DraftMarkerKind>) => { readonly label: string; readonly value: string | null; readonly origin: string | null; readonly action: ReviewAction | null };
@@ -49,7 +54,7 @@ const ORDER: Readonly<Record<InformationState, number>> = { PENDENCIA: 0, RECUPE
 export interface ProcessReview { readonly rows: readonly ReviewRow[]; readonly summary: { readonly information: number; readonly occurrences: number; readonly recovered: number } }
 
 export function buildProcessReview(documents: readonly ReviewDocumentInput[]): ProcessReview {
-  const open = new Map<string, { kinds: Set<DraftMarkerKind>; docs: Map<ReviewDocument, number>; dependsOn: Set<string> }>();
+  const open = new Map<string, { kinds: Set<DraftMarkerKind>; docs: Map<ProcessDocument, number>; dependsOn: Set<string> }>();
   for (const d of documents) {
     for (const m of d.markers) {
       const e = open.get(m.key) ?? { kinds: new Set(), docs: new Map(), dependsOn: new Set() };

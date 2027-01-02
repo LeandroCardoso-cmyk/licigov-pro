@@ -197,7 +197,8 @@ describe("Regressão — página do processo", () => {
   it("apenas UMA aba discreta nova; ordem e demais abas preservadas", () => {
     const page = readFileSync(resolve(__dirname, "../../pages/ProcessoLicitatorio.tsx"), "utf8");
     const labels = [...page.matchAll(/\{ key: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
-    expect(labels).toEqual(["Visão Geral", "DFD", "Pesquisa de Preços", "Itens da contratação", "Itens Inteligentes", "ETP", "TR", "Edital"]);
+    expect(labels).toEqual(["Visão Geral", "DFD", "Pesquisa de Preços", "Itens da contratação", "Itens Inteligentes", "ETP", "TR", "Projeto Básico", "Edital"]);
+    expect(page).toContain("stageTabs.map"); // Projeto Básico só aparece quando o processo o adota
     expect(page).toContain('case "contract_items":');
   });
 });

@@ -2,7 +2,7 @@
  * LICIGOV-FAST-DOC-JOURNEY-01 — observações de LEITURA da minuta: o que o texto do modelo já diz, mas ainda não aconteceu ou não está demonstrado.
  * Deriva só do texto vigente; não altera conteúdo, hash, modelo ou regra de emissão. Puro.
  */
-import type { ReviewDocument } from "./processReview";
+import type { ProcessDocument } from "./processReview";
 
 export interface DraftReadingNote {
   readonly code: "ATO_NAO_PRATICADO" | "REMISSAO_PENDENTE" | "MAPA_RISCOS_VAZIO" | "CATALOGO_SEM_CODIGO";
@@ -10,7 +10,7 @@ export interface DraftReadingNote {
   /** Trecho do texto a que a observação se refere. */
   readonly excerpt: string | null;
   /** Documento em que se resolve. */
-  readonly document: ReviewDocument | null;
+  readonly document: ProcessDocument | null;
 }
 
 const plain = (line: string): string => line.replace(/[*_`#]+/g, "").replace(/\s+/g, " ").trim();
@@ -44,7 +44,7 @@ function emptyRiskMap(content: string): boolean {
   return rows.length > 0 && rows.length <= 2;
 }
 
-export function draftReadingNotes(kind: ReviewDocument, content: string, other: { readonly etp?: string | null } = {}): DraftReadingNote[] {
+export function draftReadingNotes(kind: ProcessDocument, content: string, other: { readonly etp?: string | null } = {}): DraftReadingNote[] {
   const notes = unpracticedActs(content);
   const line = (re: RegExp) => content.split("\n").map(plain).find((l) => re.test(l))?.slice(0, 200) ?? null;
   if (kind === "tr" && DEPENDS_ON_PARCELAMENTO.test(content) && other.etp && PENDING_PARCELAMENTO.test(other.etp)) {

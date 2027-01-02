@@ -15,6 +15,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: { procurementProcess: {
   loadProcess: { useQuery: () => ({ data: st.load, isLoading: false }) },
   editalScopeSelection: { useQuery: () => ({ data: st.scope, isLoading: false }) },
   canonicalContext: { useQuery: () => ({ data: undefined, isLoading: false }) },
+  definitionDocument: { useQuery: () => ({ data: undefined }) },
   listItems: { useQuery: () => ({ data: undefined, isLoading: false }) },
   exportDocument: { useMutation: () => ({ mutate: () => {}, isPending: false, variables: undefined }) },
 } } }));
@@ -22,6 +23,7 @@ vi.mock("../../lib/trpc", () => ({ trpc: { procurementProcess: {
   loadProcess: { useQuery: () => ({ data: st.load, isLoading: false }) },
   editalScopeSelection: { useQuery: () => ({ data: st.scope, isLoading: false }) },
   canonicalContext: { useQuery: () => ({ data: undefined, isLoading: false }) },
+  definitionDocument: { useQuery: () => ({ data: undefined }) },
   listItems: { useQuery: () => ({ data: undefined, isLoading: false }) },
   exportDocument: { useMutation: () => ({ mutate: () => {}, isPending: false, variables: undefined }) },
 } } }));

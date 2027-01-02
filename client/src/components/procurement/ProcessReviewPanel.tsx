@@ -8,8 +8,8 @@ import Disclosure from "./Disclosure";
  * MINUTA-REUSE-01 (E) — revisão consolidada do processo: cada informação aparece uma vez, com valor, estado, origem, documentos afetados e onde resolver.
  * Leitura do servidor, sob demanda. Registrar continua nas telas que já fazem isso; aqui só se confirma a manutenção de um dado cujo documento de origem mudou.
  */
-export type ReviewStage = "dfd" | "etp" | "price" | "tr" | "edital";
-type DocKind = "dfd" | "etp" | "pesquisa_precos" | "tr" | "edital";
+export type ReviewStage = "dfd" | "etp" | "price" | "tr" | "projeto_basico" | "edital";
+type DocKind = "dfd" | "etp" | "pesquisa_precos" | "tr" | "projeto_basico" | "edital";
 export interface ReviewRowView {
   readonly key: string; readonly label: string; readonly state: "TEXTO_DO_MODELO" | "RECUPERADO" | "SUGESTAO_IA" | "PENDENCIA"; readonly open: boolean;
   readonly value: string | null; readonly origin: string | null; readonly documents: readonly { readonly kind: DocKind; readonly occurrences: number }[];
@@ -22,8 +22,8 @@ export interface ProcessReviewData {
   readonly processRecordRevision: number;
 }
 
-const DOC_LABEL: Readonly<Record<DocKind, string>> = { dfd: "DFD", etp: "ETP", pesquisa_precos: "Pesquisa de Preços", tr: "TR", edital: "Edital" };
-const STAGE: Readonly<Record<DocKind, ReviewStage>> = { dfd: "dfd", etp: "etp", pesquisa_precos: "price", tr: "tr", edital: "edital" };
+const DOC_LABEL: Readonly<Record<DocKind, string>> = { dfd: "DFD", etp: "ETP", pesquisa_precos: "Pesquisa de Preços", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital" };
+const STAGE: Readonly<Record<DocKind, ReviewStage>> = { dfd: "dfd", etp: "etp", pesquisa_precos: "price", tr: "tr", projeto_basico: "projeto_basico", edital: "edital" };
 export const STATE_LABEL: Readonly<Record<ReviewRowView["state"], string>> = {
   PENDENCIA: "Pendente", RECUPERADO: "Recuperado de outra fonte, a confirmar", SUGESTAO_IA: "Sugestão da IA, a conferir", TEXTO_DO_MODELO: "Texto do modelo, a conferir",
 };

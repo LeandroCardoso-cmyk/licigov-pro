@@ -41,7 +41,7 @@ export interface OfficialDocumentPanelProps {
 const STATUS_LABEL: Record<string, string> = { gerado: "snapshot técnico (não emitido)", revisado: "snapshot técnico revisado (não emitido)", emitido: "emitido" };
 
 const DOC_TYPE_LABELS: Record<string, string> = {
-  dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital",
+  dfd: "DFD", etp: "ETP", tr: "TR", projeto_basico: "Projeto Básico", edital: "Edital",
   justificativa_contratacao: "Justificativa da Contratação", justificativa_preco: "Justificativa do Preço",
   ratificacao: "Ratificação", aviso: "Aviso", extrato_contrato: "Extrato de Contrato",
   parecer_inicial: "Parecer Inicial", parecer_final: "Parecer Final", despacho: "Despacho",
@@ -104,12 +104,12 @@ export default function OfficialDocumentPanel({ businessDomain, origin, title = 
     <ul className="divide-y divide-border">
       {list.map((d) => (
         <li key={d.id} className="py-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="line-clamp-1 text-sm font-medium text-foreground">{d.title}</p>
               <p className="text-xs text-muted-foreground">{DOC_TYPE_LABELS[d.documentType] ?? d.documentType} · {versionText(d)} · {requireStatusForExport ? (STATUS_LABEL[d.status] ?? d.status) : d.status}</p>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <button type="button" onClick={() => setPreviewId(previewId === d.id ? "" : d.id)} className={btn}>Preview</button>
               {requireStatusForExport && d.status !== requireStatusForExport ? (
                 <span className="text-2xs text-muted-foreground">exportar só quando emitido</span>

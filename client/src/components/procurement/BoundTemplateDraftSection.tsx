@@ -107,9 +107,9 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
 
   // LICIGOV-FAST MINUTA PRIMEIRO — a mesma ordem em todos os documentos: elaborar, minuta, citações e pendências recolhidas (contadas uma vez).
   // DFD, ETP e TR têm ainda as propostas assistidas e o editor da própria etapa.
-  const fastKind = props.kind === "dfd" || props.kind === "etp" || props.kind === "tr" ? props.kind : null;
-  // MINUTA-REUSE-01 — a Pesquisa de Preços também confere e registra propostas; editor e avisos próprios continuam como estavam.
-  const proposalKind = fastKind ?? (props.kind === "pesquisa_precos" ? props.kind : null);
+  const fastKind = props.kind === "dfd" || props.kind === "etp" || props.kind === "tr" || props.kind === "projeto_basico" ? props.kind : null;
+  // MINUTA-REUSE-01 — a Pesquisa de Preços também confere e registra propostas; editor e avisos próprios continuam como estavam. Projeto Básico: sem IA.
+  const proposalKind = (fastKind === "projeto_basico" ? null : fastKind) ?? (props.kind === "pesquisa_precos" ? props.kind : null);
   const modelBound = view?.model.status === "BOUND";
   // Propostas que já estão na minuta (elaborada antes ou por outra pessoa): conferidas e registradas sem repetir a leitura por IA.
   const storedAssist = (view as { assist?: { executionId: string | null; current: boolean } | null } | undefined)?.assist ?? null;
@@ -223,7 +223,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
           </p>
         ) : (
           <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="bound-template-unavailable">
-            Modelo institucional não aplicado: {plainMessage(model.reason)} A elaboração atual desta tela continua disponível e não usa modelo institucional.
+            Modelo institucional não aplicado: {plainMessage(model.reason)} {props.kind === "projeto_basico" ? "Sem modelo adotado pelo órgão, o Projeto Básico não é elaborado nem emitido nesta tela; as peças técnicas continuam podendo ser registradas." : "A elaboração atual desta tela continua disponível e não usa modelo institucional."}
           </p>
         )}
       </header>
@@ -422,7 +422,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
             {draft ? (
               <div className="space-y-3">
                 <Disclosure id={`${props.kind}-dados`} open={detailsOpen} onToggle={setDetailsOpen} title={`Dados e propostas desta minuta${pendingHere ? ` (${pendingHere} ${pendingHere === 1 ? "pendente" : "pendentes"})` : ""}`}
-                  hint="Registrar o que falta, conferir propostas da IA e escolher os documentos citados.">
+                  hint={props.kind === "projeto_basico" ? "Registrar o que falta e escolher os documentos citados." : "Registrar o que falta, conferir propostas da IA e escolher os documentos citados."}>
                   {unitEl}{proposalsEl}{complementsEl}{divergencesEl}{referencesEl}
                 </Disclosure>
                 <Disclosure id={`${props.kind}-modelo`} open={modelOpen} onToggle={setModelOpen} title="Modelo e recomposição" hint={bound ? `Modelo vinculado: ${model.displayName}, revisão ${model.revision}.` : "Modelo institucional não aplicado a esta minuta."}>

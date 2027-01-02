@@ -17,6 +17,7 @@ import { describePriceSourceGaps } from "../../domain/priceResearchSources";
 import { DOCUMENT_PROPOSAL_PROFILES, divergentRegisteredTexts, registeredTextFor } from "../../domain/documentFieldProposals";
 import { TR_ADJUDICATION_VARIABLE } from "./editalContextReuse";
 import { loadPriceSources } from "./priceResearchSourcesService";
+import { PIECES_TABLE_VARIABLE, pieceSuggestions, type TechnicalPiece } from "../../domain/technicalPieces";
 import { ART23_PARAMETROS, PP_QUADRO_FONTES, PP_QUADRO_PARAMETROS } from "../../../shared/ppTableRules";
 
 const EVIDENCE_PATHS: readonly string[] = [...new Set(Object.values(DOCUMENT_PROPOSAL_PROFILES).flatMap((p) => p.evidence.map((e) => e.path)))];
@@ -40,6 +41,8 @@ export interface GovernedBlockingField {
   /** Linhas SUGERIDAS por dados já cadastrados (ex.: cotações do processo). Só leitura: viram dado do processo quando a pessoa confere e registra. */
   readonly suggestedRows?: ReadonlyArray<Readonly<Record<string, unknown>>>;
   readonly suggestionNote?: string;
+  /** Texto do botão que usa as linhas sugeridas; `suggestionReplaces` ⇒ oferecido também quando já há quadro registrado. */
+  readonly suggestionAction?: string; readonly suggestionReplaces?: boolean;
   /** LICIGOV-FAST-PROCUREMENT-01 — texto que uma pessoa JÁ registrou em documento anterior e serve a este campo. Só leitura: a pessoa escolhe usar. */
   readonly suggestedValue?: string; readonly suggestedFrom?: string;
 }
@@ -64,6 +67,9 @@ export const ENTRY_LABEL: Partial<Record<EntryPoint, string>> = {
   ORG_REGISTRY: "No cadastro do órgão", REQUESTING_UNIT: "Em “Unidade requisitante”, nesta tela", CERTAME_CONFIG: "Na preparação do Edital",
 };
 
+/** PB-DOC-JOURNEY-01 — no Projeto Básico os mesmos parâmetros são registrados na própria etapa (um só registro, lido também pelo TR e pelo Edital). */
+export const PB_PARAMS_PLACE = "Em “Parâmetros estruturados da contratação”, na etapa do Projeto Básico";
+
 /** `pendingPaths` = caminhos `vars.<nome>` ausentes (MISSING_REQUIRED do preflight BLOQUEADO ou lacunas da minuta progressiva). */
 export async function computeGovernedCapture(p: {
   readonly organizationId: number; readonly processId: string; readonly catalog: VariableCatalog2; readonly pendingPaths: readonly string[];
@@ -81,8 +87,13 @@ export async function computeGovernedCapture(p: {
    * A instrução ratificada nunca é lida para gravação nem oferecida como destino; fato da instrução ausente continua pendência explícita.
    */
   readonly minuteContractId?: string;
+  /** PB-DOC-JOURNEY-01 — peças técnicas registradas no processo, oferecidas ao Projeto Básico (só leitura). */
+  readonly technicalPieces?: readonly TechnicalPiece[];
+  /** Onde se registram os parâmetros do TR quando o documento desta etapa não é o TR. */
+  readonly paramsPlace?: string;
 }): Promise<GovernedCaptureView> {
   const { catalog } = p;
+  const pieces = p.technicalPieces?.length ? pieceSuggestions(p.technicalPieces) : null;
   const byName = new Map<string, VariableDef2>(catalog.vars.map((v) => [v.name, v]));
   // Mesmo critério da gravação governada (governedSourceService.record): fora projeções canônicas, derivados e caminhos de instrumento.
   const replaced = (v: VariableDef2): boolean => !canonicalProjectedPaths(catalog.vars, v.source).has(v.path) && !ALWAYS_DERIVED(v.name)
@@ -122,7 +133,7 @@ export async function computeGovernedCapture(p: {
   // O registro da instrução/instrumento da Direta tem assunto próprio: o reaproveitamento entre documentos é só do registro do processo.
   const processSection = instrumentRecord ? undefined : (record?.raw.sections as Record<string, Record<string, unknown>> | undefined)?.PROCESS;
   for (const f of blockingFields) {
-    const text = f.type === "text" || f.type === "string" ? registeredTextFor(f.name, processSection) : null;
+    const text = f.type === "text" || f.type === "string" ? registeredTextFor(f.name, processSection) ?? pieces?.values[f.name] ?? null : null;
     if (text) {
       const own = currentBySource[f.source]?.[f.path];
       enriched.push({ ...f, ...(typeof own === "string" ? { currentValue: own } : {}), suggestedValue: text.value, suggestedFrom: text.from });
@@ -131,6 +142,13 @@ export async function computeGovernedCapture(p: {
     if (f.type !== "table" && f.type !== "list") { enriched.push(f); continue; }
     const cur = currentBySource[f.source]?.[f.path];
     const withCurrent = cur !== undefined ? { ...f, currentValue: cur } : f;
+    if (f.name === PIECES_TABLE_VARIABLE && pieces) {
+      enriched.push({
+        ...withCurrent, suggestedRows: pieces.rows, suggestionAction: "Usar as peças registradas", suggestionReplaces: true,
+        suggestionNote: `${cur === undefined ? "" : "A relação gravada não corresponde às peças registradas hoje. "}Os dados vêm do que foi declarado em cada peça; responsável técnico, ART ou RRT em branco continuam pendentes.`,
+      });
+      continue;
+    }
     enriched.push(cur === undefined ? { ...withCurrent, ...(await suggestionsFor(f.name, p.organizationId, p.processId)) } : withCurrent);
   }
   const captured = new Set(enriched.map((f) => f.name));
@@ -144,7 +162,7 @@ export async function computeGovernedCapture(p: {
     const def = byName.get(path.replace(/^vars\./, ""));
     if (!def || captured.has(def.name)) return [];
     const entry = authorityEntryOf(def.name)?.entry;
-    return [[def.name, { label: labelOfVariable(def, def.name), where: def.type === "document_ref" ? "Em “Documentos citados”, quando houver versão oficial" : (entry && ENTRY_LABEL[entry]) ?? null }]];
+    return [[def.name, { label: labelOfVariable(def, def.name), where: def.type === "document_ref" ? "Em “Documentos citados”, quando houver versão oficial" : (entry === "TR_SECTION" ? p.paramsPlace : undefined) ?? (entry && ENTRY_LABEL[entry]) ?? null }]];
   }));
   return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields: enriched, currentBySource, ...(processSection ? { registeredTexts: evidenceTexts(processSection) } : {}), ...(p.guideElsewhere ? { elsewhere, contextFields } : {}) };
 }
