@@ -137,17 +137,19 @@ async function editalDraftReferences(organizationId: number, processId: string):
   return m1?.officialDocRefs.map((r) => r.documentId) ?? [];
 }
 
+/** Texto do Projeto Básico oficial que a minuta do Edital traz no Anexo I, quando é esse o caso. */
+async function editalProjetoBasicoContent(organizationId: number, processId: string): Promise<string | undefined> {
+  const docs = await Promise.all((await editalDraftReferences(organizationId, processId)).map((id) => getOfficialDocument(id, organizationId)));
+  return docs.find((d) => d?.documentType === "projeto_basico")?.content;
+}
+
 /**
  * PB-DOC-JOURNEY-01 — divergências entre as peças técnicas registradas e o que se vai emitir na Licitação: o próprio Projeto Básico ou o Edital cujo Anexo I
  * é um Projeto Básico já emitido. Peça trocada, retirada ou com ART/RRT corrigida depois dele não vira um pacote oficial novo que contradiz o registro.
  */
 async function pieceIssuesOf(p: { readonly organizationId: number; readonly processId: string; readonly kind: PromotableKind; readonly content: string }, exec?: ProcurementExecutor): Promise<string[]> {
   if (p.kind !== "projeto_basico" && p.kind !== "edital") return [];
-  let content: string | undefined = p.content;
-  if (p.kind === "edital") {
-    const docs = await Promise.all((await editalDraftReferences(p.organizationId, p.processId)).map((id) => getOfficialDocument(id, p.organizationId)));
-    content = docs.find((d) => d?.documentType === "projeto_basico")?.content;
-  }
+  const content = p.kind === "edital" ? await editalProjetoBasicoContent(p.organizationId, p.processId) : p.content;
   return content === undefined ? [] : pieceEmissionIssues(content, await listTechnicalPieces(p.organizationId, p.processId, exec), { onlyCited: p.kind === "edital" });
 }
 
@@ -369,7 +371,9 @@ export async function promoteOfficialDocument(params: {
       }
       let piecePins: TechnicalPiecePin[] = [];
       // PB-DOC-JOURNEY-01 — as peças citadas são reconferidas sob a trava do processo (a mesma do registro das peças): troca concorrente não passa.
-      if ((params.kind === "projeto_basico" || params.kind === "edital") && domainOf(params.subject) === BUSINESS_DOMAIN) {
+      // Edital sem Projeto Básico no Anexo I não tem peça a conferir e segue sem esta trava.
+      if (domainOf(params.subject) === BUSINESS_DOMAIN && (params.kind === "projeto_basico"
+        || (params.kind === "edital" && (await editalProjetoBasicoContent(params.organizationId, params.processId)) !== undefined))) {
         if (!(await lockActiveProcessTx(tx as unknown as ProcurementExecutor, params.organizationId, params.processId))) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
         const issues = await pieceIssuesOf({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content }, tx as unknown as ProcurementExecutor);
         if (issues.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: as peças técnicas mudaram durante a emissão: ${issues.join("; ")} (EMISSION_TECHNICAL_PIECES_PENDING)` });
