@@ -3,7 +3,7 @@ import { definitionDecisionOf, documentsInJourney, type DefinitionDocumentState 
 import { emissionBlockers } from "../../domain/emissionPreconditions";
 import { missingOfficialKinds, processIssueRefusalMessage } from "../../domain/processIssuance";
 import {
-  citedPieceHashes, groupedHash, isTechnicalPieceKey, outdatedPieceReferences, pieceAsCited, pieceEmissionIssues, pieceSuggestions, relationMatchesPieces, technicalPieceDeclaration, technicalPieceId, technicalPieceKey,
+  citedPieceHashes, groupedHash, isTechnicalPieceKey, outdatedPieceReferences, pieceAsCited, pieceEmissionIssues, pieceSuggestions, readTechnicalPiecePins, relationMatchesPieces, technicalPieceDeclaration, technicalPieceId, technicalPieceKey, technicalPiecePins,
   type TechnicalPiece, type TechnicalPieceDeclaration, type TechnicalPieceVersion,
 } from "../../domain/technicalPieces";
 
@@ -75,6 +75,31 @@ describe("peças técnicas", () => {
     const body = `Conforme memorial.pdf, versão R01.\n${cite(H2).replace("memorial.pdf", "memorial novo.pdf")}`;
     expect(pieceEmissionIssues(body, [swapped])).toEqual([expect.stringContaining("ainda cita “memorial.pdf, versão R01”")]);
     expect(outdatedPieceReferences({ "pb.referenciaMemorialDescritivo": "memorial.pdf, versão R01", "pb.referenciaCronograma": "cronograma.pdf, versão R01" }, [swapped])).toEqual(["pb.referenciaMemorialDescritivo"]);
+  });
+  it("nome ou versão contido em outro não é citação da peça antiga", () => {
+    for (const [from, to] of [["1", "1.1"], ["1.0", "1.0.1"], ["R01", "R01-A"]]) {
+      const p = piece(version(H2, { revision: 2 }, { externalVersion: to }), [version(H1, {}, { externalVersion: from })]);
+      const body = `Conforme memorial.pdf, versão ${to}.\n${cite(H2).replace("R01", to)}`;
+      expect(pieceEmissionIssues(body, [p]), to).toEqual([]);
+      expect(outdatedPieceReferences({ "pb.referenciaMemorialDescritivo": `memorial.pdf, versão ${to}` }, [p]), to).toEqual([]);
+      expect(pieceEmissionIssues(`Conforme memorial.pdf, versão ${from}.\n${cite(H2).replace("R01", to)}`, [p]).join(), from).toContain("ainda cita");
+    }
+    // Peça sem relação com o Anexo I, com nome contido no dela, trocada ou retirada depois: o Edital segue livre.
+    const other = version("c3".repeat(32), { pieceId: "1".repeat(16), file: { ...version(H2).file, name: "descritivo.pdf", sha256: "c3".repeat(32) } });
+    const main = version(H1, { file: { ...version(H1).file, name: "memorial descritivo.pdf" } });
+    const body = `Conforme memorial descritivo.pdf, versão R01.\n${cite(H1).replace("memorial.pdf", "memorial descritivo.pdf")}`;
+    for (const now of [{ ...other, revision: 2, declaration: { ...other.declaration, externalVersion: "R02" } }, { ...other, revision: 2, outcome: "retirada" as const }]) {
+      expect(pieceEmissionIssues(body, [piece(main), piece(now, [other])], IN_EDITAL)).toEqual([]);
+    }
+  });
+  it("o registro fixado na emissão prevalece sobre qualquer registro posterior do mesmo arquivo", () => {
+    const first = version(H1), gone = version(H1, { revision: 2, outcome: "retirada" });
+    const pins = technicalPiecePins(cite(H1), [piece(first)]);
+    expect(pins).toEqual([{ sha256: H1, pieceId: first.pieceId, revision: 1 }]);
+    const again = piece(version(H1, { pieceId: "1".repeat(16) }, { title: "Outra", situation: "PRELIMINAR" }));
+    expect(pieceAsCited(cite(H1), [again, piece(gone, [first])], H1, readTechnicalPiecePins({ technicalPieces: pins }))).toMatchObject({ changed: "RETIRADA", version: { pieceId: first.pieceId, revision: 1 } });
+    expect(readTechnicalPiecePins({ technicalPieces: [{ sha256: 1 }, null] })).toEqual([]);
+    expect(readTechnicalPiecePins(null)).toEqual([]);
   });
   it("ART ou responsável retirado numa correção não continua valendo na relação", () => {
     const old = version(H1, {}, { artRrt: "ART 10", technicalResponsible: "Ana Souza" });

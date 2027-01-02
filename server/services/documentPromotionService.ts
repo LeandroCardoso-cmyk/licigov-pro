@@ -32,7 +32,7 @@ import { TRPCError } from "@trpc/server";
 import { getDb } from "../db/connection";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { draftDescendsFromImport, getGeneratedDocumentByKind, getProcess, listIntelligentItems, lockActiveProcessTx, lockedFictitiousPriceItemCount, type ProcurementExecutor } from "../db/procurement";
-import { pieceEmissionIssues } from "../domain/technicalPieces";
+import { TECHNICAL_PIECE_PINS, pieceEmissionIssues, technicalPiecePins, type TechnicalPiecePin } from "../domain/technicalPieces";
 import { getDefinitionDocumentState } from "./definitionDocumentService";
 import { listTechnicalPieces } from "./technicalPieceService";
 import { listProcurementItems } from "../db/procurementItems";
@@ -367,11 +367,13 @@ export async function promoteOfficialDocument(params: {
         });
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: ${b.message} (${b.code})` });
       }
+      let piecePins: TechnicalPiecePin[] = [];
       // PB-DOC-JOURNEY-01 — as peças citadas são reconferidas sob a trava do processo (a mesma do registro das peças): troca concorrente não passa.
       if ((params.kind === "projeto_basico" || params.kind === "edital") && domainOf(params.subject) === BUSINESS_DOMAIN) {
         if (!(await lockActiveProcessTx(tx as unknown as ProcurementExecutor, params.organizationId, params.processId))) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
         const issues = await pieceIssuesOf({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content }, tx as unknown as ProcurementExecutor);
         if (issues.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Emissão bloqueada: as peças técnicas mudaram durante a emissão: ${issues.join("; ")} (EMISSION_TECHNICAL_PIECES_PENDING)` });
+        if (params.kind === "projeto_basico") piecePins = technicalPiecePins(draft.content, await listTechnicalPieces(params.organizationId, params.processId, tx as unknown as ProcurementExecutor));
       }
       const officialIssuanceAt = templated ? templated.clock.now() : null;
       // Conteúdo OFICIAL final: o revisado + os campos de sistema do ciclo de vida materializados NESTE instante (ex.: data de emissão).
@@ -403,6 +405,8 @@ export async function promoteOfficialDocument(params: {
           object: process?.object ?? null,
           // CONTEXT_REUSE 2.0 — snapshot lógico dos Parâmetros estruturados do TR que participaram DESTA versão (marcador do rascunho). PORT-04: idem no Projeto Básico.
           ...((params.kind === "tr" || params.kind === "projeto_basico") && trParamsMarker(draft.sources) ? { structuredParamsDigest: trParamsMarker(draft.sources) } : {}),
+          // Registro exato de cada peça técnica citada: o pacote do Edital resolve por ele, nunca pelo registro mais recente.
+          ...(piecePins.length ? { [TECHNICAL_PIECE_PINS]: piecePins } : {}),
           ...(materialized ? {
             templateGenerationManifestId: materialized.issuanceManifest.derivedFromManifestId,
             templateIssuanceManifestId: materialized.issuanceManifest.id,

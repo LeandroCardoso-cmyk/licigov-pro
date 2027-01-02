@@ -147,38 +147,48 @@ export function relationMatchesPieces(table: unknown, pieces: readonly Technical
     && active.every((p) => lines.some((l) => citedPieceHashes(l).includes(p.current.file.sha256) && lineDescribes(l, p.current, p)));
 }
 
-/** Versões que não valem mais (substituídas ou retiradas) citadas pelo nome e pela versão, como nos campos que apontam uma peça no corpo do texto. */
+/**
+ * Versões que não valem mais (substituídas ou retiradas) citadas pelo nome e pela versão, como nos campos que apontam uma peça no corpo do texto. As citações
+ * vigentes saem do texto antes: “versão 1” dentro de “versão 1.1”, ou um nome contido em outro, não é citação da peça antiga.
+ */
 function staleMentions(text: string, pieces: readonly TechnicalPiece[]): TechnicalPieceVersion[] {
-  const valid = new Set(activeVersions(pieces).map(shortIdentification));
-  return pieces.flatMap(versionsOf).filter((v) => !valid.has(shortIdentification(v)) && mentions(text, shortIdentification(v)));
+  // Parágrafos e colunas separados não se juntam numa citação; uma quebra simples de linha dentro dela não a esconde.
+  const valid = activeVersions(pieces).map((v) => words(shortIdentification(v))).sort((a, b) => b.length - a.length);
+  const rest = text.split(/\n\s*\n|\|/).map((part) => valid.reduce((t, v) => { let out = t; while (out.includes(v)) out = out.replace(v, " | "); return out; }, words(part))).join("|");
+  return pieces.flatMap(versionsOf).filter((v) => rest.includes(words(shortIdentification(v))));
 }
 /** Campos gravados no processo que ainda apontam uma peça que mudou. */
 export const outdatedPieceReferences = (registered: Readonly<Record<string, unknown>>, pieces: readonly TechnicalPiece[]): string[] =>
   REFERENCES.map(([name]) => name).filter((name) => typeof registered[name] === "string" && staleMentions(registered[name] as string, pieces).length > 0);
 
+/** Registro exato de cada arquivo citado, fixado na versão oficial no ato da emissão (metadado do documento emitido, que não muda). */
+export interface TechnicalPiecePin { readonly sha256: string; readonly pieceId: string; readonly revision: number }
+export const TECHNICAL_PIECE_PINS = "technicalPieces";
+export const technicalPiecePins = (content: string, pieces: readonly TechnicalPiece[]): TechnicalPiecePin[] =>
+  citedPieceHashes(content).flatMap((sha256) => activeVersions(pieces).filter((v) => v.file.sha256 === sha256).map((v) => ({ sha256, pieceId: v.pieceId, revision: v.revision })));
+export function readTechnicalPiecePins(metadata: unknown): TechnicalPiecePin[] {
+  const list = (metadata as Record<string, unknown> | null | undefined)?.[TECHNICAL_PIECE_PINS];
+  return Array.isArray(list) ? list.filter((x): x is TechnicalPiecePin => typeof x?.sha256 === "string" && typeof x?.pieceId === "string" && Number.isInteger(x?.revision)) : [];
+}
+
 /**
- * Versão da peça como o texto emitido a cita: mesmo arquivo e, entre registros do mesmo arquivo, o PRIMEIRO declarado oficial com os dados do texto. Por ser o
- * primeiro, um registro acrescentado depois da emissão nunca muda a versão mostrada no pacote.
+ * Versão da peça que o documento emitido cita: o registro fixado na emissão, que nenhum registro posterior troca. Documento oficial sem essa fixação (emitido
+ * antes dela) usa o primeiro registro do mesmo arquivo que traz os dados do texto.
  */
-export function pieceAsCited(content: string, pieces: readonly TechnicalPiece[], sha256: string): { readonly version: TechnicalPieceVersion; readonly changed: "NENHUMA" | "SUBSTITUIDA" | "RETIRADA" } | null {
+export function pieceAsCited(content: string, pieces: readonly TechnicalPiece[], sha256: string, pins: readonly TechnicalPiecePin[] = []): { readonly version: TechnicalPieceVersion; readonly changed: "NENHUMA" | "SUBSTITUIDA" | "RETIRADA" } | null {
   const lines = content.split("\n").filter((l) => citedPieceHashes(l).includes(sha256));
-  const ordered = [...pieces].sort((a, b) => Number(b.current.outcome === "registrada") - Number(a.current.outcome === "registrada"));
-  for (const p of ordered) {
-    const same = versionsOf(p).filter((v) => v.outcome === "registrada" && v.file.sha256 === sha256).sort((a, b) => a.revision - b.revision);
-    const described = same.filter((v) => lines.some((l) => lineDescribes(l, v, p)));
-    const official = described.filter((v) => v.declaration.situation === "OFICIAL");
-    const version = official.find((v) => lines.some((l) => mentions(l, v.declaration.title))) ?? official[0] ?? described[0] ?? same[0];
-    if (!version) continue;
-    const now = p.current;
-    const equal = now.file.sha256 === sha256 && technicalPieceDeclaration.keyof().options.every((k) => (now.declaration[k] ?? null) === (version.declaration[k] ?? null));
-    return { version, changed: now.outcome === "retirada" ? "RETIRADA" : equal ? "NENHUMA" : "SUBSTITUIDA" };
-  }
-  return null;
+  const all = pieces.flatMap((p) => versionsOf(p).filter((v) => v.outcome === "registrada" && v.file.sha256 === sha256).map((version) => ({ p, version }))).sort((a, b) => a.version.revision - b.version.revision);
+  const pin = pins.find((x) => x.sha256 === sha256);
+  const found = all.find((x) => x.p.pieceId === pin?.pieceId && x.version.revision === pin.revision) ?? all.find((x) => lines.some((l) => lineDescribes(l, x.version, x.p))) ?? all[0];
+  if (!found) return null;
+  const { version, p: { current } } = found;
+  const equal = current.file.sha256 === sha256 && technicalPieceDeclaration.keyof().options.every((k) => (current.declaration[k] ?? null) === (version.declaration[k] ?? null));
+  return { version, changed: current.outcome === "retirada" ? "RETIRADA" : equal ? "NENHUMA" : "SUBSTITUIDA" };
 }
 
 /**
  * Por que o texto ainda não pode virar versão oficial quanto às peças: a relação precisa trazer todas as peças registradas, oficiais e com os dados que
- * elas declaram hoje. Vale em TODA emissão do Projeto Básico (uma versão nova nunca nasce com relação ou ART vencida). `onlyCited` confere só o que o
+ * elas declaram hoje (versão, responsável técnico, registro e ART/RRT; tipo e título podem ser ajustados no texto). Vale em TODA emissão do Projeto Básico (uma versão nova nunca nasce com relação ou ART vencida). `onlyCited` confere só o que o
  * texto cita: é o caso do Edital, cujo Anexo I é um Projeto Básico já emitido e que não muda com uma peça acrescentada depois.
  */
 export function pieceEmissionIssues(content: string, pieces: readonly TechnicalPiece[], opts: { readonly onlyCited?: boolean } = {}): string[] {
@@ -198,7 +208,9 @@ export function pieceEmissionIssues(content: string, pieces: readonly TechnicalP
     if (old) out.push(`“${old.current.declaration.title}” foi ${old.current.outcome === "retirada" ? "retirada" : "substituída por outra versão"}`);
     else out.push("a relação cita um arquivo que não está registrado neste processo");
   }
-  for (const v of staleMentions(content, pieces)) out.push(`o texto ainda cita “${shortIdentification(v)}”, que foi substituída ou retirada`);
+  // No Edital só contam as peças que o Projeto Básico relaciona pelo código do arquivo: outra peça do processo não o contradiz.
+  const related = opts.onlyCited ? pieces.filter((p) => versionsOf(p).some((v) => cited.includes(v.file.sha256))) : pieces;
+  for (const v of staleMentions(content, [...related, ...activePieces(pieces).filter((p) => !related.includes(p)).map((p) => ({ ...p, history: [] }))])) out.push(`o texto ainda cita “${shortIdentification(v)}”, que foi substituída ou retirada`);
   if (!opts.onlyCited) for (const v of activeVersions(pieces)) if (!cited.includes(v.file.sha256)) out.push(`“${v.declaration.title}” está registrada, mas não consta da relação com o código do arquivo`);
   return [...new Set(out)];
 }

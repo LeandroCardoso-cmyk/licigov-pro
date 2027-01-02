@@ -30,7 +30,8 @@ export const PIECE_TYPES = [
 export type PieceType = (typeof PIECE_TYPES)[number][0];
 export const pieceTypeLabel = (t: string): string => PIECE_TYPES.find(([k]) => k === t)?.[1] ?? "Peça técnica";
 
-export const MAX_PIECE_BYTES = 10 * 1024 * 1024;
+/** O envio vai codificado em texto dentro do limite de 10 MB por pedido do servidor: o arquivo cabe até 7 MB. */
+export const MAX_PIECE_BYTES = 7 * 1024 * 1024;
 /** Extensões correspondentes aos formatos aceitos pelo servidor. */
 export const PIECE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.txt";
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
@@ -50,7 +51,7 @@ export const EMPTY_PIECE: PieceForm = { type: "", title: "", externalVersion: ""
 export function pieceFormProblems(f: PieceForm, file: { readonly name: string; readonly size: number } | null, today: string): string[] {
   const out: string[] = [];
   if (!file) out.push("Escolha o arquivo.");
-  else if (file.size > MAX_PIECE_BYTES) out.push("O arquivo passa de 10 MB. Divida-o em partes e registre cada uma.");
+  else if (file.size > MAX_PIECE_BYTES) out.push("O arquivo passa de 7 MB. Divida-o em partes e registre cada uma.");
   else if (file.size === 0) out.push("O arquivo está vazio.");
   if (!f.type) out.push("Escolha o tipo da peça.");
   if (!f.title.trim()) out.push("Informe o título.");

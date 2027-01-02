@@ -507,5 +507,9 @@ describe.skipIf(!DB)("PB-DOC-JOURNEY-01 — jornada do Projeto Básico (MySQL re
     expect((await view.procurementProcess.editalAnnexPackage({ processId: pid })).pieces.find((p: any) => p.sha256 === sha(projeto)).laterChange).toBe("RETIRADA");
     expect((await err(emit(pid, "projeto_basico")))?.message).toMatch(/foi retirada/);
     await unchanged("peça retirada");
+    // O mesmo arquivo registrado depois como outra peça não toma o lugar da que foi emitida.
+    await register(op, piece("DESENHOS", "Outra peça", { externalVersion: "R77", artRrt: "ART-SINTÉTICA-OUTRA" }), projeto);
+    await unchanged("mesmo arquivo em outra peça");
+    expect((await view.procurementProcess.editalAnnexPackage({ processId: pid })).pieces.find((p: any) => p.sha256 === sha(projeto))).toMatchObject({ laterChange: "RETIRADA", piece: { pieceId: a.pieceId } });
   }, 420_000);
 });

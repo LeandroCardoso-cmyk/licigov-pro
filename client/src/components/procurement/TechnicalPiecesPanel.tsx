@@ -123,7 +123,7 @@ export default function TechnicalPiecesPanel({ processId, onChanged }: { process
       <p className="text-sm font-semibold text-foreground">{editing.pieceId ? "Nova versão da peça" : "Registrar arquivo feito fora do sistema"}</p>
       <label className="block text-xs text-foreground"><span className="font-medium">Arquivo *</span>
         <input type="file" accept={PIECE_ACCEPT} disabled={busy} onChange={(e) => { key.current = null; setFile(e.target.files?.[0] ?? null); }} className="mt-1 block w-full text-sm" />
-        <span className="text-2xs text-muted-foreground">PDF, Word, Excel, imagem ou texto, até 10 MB. Desenhos em PDF.</span>
+        <span className="text-2xs text-muted-foreground">PDF, Word, Excel, imagem ou texto, até 7 MB. Desenhos em PDF.</span>
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-xs text-foreground"><span className="font-medium">Tipo *</span>
@@ -161,7 +161,7 @@ export default function TechnicalPiecesPanel({ processId, onChanged }: { process
         </div>
         {canAuthor && !editing && <button type="button" onClick={() => start({ pieceId: null, expectedRevision: 0 }, EMPTY_PIECE)} className="rounded-md border border-input bg-card px-3 py-1.5 text-sm font-medium hover:bg-accent">Registrar arquivo</button>}
       </div>
-      {definition.data?.projetoBasico.official && <p role="note" className="text-xs text-amber-800 dark:text-amber-200">O Projeto Básico já foi emitido com a relação de peças daquele momento. Trocar, corrigir ou retirar uma peça agora fica registrado, mas não muda o que foi emitido. Enquanto as peças registradas forem diferentes da relação emitida, uma nova versão do Projeto Básico e um novo Edital com ele ficam impedidos.</p>}
+      {definition.data?.projetoBasico.official && <p role="note" className="text-xs text-amber-800 dark:text-amber-200">O Projeto Básico já foi emitido com a relação de peças daquele momento. Trocar, corrigir ou retirar uma peça agora fica registrado, mas não muda o que foi emitido. Enquanto as peças registradas forem diferentes da relação emitida, uma nova versão do Projeto Básico e um novo Edital com ele ficam impedidos; para liberar, registre de novo os dados emitidos ou peça ao gestor ou à gestora que retire a peça acrescentada depois.</p>}
       {editing && !editing.pieceId && formEl}
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-destructive" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
       {download.error && <p role="alert" className="text-xs text-destructive">{download.error}</p>}

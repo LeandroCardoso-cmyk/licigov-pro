@@ -6,7 +6,7 @@
 import { TRPCError } from "@trpc/server";
 import { getLatestOfficialPromotion } from "../db/officialDocumentPromotions";
 import { getLatestEmittedByOrigin, getOfficialDocument } from "../db/officialDocuments";
-import { citedPieceHashes, pieceAsCited, type TechnicalPieceVersion } from "../domain/technicalPieces";
+import { citedPieceHashes, pieceAsCited, readTechnicalPiecePins, type TechnicalPieceVersion } from "../domain/technicalPieces";
 import { resolveConsolidatedEdital } from "./editalConsolidatedExportService";
 import { listTechnicalPieces } from "./technicalPieceService";
 
@@ -39,10 +39,11 @@ export async function getEditalAnnexPackage(p: { readonly organizationId: number
   const annex = (await getOfficialDocument(tr.documentId, p.organizationId))!;
   const latest = await getLatestEmittedByOrigin(p.organizationId, DOMAIN, p.processId, annex.documentType as "tr" | "projeto_basico");
   const pieces = annex.documentType === "projeto_basico" ? await listTechnicalPieces(p.organizationId, p.processId) : [];
+  const pins = readTechnicalPiecePins(annex.metadata);
   return {
     edital: { documentId: edital.id, version: edital.version, title: edital.title },
     annex: { documentId: tr.documentId, version: tr.version, emissionNumber: tr.emissionNumber, contentHash: tr.contentHash, label: tr.documentLabel },
-    pieces: annex.documentType === "projeto_basico" ? citedPieceHashes(annex.content).map((sha256) => { const c = pieceAsCited(annex.content, pieces, sha256); return { sha256, piece: c?.version ?? null, laterChange: c?.changed ?? null }; }) : [],
+    pieces: annex.documentType === "projeto_basico" ? citedPieceHashes(annex.content).map((sha256) => { const c = pieceAsCited(annex.content, pieces, sha256, pins); return { sha256, piece: c?.version ?? null, laterChange: c?.changed ?? null }; }) : [],
     newerAnnexVersion: latest && latest.version > tr.version ? latest.version : null,
   };
 }

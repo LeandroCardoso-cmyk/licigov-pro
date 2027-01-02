@@ -9555,8 +9555,8 @@
     "semantic_hash": ""
   },
   "server/services/documentPromotionService.ts": {
-    "mtime": 1798857784.2986064,
-    "ast_hash": "86c18a581c28c26a4615efca23a8271f",
+    "mtime": 1798858513.3869038,
+    "ast_hash": "ecd5f71d3d12dd1d834841fb9425afe2",
     "semantic_hash": ""
   },
   "server/services/documentRenderService.ts": {
@@ -20805,8 +20805,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/TechnicalPiecesPanel.tsx": {
-    "mtime": 1798857931.7355907,
-    "ast_hash": "70e9d98eba0f04e36a70a60127265ed8",
+    "mtime": 1798858513.3872242,
+    "ast_hash": "da6ae5a628ef0d162c535f0d75e29c96",
     "semantic_hash": ""
   },
   "client/src/lib/projetoBasicoView.test.ts": {
@@ -20815,18 +20815,18 @@
     "semantic_hash": ""
   },
   "client/src/lib/projetoBasicoView.ts": {
-    "mtime": 1798857317.7984467,
-    "ast_hash": "2f37e9a5b1307079ef896dcc6f3f9673",
+    "mtime": 1798858513.3870678,
+    "ast_hash": "12f279cebe4fe5f30269ae270f510a14",
     "semantic_hash": ""
   },
   "server/__tests__/integration/pb-doc-journey-01-mysql-smoke.test.ts": {
-    "mtime": 1798857858.0433137,
-    "ast_hash": "d5b505ea45198b7032f60049c498df6b",
+    "mtime": 1798858513.3880281,
+    "ast_hash": "1faaef252e94ba6ae2b94fe35c332d67",
     "semantic_hash": ""
   },
   "server/__tests__/unit/pb-doc-journey-01-domain.test.ts": {
-    "mtime": 1798857890.6281788,
-    "ast_hash": "b4a4e7ed2e9f7033f22a811bee2bbda3",
+    "mtime": 1798858513.3877068,
+    "ast_hash": "552c64603ff2ce87e728acb963d2c906",
     "semantic_hash": ""
   },
   "server/domain/definitionDocument.ts": {
@@ -20835,8 +20835,8 @@
     "semantic_hash": ""
   },
   "server/domain/technicalPieces.ts": {
-    "mtime": 1798857890.627964,
-    "ast_hash": "ac9efc06f5be9c00f62253f805851a76",
+    "mtime": 1798858549.0461001,
+    "ast_hash": "77b0f6baadd9b1984259576b7131adb1",
     "semantic_hash": ""
   },
   "server/services/definitionDocumentService.ts": {
@@ -20845,8 +20845,8 @@
     "semantic_hash": ""
   },
   "server/services/editalAnnexPackageService.ts": {
-    "mtime": 1798857319.7194104,
-    "ast_hash": "cdda66ecb04cd56f1509881038af5b28",
+    "mtime": 1798858513.3866138,
+    "ast_hash": "0f9a9a8c4526df1cee647799db749fd8",
     "semantic_hash": ""
   },
   "server/services/officialPieceCitations.ts": {
@@ -20860,8 +20860,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/PB_DOC_JOURNEY_01.md": {
-    "mtime": 1798857657.6358826,
-    "ast_hash": "1275d9cb7f4206946f9ef9b826bb6d95",
+    "mtime": 1798858513.3873513,
+    "ast_hash": "085a8831f841a37299a36bd693bf5efa",
     "semantic_hash": ""
   },
   "client/src/components/procurement/editalAnnexPackageScope.test.ts": {

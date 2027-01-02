@@ -30,8 +30,11 @@ só é emitido se as peças que o Projeto Básico oficial cita ainda valem como 
 O Anexo I é o Projeto Básico oficial fixado na emissão do Edital, integral no "Edital completo". As peças técnicas são **arquivos ao lado**: não entram no PDF nem no DOCX,
 e a tela diz isso, com download de cada uma. Emissão mais nova do Projeto Básico, troca e retirada de peça são avisadas sem mudar o que foi emitido.
 
+A emissão do Projeto Básico fixa, nos metadados da versão oficial, o registro exato de cada arquivo citado (peça, revisão e SHA-256); o pacote resolve por ele.
+
 ## 4. Limites conhecidos
 
+- O arquivo da peça vai até 7 MB, porque o envio codificado precisa caber no limite de 10 MB por pedido.
 - **Novo ciclo de versão oficial:** documento já emitido não pode ser recomposto com dados novos (`OFFICIAL_DOCUMENT_REQUIRES_NEW_VERSION_CYCLE`), regra de todos os documentos. Depois da
   emissão, o texto pode ser ajustado e reemitido enquanto as peças registradas forem as da relação. Peça trocada ou ART corrigida impede nova versão e novo Edital até o registro voltar
   a conferir; não há recomposição da relação. Depende de decisão do Owner.
